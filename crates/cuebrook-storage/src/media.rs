@@ -22,9 +22,10 @@ pub struct NewMedia {
     pub stream: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct StoredTrack {
     pub id: TrackId,
+    #[serde(flatten)]
     pub track: AudioTrack,
 }
 
@@ -153,6 +154,28 @@ impl Store {
         Ok(MediaEntry { media, tracks })
     }
 
+    /// Asks for the working files again, in the ones that are not being prepared already.
+    pub fn prepare_again(&mut self, id: MediaId) -> Result<()> {
+        self.set_preparation(id, Preparation::Waiting)
+    }
+
+    /// Says how the preparation of a track ended. When another track was chosen meanwhile, the answer is about the old one and
+    /// changes nothing.
+    pub fn finish_preparation(&mut self, id: MediaId, track: Option<TrackId>, state: Preparation) -> Result<()> {
+        self.connection.execute(
+            "UPDATE media SET preparation = ?3 WHERE id = ?1 AND chosen IS ?2",
+            params![id.to_string(), track.map(|track| track.to_string()), word(&state)?],
+        )?;
+        Ok(())
+    }
+
+    /// Every media, to know which working files belong to someone.
+    pub fn media_ids(&self) -> Result<Vec<(ProjectId, MediaId)>> {
+        let mut statement = self.connection.prepare("SELECT id, project FROM media")?;
+        let rows = statement.query_map([], |row| Ok((parsed(row, "project")?, parsed(row, "id")?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn set_preparation(&mut self, id: MediaId, preparation: Preparation) -> Result<()> {
         let sql = "UPDATE media SET preparation = ?2 WHERE id = ?1";
         one(self.connection.execute(sql, params![id.to_string(), word(&preparation)?])?)
@@ -174,7 +197,9 @@ impl Store {
 
     /// The same file in another place. Who calls has already compared the signature.
     pub fn relink(&mut self, id: MediaId, path: &str, modified: Moment) -> Result<()> {
-        let sql = "UPDATE media SET path = ?2, modified = ?3 WHERE id = ?1";
+        // What failed because the file was away is tried again; what was ready stays ready.
+        let sql = "UPDATE media SET path = ?2, modified = ?3,
+          preparation = CASE preparation WHEN 'failed' THEN 'waiting' ELSE preparation END WHERE id = ?1";
         one(self.connection.execute(sql, params![id.to_string(), path, modified.0])?)
     }
 
