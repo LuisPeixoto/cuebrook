@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -63,7 +63,8 @@ impl Worker {
         let (wake, asleep) = channel();
         worker.wake = Some(wake);
         worker.thread = Some(thread::spawn(move || {
-            while asleep.recv().is_ok() {
+            // It also looks by itself, so a library that could not be written for a moment does not leave files waiting for ever.
+            while !matches!(asleep.recv_timeout(Duration::from_secs(2)), Err(RecvTimeoutError::Disconnected)) {
                 while job.next() {}
             }
         }));

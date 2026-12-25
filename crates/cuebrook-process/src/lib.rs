@@ -7,6 +7,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel, sync_channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -53,6 +54,8 @@ pub struct Limits {
 const CHUNK: usize = 64 * 1024;
 /// What is kept of the messages: the end, where the reason is.
 const MESSAGES: usize = 4 * 1024;
+/// How long a pipe can stay open after its program is over.
+const GRACE: Duration = Duration::from_secs(1);
 
 /// Runs a program and hands over its output piece by piece, so a long answer never sits whole in memory.
 pub fn stream(
@@ -74,7 +77,13 @@ pub fn stream(
     let mut child = Running(command.spawn()?);
     let mut output = child.0.stdout.take().expect("it was asked for");
     let messages = child.0.stderr.take().expect("it was asked for");
-    let messages = thread::spawn(move || tail(messages));
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let (over, closed) = channel::<()>();
+    let keep = Arc::clone(&kept);
+    thread::spawn(move || {
+        tail(messages, &keep);
+        drop(over);
+    });
 
     // Two pieces wait at most: when the app is slower than FFmpeg, FFmpeg waits.
     let (send, receive) = sync_channel::<io::Result<Vec<u8>>>(2);
@@ -102,6 +111,9 @@ pub fn stream(
 
     let deadline = Instant::now() + limits.time;
     let mut total = 0;
+    // Since when the program is over and nothing more came. A pipe closes when everyone who has it leaves, and on Windows a
+    // program that started at the same moment can have it by accident. What it said is already here long before this.
+    let mut silent: Option<Instant> = None;
     // Leaving this function on any path stops the program: see `Running`.
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -113,6 +125,7 @@ pub fn stream(
         match receive.recv_timeout(Duration::from_millis(50)) {
             Ok(piece) => {
                 let piece = piece?;
+                silent = None;
                 total += piece.len() as u64;
                 if total > limits.output {
                     return Err(ProcessError::TooMuchOutput);
@@ -120,7 +133,11 @@ pub fn stream(
                 take(&piece);
                 let _ = give_back.send(piece);
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                if child.0.try_wait()?.is_some() && silent.get_or_insert_with(Instant::now).elapsed() > GRACE {
+                    break;
+                }
+            }
             Err(RecvTimeoutError::Disconnected) => break,
         }
     }
@@ -137,20 +154,27 @@ pub fn stream(
     if status.success() {
         return Ok(());
     }
-    let messages = messages.join().unwrap_or_default();
+    // For the same reason, the messages are not waited for longer than this.
+    let _ = closed.recv_timeout(GRACE);
+    let messages = String::from_utf8_lossy(&lock(&kept)).trim().to_owned();
     Err(ProcessError::Failed(messages))
 }
 
-fn tail(mut from: impl Read) -> String {
-    let mut kept = Vec::new();
+/// Keeps the end of what comes, however much it is.
+fn tail(mut from: impl Read, kept: &Mutex<Vec<u8>>) {
     let mut piece = [0; 1024];
     while let Ok(size @ 1..) = from.read(&mut piece) {
+        let mut kept = lock(kept);
         kept.extend_from_slice(&piece[..size]);
         if kept.len() > 2 * MESSAGES {
-            kept.drain(..kept.len() - MESSAGES);
+            let extra = kept.len() - MESSAGES;
+            kept.drain(..extra);
         }
     }
-    String::from_utf8_lossy(&kept).trim().to_owned()
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A program that never outlives who started it.
@@ -160,5 +184,38 @@ impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn shell(script: &str) -> (Result<()>, String, Duration) {
+        let limits = Limits { time: Duration::from_secs(20), output: 1 << 20 };
+        let (start, mut out) = (Instant::now(), Vec::new());
+        let arguments = ["-c", script].map(OsString::from);
+        let answer =
+            stream(Path::new("/bin/sh"), &arguments, limits, &AtomicBool::new(false), |piece| out.extend(piece));
+        (answer, String::from_utf8(out).unwrap(), start.elapsed())
+    }
+
+    /// On Windows, a program that starts at the same moment can take a copy of the pipe by accident, and keep it open.
+    #[test]
+    fn a_pipe_that_someone_else_keeps_open_does_not_hold_us() {
+        let (answer, out, took) = shell("echo ready; sleep 15 & exit 0");
+        assert!(answer.is_ok(), "{answer:?}");
+        assert_eq!(out, "ready\n");
+        assert!(took < Duration::from_secs(5), "{took:?}");
+        let (answer, _, took) = shell("echo why >&2; sleep 15 & exit 3");
+        assert!(matches!(&answer, Err(ProcessError::Failed(why)) if why == "why"), "{answer:?}");
+        assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    #[test]
+    fn a_slow_program_is_waited_for_and_all_it_says_is_heard() {
+        let (answer, out, _) = shell("echo one; sleep 2; echo two; head -c 300000 /dev/zero | tr '\\0' a");
+        assert!(answer.is_ok());
+        assert_eq!(out.len(), 8 + 300_000);
     }
 }
