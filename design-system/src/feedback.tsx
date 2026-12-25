@@ -87,6 +87,23 @@ export function EmptyState({ title, children, actions }: EmptyStateProps) {
   );
 }
 
+export interface LoadingProps {
+  /** What is being read: "Lendo o projeto". */
+  label: string;
+  /** How many lines the content will have, so the screen does not jump when it arrives. */
+  lines?: number;
+}
+export function Loading({ label, lines = 3 }: LoadingProps) {
+  return (
+    <div className="cb-loading" role="status">
+      <span>{label}</span>
+      {Array.from({ length: lines }, (_, i) => (
+        <i key={i} aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
 export interface DropZoneProps {
   title: string;
   hint?: ReactNode;

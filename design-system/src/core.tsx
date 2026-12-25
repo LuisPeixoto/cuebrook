@@ -55,10 +55,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "strong" | "secondary" | "quiet" | "danger";
   icon?: IconName;
   full?: boolean;
+  /** The action started and has not ended. The button keeps its place and its words, and does not start again. */
+  busy?: boolean;
   /** Becomes a link to another screen. */ href?: string;
 }
-export function Button({ variant = "secondary", icon, full, href, className, children, ...rest }: ButtonProps) {
-  const c = cx("cb-button", `cb-button--${variant}`, full && "cb-button--full", className);
+export function Button({ variant = "secondary", icon, full, busy, href, className, children, ...rest }: ButtonProps) {
+  const c = cx("cb-button", `cb-button--${variant}`, full && "cb-button--full", busy && "is-busy", className);
   const body = (
     <>
       {icon && <Icon name={icon} size={16} />}
@@ -70,7 +72,7 @@ export function Button({ variant = "secondary", icon, full, href, className, chi
       {body}
     </a>
   ) : (
-    <button type="button" className={c} {...rest}>
+    <button type="button" className={c} aria-busy={busy || undefined} {...rest} disabled={busy || rest.disabled}>
       {body}
     </button>
   );
