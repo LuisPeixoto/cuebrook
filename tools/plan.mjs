@@ -162,7 +162,7 @@ const overview = () =>
       const own = screens.filter((s) => at(s, phase.number));
       const fresh = own.filter((s) => isNew(s, phase.number)).length;
       return [
-        `[${phase.number}. ${phase.title}](phases/${file(phase)})`,
+        `${phase.done ? "✅ " : ""}[${phase.number}. ${phase.title}](phases/${file(phase)})`,
         `v${phase.release}`,
         fresh,
         own.length - fresh,

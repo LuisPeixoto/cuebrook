@@ -5,8 +5,23 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
+The design system. The app opens and changes its appearance; it does not transcribe yet.
+
 ### Added
 
-- The app opens on Windows, macOS and Linux, with a light and a dark theme, four sizes, high contrast, reduced motion, and Portuguese and English.
-- The kit: forty-one components, live in *Settings, Components*.
+- The app on Windows, macOS and Linux, with installers for each one.
+- Light, dark or the theme of the system, title bar included; four sizes; high contrast; reduced motion; Portuguese and English. Everything is remembered,
+  and a damaged settings file is reported and left as it was.
+- The kit: forty-one components with every state, live in *Settings, Components*, and usable with the keyboard alone.
 - The approved design of 59 screens, and a roadmap that links each one to its phase and its requirements.
+
+### Known limits
+
+- The installers are not signed, so Windows and macOS ask before the first opening.
+- The oldest versions of each system were not tried: Windows 10, macOS 13 and Linux distributions other than Ubuntu 22.04.
+- Nobody who uses a screen reader every day has tried it yet.
+
+[Unreleased]: https://github.com/LuisPeixoto/cuebrook/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LuisPeixoto/cuebrook/releases/tag/v0.1.0
