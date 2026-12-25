@@ -386,6 +386,13 @@ impl Library {
         Ok(())
     }
 
+    /// Clears the history of what ended. The transcripts stay with their media.
+    pub fn forget_finished(&self) -> Result<()> {
+        self.store().forget_finished()?;
+        (self.tell)(Event::Tasks);
+        Ok(())
+    }
+
     /// An engine that was told to stop takes a moment. Going on before it leaves would have two of them on the same text.
     fn wait_for(&self, id: TaskId) {
         let Some(queue) = &self.queue else { return };
