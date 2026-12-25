@@ -105,6 +105,8 @@ jobs:
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: cargo test -p cuebrook-engine --test worker -- --ignored
+      - name: A model arrives from the real server
+        run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
