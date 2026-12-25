@@ -5,9 +5,10 @@ What exists today is marked. The rest is the shape the phases build, and changes
 ```
 apps/desktop           the window: Tauri 2 (src-tauri, Rust) and React (src)          exists
 design-system          the kit: tokens, components, gallery                            exists
-crates/cuebrook-core      domain and rules, with no file, network or window            phase 2
-crates/cuebrook-storage   SQLite, migrations, backup                                   phase 2
-crates/cuebrook-media     FFmpeg, properties of files, peaks of the waveform           phase 2
+crates/cuebrook-core      domain and rules, with no file, network or window            exists
+crates/cuebrook-storage   SQLite, migrations, backup                                   exists
+crates/cuebrook-media     FFmpeg, properties of files, light audio, peaks, pictures    exists
+crates/cuebrook-library   what the app does with projects and files, and the log       exists
 crates/cuebrook-engine    the contract of engines, and the queue of tasks              phase 3
 crates/cuebrook-worker    the process that runs a model                                phase 3
 crates/cuebrook-models    catalogue, downloads, integrity, licences                    phase 3
@@ -32,4 +33,6 @@ crates/cuebrook-cli       the command line                                      
 ## Between the core and the window
 
 Commands return a value or a sentence a person can read. Long work sends events. No raw audio or video crosses over: the window receives peaks, frames and
-addresses. The window has no other power: no file system, no shell, no network, and a strict content policy.
+addresses. **The window never names a file.** The core opens the dialog of the system and receives what is dropped, and the window answers with the number of
+each file in the list, so nothing that runs in the webview can point the core at another one. A problem crosses over as a code, that the catalogue of the
+interface turns into a sentence. The window has no other power: no file system, no shell, no network, and a strict content policy.
