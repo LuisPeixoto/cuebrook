@@ -1,15 +1,38 @@
 import { sections } from "./router.ts";
+import { sampleEmptyProject, sampleProject } from "./sample-ids.ts";
 import type { View } from "./self-check.ts";
 
-const sizes = [
-  [1440, 900],
+const [wide, normal, small, smallest] = [
   [1920, 1080],
+  [1440, 900],
   [1024, 700],
   [760, 560],
 ] as const;
-const variants = ["theme=light", "theme=dark&text=huge", "theme=light&text=large&language=en", "theme=dark&stretch=1"];
+/** Each look at two sizes. Together they have every size, both themes, both languages, long sentences and the largest text. */
+const looks: [string, View["sizes"]][] = [
+  ["theme=light", [normal, smallest]],
+  ["theme=dark&text=huge", [normal, smallest]],
+  ["theme=light&text=large&language=en", [wide, small]],
+  ["theme=dark&stretch=1", [small, smallest]],
+];
 
-/** What the app measures in itself: every view, at every size, in both themes, both languages and the largest text. */
-export const views: View[] = sections.flatMap((section) =>
-  variants.map((variant) => ({ route: `/settings/${section}?${variant}`, sizes })),
+/** Every page of the app, with the example library. The browser tests open the same ones. */
+export const pages = [
+  "/home",
+  "/home?empty=1",
+  "/projects",
+  "/projects?shelf=bin",
+  `/project/${sampleProject}`,
+  `/project/${sampleEmptyProject}`,
+  `/project/${sampleProject}/settings`,
+  `/project/${sampleProject}/import`,
+  "/import",
+  "/import?empty=1",
+  ...sections.map((section) => `/settings/${section}`),
+];
+export const withQuery = (page: string, query: string) => `${page}${page.includes("?") ? "&" : "?"}${query}`;
+
+/** What the app measures in itself. */
+export const views: View[] = pages.flatMap((page) =>
+  looks.map(([query, sizes]) => ({ route: withQuery(page, query), sizes })),
 );

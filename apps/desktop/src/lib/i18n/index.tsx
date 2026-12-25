@@ -18,6 +18,8 @@ export function stretch<T>(node: T): T {
 
 const Context = createContext<Messages>(ptBR);
 export const useText = () => useContext(Context);
+const Spoken = createContext<Language>("pt-BR");
+export const useLanguage = () => useContext(Spoken);
 
 export function TextProvider(props: { language: Language; stretched?: boolean; children: ReactNode }) {
   const { language, stretched, children } = props;
@@ -26,8 +28,10 @@ export function TextProvider(props: { language: Language; stretched?: boolean; c
     return stretched ? ([stretch(pair[0]), stretch(pair[1])] as const) : pair;
   }, [language, stretched]);
   return (
-    <Context value={app}>
-      <UiTextProvider text={kit}>{children}</UiTextProvider>
-    </Context>
+    <Spoken value={language}>
+      <Context value={app}>
+        <UiTextProvider text={kit}>{children}</UiTextProvider>
+      </Context>
+    </Spoken>
   );
 }

@@ -1,5 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
+/** The window of the app itself. The frames where the checks look at the views are not, and neither is a browser. */
+export const isApp = isTauri() && window.parent === window;
+
 /** Everything the interface asks from the core. In a browser there is no core, and a copy in memory answers. */
 export interface Backend {
   loadSettings(): Promise<unknown>;
@@ -29,4 +32,4 @@ const memory: Backend = {
   finishSelfCheck: async () => {},
 };
 
-export const backend: Backend = isTauri() && window.parent === window ? core : memory;
+export const backend: Backend = isApp ? core : memory;

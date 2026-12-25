@@ -1,0 +1,231 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen as listenToCore } from "@tauri-apps/api/event";
+import { isApp } from "./backend.ts";
+
+/** The shapes the core answers with (crates/cuebrook-library and crates/cuebrook-core). */
+export type TagColor = "neutral" | "red" | "blue" | "green" | "amber" | "purple";
+export interface Tag {
+  id: string;
+  name: string;
+  color: TagColor;
+}
+export interface Folder {
+  id: string;
+  parent: string | null;
+  name: string;
+}
+export interface Project {
+  id: string;
+  folder: string | null;
+  name: string;
+  description: string;
+  language: string | null;
+  favorite: boolean;
+  shelf: { shelf: "active" } | { shelf: "archived" } | { shelf: "bin"; since: number };
+  created: number;
+  changed: number;
+  tags: string[];
+}
+export interface ProjectSummary extends Project {
+  media: number;
+  duration: number;
+}
+export interface LibraryView {
+  projects: ProjectSummary[];
+  folders: Folder[];
+  tags: Tag[];
+}
+export interface AudioTrack {
+  stream: number;
+  codec: string;
+  sampleRate: number;
+  channels: number;
+  bits: number | null;
+  bitRate: number | null;
+  language: string | null;
+  title: string | null;
+}
+export interface Probe {
+  container: string;
+  duration: number | null;
+  audio: AudioTrack[];
+  video: { codec: string; width: number; height: number; frameRate: [number, number] | null } | null;
+}
+export interface Media {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  format: string;
+  probe: Probe;
+  chosen: string | null;
+  preparation: "waiting" | "done" | "failed";
+  tracks: (AudioTrack & { id: string })[];
+  source: "here" | "missing" | "changed";
+}
+export interface ProjectView {
+  project: Project;
+  media: Media[];
+  originals: number;
+  working: number;
+}
+export type Check = "ready" | "choose-track" | "picture-only" | "damaged" | "protected";
+export interface ImportFile {
+  name: string;
+  format: string;
+  folder: string;
+  found: { size: number; probe: Probe; check: Check; damage: "empty" | "ends-early" | "unreadable" | null } | null;
+  problem: Problem | null;
+}
+export interface ImportView {
+  folder: string | null;
+  busy: boolean;
+  files: ImportFile[];
+  ignored: number;
+  unread: number;
+  cut: boolean;
+}
+export interface LibraryState {
+  problem: Problem | null;
+  hasTools: boolean;
+  backups: number;
+}
+export interface Health {
+  version: string;
+  system: string;
+  processor: string;
+  libraryVersion: number;
+  hasTools: boolean;
+  projects: number;
+  media: number;
+  database: number;
+  working: number;
+  backups: number;
+  logs: number;
+  home: string;
+  folders: string[];
+}
+export interface LogLine {
+  at: number;
+  level: "info" | "warning" | "error";
+  module: "app" | "library" | "import" | "media";
+  note: string;
+  [value: string]: string | number;
+}
+export interface ProjectEdit {
+  name: string;
+  folder: string | null;
+  description: string;
+  language: string | null;
+  tags: string[];
+}
+export interface Problem {
+  code: string;
+  detail?: unknown;
+}
+export type LibraryEvent =
+  | { kind: "library" }
+  | { kind: "import" }
+  | { kind: "preparing"; media: string; done: number }
+  | { kind: "over"; over: boolean }
+  | { kind: "drop"; problem: Problem | null };
+
+/** Everything the screens ask of the library. */
+export interface Library {
+  state(): Promise<LibraryState>;
+  restoreBackup(): Promise<void>;
+  read(): Promise<LibraryView>;
+  createProject(name: string, folder: string | null): Promise<string>;
+  editProject(id: string, edit: ProjectEdit): Promise<void>;
+  duplicateProject(id: string, name: string): Promise<string>;
+  moveProject(id: string, folder: string | null): Promise<void>;
+  markFavorite(id: string, favorite: boolean): Promise<void>;
+  archiveProject(id: string, archived: boolean): Promise<void>;
+  binProject(id: string): Promise<void>;
+  unbinProject(id: string): Promise<void>;
+  removeProject(id: string): Promise<void>;
+  createFolder(name: string, parent: string | null): Promise<string>;
+  renameFolder(id: string, name: string): Promise<void>;
+  moveFolder(id: string, to: string | null): Promise<void>;
+  removeFolder(id: string): Promise<void>;
+  createTag(name: string, color: TagColor): Promise<string>;
+  removeTag(id: string): Promise<void>;
+  readProject(id: string): Promise<ProjectView>;
+  /** Opens the window of the system. Says whether something was chosen. */
+  chooseMedia(folder: boolean, subfolders: boolean, title: string): Promise<boolean>;
+  readImport(): Promise<ImportView>;
+  cancelImport(): Promise<void>;
+  acceptImport(project: string, picks: { file: number; stream: number | null }[]): Promise<string[]>;
+  removeMedia(id: string): Promise<void>;
+  chooseTrack(id: string, track: string): Promise<void>;
+  prepareAgain(id: string): Promise<void>;
+  findMedia(id: string, title: string): Promise<boolean>;
+  readWaveform(id: string, from: number, to: number, width: number): Promise<[number, number][] | null>;
+  readPicture(id: string): Promise<string | null>;
+  readCover(id: string): Promise<string | null>;
+  readHealth(): Promise<Health>;
+  readLog(): Promise<LogLine[]>;
+  checkLibrary(): Promise<number>;
+  readReport(): Promise<string>;
+  saveReport(title: string): Promise<boolean>;
+  openFolder(folder: "home" | "logs"): Promise<void>;
+  listen(hear: (event: LibraryEvent) => void): () => void;
+}
+
+const core: Library = {
+  state: () => invoke("library_state"),
+  restoreBackup: () => invoke("restore_backup"),
+  read: () => invoke("read_library"),
+  createProject: (name, folder) => invoke("create_project", { new: { name, folder } }),
+  editProject: (id, edit) => invoke("edit_project", { id, edit }),
+  duplicateProject: (id, name) => invoke("duplicate_project", { id, name }),
+  moveProject: (id, folder) => invoke("move_project", { id, folder }),
+  markFavorite: (id, favorite) => invoke("mark_favorite", { id, favorite }),
+  archiveProject: (id, archived) => invoke("archive_project", { id, archived }),
+  binProject: (id) => invoke("bin_project", { id }),
+  unbinProject: (id) => invoke("unbin_project", { id }),
+  removeProject: (id) => invoke("remove_project", { id }),
+  createFolder: (name, parent) => invoke("create_folder", { name, parent }),
+  renameFolder: (id, name) => invoke("rename_folder", { id, name }),
+  moveFolder: (id, to) => invoke("move_folder", { id, to }),
+  removeFolder: (id) => invoke("remove_folder", { id }),
+  createTag: (name, color) => invoke("create_tag", { name, color }),
+  removeTag: (id) => invoke("remove_tag", { id }),
+  readProject: (id) => invoke("read_project", { id }),
+  chooseMedia: (folder, subfolders, title) => invoke("choose_media", { folder, subfolders, title }),
+  readImport: () => invoke("read_import"),
+  cancelImport: () => invoke("cancel_import"),
+  acceptImport: (project, picks) => invoke("accept_import", { project, picks }),
+  removeMedia: (id) => invoke("remove_media", { id }),
+  chooseTrack: (id, track) => invoke("choose_track", { id, track }),
+  prepareAgain: (id) => invoke("prepare_again", { id }),
+  findMedia: (id, title) => invoke("find_media", { id, title }),
+  readWaveform: (id, from, to, width) => invoke("read_waveform", { id, from, to, width }),
+  readPicture: (id) => invoke("read_picture", { id }),
+  readCover: (id) => invoke("read_cover", { id }),
+  readHealth: () => invoke("read_health"),
+  readLog: () => invoke("read_log"),
+  checkLibrary: () => invoke("check_library"),
+  readReport: () => invoke("read_report"),
+  saveReport: (title) => invoke("save_report", { title }),
+  openFolder: (folder) => invoke("open_folder", { folder }),
+  listen(hear) {
+    const ends = [
+      listenToCore<LibraryEvent>("cuebrook", (event) => hear(event.payload)),
+      listenToCore<boolean>("cuebrook-drag", (event) => hear({ kind: "over", over: event.payload })),
+      listenToCore<Problem | null>("cuebrook-drop", (event) => hear({ kind: "drop", problem: event.payload })),
+    ];
+    return () => ends.forEach((end) => void end.then((stop) => stop()));
+  },
+};
+
+/** A browser and the frames of the checks have no core. An example library answers there, and is not loaded by the app. */
+export async function openLibrary(empty: boolean): Promise<Library> {
+  return isApp ? core : (await import("./sample.ts")).sampleLibrary(empty);
+}
+
+/** What went wrong, whatever the way it arrived. */
+export function problemOf(error: unknown): Problem {
+  if (typeof error === "object" && error !== null && "code" in error) return error as Problem;
+  return { code: "unexpected", detail: String(error) };
+}

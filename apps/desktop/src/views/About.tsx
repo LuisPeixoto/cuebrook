@@ -5,6 +5,8 @@ declare const __VERSION__: string;
 const parts = [
   { id: "tauri", name: "Tauri", licence: "Apache 2.0, MIT" },
   { id: "react", name: "React", licence: "MIT" },
+  { id: "ffmpeg", name: "FFmpeg 9.0.3", licence: "LGPL 2.1" },
+  { id: "sqlite", name: "SQLite", licence: "Public domain" },
   { id: "archivo", name: "Archivo", licence: "SIL Open Font License 1.1" },
 ] as const;
 
@@ -13,9 +15,7 @@ export function About() {
   return (
     <>
       <Panel>
-        <h1>
-          <Logo size={64} />
-        </h1>
+        <Logo size={64} />
         <p>{t.tagline}</p>
         <p className="quiet">
           {fill(t.version, { version: __VERSION__ })}. {t.openSource}.
@@ -35,6 +35,7 @@ export function About() {
             { id: "licence", label: t.licence, width: 32, render: (part) => part.licence },
           ]}
         />
+        <p className="quiet text-small">{t.ffmpeg}</p>
       </Panel>
     </>
   );

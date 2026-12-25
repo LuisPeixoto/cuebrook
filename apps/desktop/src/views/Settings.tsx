@@ -1,0 +1,67 @@
+import { Button, PageHeader } from "@cuebrook/ui";
+import type { ReactNode } from "react";
+import { Ready } from "../App.tsx";
+import { useText } from "../lib/i18n/index.tsx";
+import { hrefOf, sections, type Section } from "../lib/router.ts";
+import { defaults, type Settings } from "../lib/settings.ts";
+import { useDesk } from "../lib/use-library.tsx";
+import { About } from "./About.tsx";
+import { Diagnostics, ReportButton } from "./Diagnostics.tsx";
+import { General } from "./General.tsx";
+import { Privacy } from "./Privacy.tsx";
+
+export function SettingsPages(props: {
+  section: Section;
+  settings: Settings;
+  onChange: (part: Partial<Settings>) => void;
+  /** The page of components, that is loaded only when someone opens it. */ children: ReactNode;
+}) {
+  const { section, settings, onChange } = props;
+  const text = useText();
+  const { library, run } = useDesk();
+  const description = {
+    general: undefined,
+    privacy: text.privacy.description,
+    diagnostics: text.diagnostics.description,
+    components: undefined,
+    about: undefined,
+  }[section];
+  return (
+    <>
+      <PageHeader
+        title={text.sections[section]}
+        description={description}
+        actions={
+          (section === "general" && <Button onClick={() => onChange(defaults)}>{text.general.restore}</Button>) ||
+          (section === "diagnostics" && (
+            <>
+              <Button onClick={() => run(() => library.openFolder("logs"))}>{text.diagnostics.openLogs}</Button>
+              <ReportButton />
+            </>
+          ))
+        }
+      />
+      <div className="settings">
+        <nav className="settings-nav" aria-label={text.sectionsLabel}>
+          {sections.map((id) => (
+            <a
+              key={id}
+              href={hrefOf({ page: "settings", section: id })}
+              aria-current={id === section ? "page" : undefined}
+            >
+              {text.sections[id]}
+            </a>
+          ))}
+        </nav>
+        <div className="settings-body">
+          {section === "general" && <General settings={settings} onChange={onChange} />}
+          {section === "privacy" && <Privacy />}
+          {section === "diagnostics" && <Diagnostics />}
+          {section === "components" && props.children}
+          {section === "about" && <About />}
+          {(section === "general" || section === "about") && <Ready />}
+        </div>
+      </div>
+    </>
+  );
+}
