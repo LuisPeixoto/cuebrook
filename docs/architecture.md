@@ -1,0 +1,35 @@
+# Architecture
+
+What exists today is marked. The rest is the shape the phases build, and changes only with a [decision](adr/README.md).
+
+```
+apps/desktop           the window: Tauri 2 (src-tauri, Rust) and React (src)          exists
+design-system          the kit: tokens, components, gallery                            exists
+crates/cuebrook-core      domain and rules, with no file, network or window            phase 2
+crates/cuebrook-storage   SQLite, migrations, backup                                   phase 2
+crates/cuebrook-media     FFmpeg, properties of files, peaks of the waveform           phase 2
+crates/cuebrook-engine    the contract of engines, and the queue of tasks              phase 3
+crates/cuebrook-worker    the process that runs a model                                phase 3
+crates/cuebrook-models    catalogue, downloads, integrity, licences                    phase 3
+crates/cuebrook-providers external services, one module each                           phase 3
+crates/cuebrook-subtitles segmentation, reading rules, formats                         phase 6
+crates/cuebrook-cli       the command line                                             phase 10
+```
+
+## Rules
+
+1. **The interface never talks to a model.** It asks the core for a task and receives events. Changing Whisper for a service changes neither the editor
+   nor the subtitles.
+2. **Models run in a process of their own.** Lack of memory or a crash takes down one task.
+3. **Each engine declares what it can do**: languages, times by word, direct translation, GPU, pause. The interface shows only that.
+4. **Time is a whole number of milliseconds.** Nothing accumulates drift.
+5. **Text lives in layers.** Raw transcript, human edits, AI review and translation are separate records of the same passage. The raw one never changes.
+6. **Media stays out of the database**, and originals are opened only to be read.
+7. **Tracks from the start.** A media has any number of audio and subtitle tracks, so dubbing needs no rework.
+8. **Everything is bounded**: sizes, times, memory, retries. Limits are written in the guides.
+9. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
+
+## Between the core and the window
+
+Commands return a value or a sentence a person can read. Long work sends events. No raw audio or video crosses over: the window receives peaks, frames and
+addresses. The window has no other power: no file system, no shell, no network, and a strict content policy.
