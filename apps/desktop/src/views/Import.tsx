@@ -282,7 +282,7 @@ function notesOf(table: ImportView, files: ImportFile[], text: Messages, count: 
     if (found?.damage) notes.push(fill(t.damages[found.damage], { name }));
     if (found?.check === "protected") notes.push(fill(t.protectedHint, { name }));
   }
-  if (!table.busy && !files.length && table.ignored) notes.push(t.nothing);
+  if (!table.busy && !files.length && (table.ignored || table.folder)) notes.push(t.nothing);
   else if (table.ignored) notes.push(fill(t.ignored, { files: count(table.ignored, text.counts.files) }));
   if (table.unread) notes.push(fill(t.unread, { folders: count(table.unread, text.counts.folders) }));
   if (table.cut) notes.push(fill(t.cut, { files: count(files.length, text.counts.files) }));

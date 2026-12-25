@@ -2,7 +2,7 @@
 // Usage: node scripts/import-check.mjs <path to the program>
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,9 +24,11 @@ const files = join(
 );
 mkdirSync(files, { recursive: true });
 mkdirSync(home);
-cpSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../crates/cuebrook-media/tests/fixtures"), files, {
-  recursive: true,
-});
+const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "../../../crates/cuebrook-media/tests/fixtures");
+// One by one: on Windows, the copy of whole folders of Node does not find a folder with accents.
+for (const name of readdirSync(fixtures)) copyFileSync(join(fixtures, name), join(files, name));
+if (readdirSync(files).length !== 23)
+  throw new Error(`There are ${readdirSync(files).length} files to import, and not 23`);
 const sums = () =>
   readdirSync(files)
     .sort()
