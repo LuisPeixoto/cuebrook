@@ -1,0 +1,129 @@
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: var(--nav) minmax(0, 1fr);
+  gap: var(--space-6);
+  max-width: 1240px;
+}
+.settings-nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  gap: var(--space-1);
+}
+.settings-nav a {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+}
+.settings-nav a:hover,
+.settings-nav a[aria-current] {
+  background: var(--surface-selected);
+}
+.settings-nav a[aria-current] {
+  font-weight: 600;
+}
+.settings-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.settings-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--space-4);
+}
+.theme {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.theme:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.theme:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: var(--space-1);
+}
+.theme input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.theme-picture {
+  display: flex;
+  height: 96px;
+  margin: 1px 1px 0;
+}
+.theme-picture > span {
+  flex: 1;
+  display: grid;
+  grid-template: repeat(3, auto) 1fr / 26% minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  padding-right: var(--space-3);
+  background: var(--bg);
+}
+.theme-picture i {
+  grid-area: 1 / 1 / -1 / 2;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.theme-picture b:first-of-type {
+  margin-top: var(--space-3);
+}
+.theme-picture b,
+.theme-picture em {
+  grid-column: 2;
+  height: 9px;
+  background: var(--line-control);
+}
+.theme-picture em {
+  width: 50%;
+  background: var(--accent);
+}
+.theme-name {
+  padding: var(--space-2) var(--space-3);
+  font-weight: 600;
+}
+
+.example {
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--space-2);
+}
+.quiet {
+  color: var(--text-soft);
+}
+.address {
+  user-select: all;
+}
+
+@container frame (max-width: 1000px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
