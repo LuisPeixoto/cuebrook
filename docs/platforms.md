@@ -10,6 +10,16 @@ Cuebrook must work the same on the three systems from the first release. This pa
 | macOS | 13, Apple silicon; Intel where possible | WKWebView (Safari) | `.dmg` for each processor |
 | Linux | Ubuntu 22.04 or equivalent, x86-64 | WebKitGTK 4.1 | `.AppImage`, `.deb`, `.rpm` |
 
+## Installing an unsigned version
+
+The installers are not signed yet ([#13](https://github.com/LuisPeixoto/cuebrook/issues/13)), so the system asks before the first opening:
+
+- **Windows:** in the blue window, choose *More info* and then *Run anyway*.
+- **macOS:** try to open it once, then go to *System Settings*, *Privacy & Security*, and choose *Open Anyway*.
+- **Linux:** the `.AppImage` needs permission to run: `chmod +x Cuebrook*.AppImage`.
+
+Each release has a `SHA256SUMS` file to check what was downloaded.
+
 ## Where they differ, and the rule for each case
 
 | Difference | Rule |
@@ -33,6 +43,7 @@ Cuebrook must work the same on the three systems from the first release. This pa
 - **Every push**: format, lints, types, tests and build on the three systems, and the built app opens on each one and
   [measures its own screens](adr/0003-the-app-measures-itself.md) inside the real webview.
 - **From phase 2**: an end-to-end run imports files, closes the app and opens it again.
-- **Before each release**: the installers are installed and opened, and what was not tried is said in the notes.
+- **Before each release**: the pipeline installs the `.exe`, `.msi`, `.deb`, `.AppImage` and the `.dmg` for Apple silicon, opens the installed app, lets it measure
+  itself and checks that it remembers its settings. The `.dmg` for Intel is opened by hand. What was not tried is said in the notes.
 
 A branch that fails on one system is not merged, even when the fault looks like a problem of that system.

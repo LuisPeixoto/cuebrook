@@ -10,8 +10,21 @@
 Cuebrook will be a desktop studio for transcription, translation and subtitles. It works offline with free models, asks for no account and no key, and
 takes a recording from import to the finished video without another program.
 
-> **It is at the beginning.** Phase 1, the design system, is being built. The app opens and keeps its appearance settings; it does not transcribe yet. The pictures
-> below are the approved design, not the running app.
+> **It is at the beginning.** Version 0.1 has the design system and the appearance settings. **It does not transcribe yet**: that arrives in
+> [phase 3](docs/phases/03-transcription.md).
+
+## Today: version 0.1
+
+| Light | Dark |
+|---|---|
+| ![Settings of the app in the light theme](docs/images/settings-light.webp) | ![Settings of the app in the dark theme](docs/images/settings-dark.webp) |
+
+Every component of the interface can already be tried in *Settings, Components*. [Download](https://github.com/LuisPeixoto/cuebrook/releases) and
+[how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version).
+
+## Where it is going
+
+These are pictures of the approved design, not of the running app.
 
 | | |
 |---|---|
