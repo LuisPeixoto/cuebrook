@@ -1,0 +1,31 @@
+name: FFmpeg
+description: Builds the FFmpeg that ships with the app, or takes it from the cache when the script did not change
+inputs:
+  target:
+    description: The target triple
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: apps/desktop/src-tauri/binaries
+        key: ffmpeg-${{ inputs.target }}-${{ hashFiles('tools/build-ffmpeg.sh') }}
+    - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get install -y nasm
+    - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
+      shell: bash
+      run: brew install nasm
+    - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        install: make diffutils tar xz mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm
+    - if: steps.cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      shell: bash
+      run: tools/build-ffmpeg.sh ${{ inputs.target }}
+    - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      shell: msys2 {0}
+      run: tools/build-ffmpeg.sh ${{ inputs.target }}

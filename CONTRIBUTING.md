@@ -16,9 +16,13 @@ You need [Node.js](https://nodejs.org) 22 or newer, [Rust](https://rustup.rs) st
 git clone https://github.com/LuisPeixoto/cuebrook.git
 cd cuebrook
 npm ci
+tools/build-ffmpeg.sh   # once, some minutes: the FFmpeg that ships with the app (needs a C compiler and nasm)
 npm run tauri dev                  # opens the app and reloads as you change it
 npm run dev -w @cuebrook/ui        # the kit alone, in a browser
 ```
+
+On Windows, `tools/build-ffmpeg.sh x86_64-pc-windows-msvc` runs inside [MSYS2](https://www.msys2.org) (MINGW64), with the packages listed in
+`.github/actions/ffmpeg/action.yml`.
 
 Set `CUEBROOK_HOME` to a temporary folder to keep your own settings out of the way. To see the design, open `design/screens/home.html` in a browser.
 
