@@ -80,12 +80,40 @@ jobs:
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
+      - name: It remembers what was chosen, on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on macOS
         if: runner.os == 'macOS'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
+      - name: It remembers what was chosen, on macOS
+        if: runner.os == 'macOS'
+        run: node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on Windows
         if: runner.os == 'Windows'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook.exe
+      - name: It remembers what was chosen, on Windows
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook.exe
+
+  browser:
+    name: Access and likeness
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the packages of the interface
+        run: npm ci
+      - name: Build the interface
+        run: npm run build
+      - name: Rules of WCAG and paths of the keyboard
+        run: npm run test:access -w cuebrook-desktop
+      - name: The kit beside the approved screens
+        run: npm run test:likeness -w cuebrook-desktop
 
   dependencies:
     name: Dependencies
