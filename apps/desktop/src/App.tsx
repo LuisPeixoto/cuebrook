@@ -28,6 +28,9 @@ export function App({ initial, problem }: { initial: Settings; problem?: string 
     return () => system.removeEventListener("change", apply);
   }, [theme, text, contrast, motion, language]);
 
+  // Without the right title bar the app still works, so a system that refuses is only noted.
+  useEffect(() => void backend.setWindowTheme(theme).catch(console.error), [theme]);
+
   const change = (part: Partial<Settings>) => {
     const next = { ...saved, ...part };
     setSaved(next);
