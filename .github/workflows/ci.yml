@@ -90,7 +90,7 @@ jobs:
         run: cargo test --workspace
       - id: model
         name: The smallest model, for the tests of transcription
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ggml-tiny.bin
           key: ggml-tiny-be07e048
