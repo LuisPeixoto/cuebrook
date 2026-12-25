@@ -35,6 +35,15 @@ tar -xzf "$archive" -C "$build/source" --strip-components=1
 cmake -S "$root/worker" -B "$build/out" "-DWHISPER_SOURCE=$build/source" "${options[@]}" >"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cmake --build "$build/out" --config Release --target cuebrook-worker --parallel >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cp "$(find "$build/out" -name "cuebrook-worker$exe" -type f | head -1)" "$out/cuebrook-worker-$target$exe"
+# The detector of speech (Silero, MIT). It is small and every task uses it, so it ships with the app.
+voice="$work/ggml-silero-v6.2.0.bin"
+[ -f "$voice" ] || curl -fsSL --retry 5 -o "$voice" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+if command -v sha256sum >/dev/null; then found="$(sha256sum "$voice" | cut -d' ' -f1)"; else found="$(shasum -a 256 "$voice" | cut -d' ' -f1)"; fi
+if [ "$found" != 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987 ]; then
+  echo "The detector of speech is not the expected one: $found" >&2
+  exit 1
+fi
+cp "$voice" "$out/voice.bin"
 cp "$build/source/LICENSE" "$out/WHISPER-LICENCE.txt"
 rm -rf "$build"
 echo "cuebrook-worker-$target$exe"

@@ -12,6 +12,7 @@ runs:
       with:
         path: |
           apps/desktop/src-tauri/binaries/cuebrook-worker-*
+          apps/desktop/src-tauri/binaries/voice.bin
           apps/desktop/src-tauri/binaries/WHISPER-LICENCE.txt
         key: worker-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'worker/**') }}
     - if: steps.cache.outputs.cache-hit != 'true'
