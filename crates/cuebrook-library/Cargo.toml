@@ -13,9 +13,11 @@ publish.workspace = true
 cuebrook-core.workspace = true
 cuebrook-engine.workspace = true
 cuebrook-media.workspace = true
+cuebrook-models.workspace = true
 cuebrook-storage.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sysinfo.workspace = true
 
 [dev-dependencies]
 rusqlite.workspace = true

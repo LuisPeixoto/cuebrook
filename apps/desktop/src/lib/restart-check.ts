@@ -15,7 +15,11 @@ async function until<T>(what: string, find: () => T | null | undefined | false):
     if (found) return found;
     await pause(50);
   }
-  throw new Error(`${what} did not appear: ${document.querySelector("main")?.innerText.slice(0, 600)}`);
+  const rows = [...document.querySelectorAll("main tbody tr")].map((row) =>
+    (row as HTMLElement).innerText.replace(/\s+/g, " "),
+  );
+  const seen = rows.length ? rows.join(" | ") : document.querySelector("main")?.innerText.slice(0, 600);
+  throw new Error(`${what} did not appear: ${counted()} ${seen}`);
 }
 const chips = (kind: string) => document.querySelectorAll(`main table .cb-chip--${kind}`).length;
 
@@ -43,6 +47,24 @@ async function openFirst(): Promise<string> {
   await until("the waveform", () => document.querySelector("main .cb-wave"));
   return counted();
 }
+/** From the project to a saved subtitle, by the same buttons a person uses. */
+async function transcribeAll(): Promise<string> {
+  (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
+  (
+    await until("the way in", () => document.querySelector<HTMLAnchorElement>('main a[href*="/transcribe?project="]'))
+  ).click();
+  (await until("the start", () => document.querySelector<HTMLButtonElement>("main .cb-button--full:enabled"))).click();
+  await until("the text", () => location.hash.startsWith("#/task/") && document.querySelector(".passages li"));
+  await until("the end", () => !document.querySelector(".big-progress"));
+  for (const format of ["txt", "srt"]) {
+    const labels = [...document.querySelectorAll<HTMLElement>("main .cb-segmented label")];
+    labels.find((label) => label.textContent?.toLowerCase() === format)!.click();
+    await pause(100);
+    document.querySelector<HTMLButtonElement>("main .cb-button--strong")!.click();
+    await until(`the ${format} file`, () => document.querySelector("main p[role=status]")?.textContent);
+  }
+  return [...document.querySelectorAll(".passages .text-transcript")].map((part) => part.textContent).join(" ");
+}
 const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
 
@@ -66,6 +88,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     }
     if (task === "import") extra = await importAll();
     if (task === "library") extra = await openFirst();
+    if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;
     extra = error instanceof Error ? `${error.message}\n${error.stack}` : String(error);

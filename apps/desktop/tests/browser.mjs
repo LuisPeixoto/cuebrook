@@ -8,7 +8,7 @@ import { preview } from "vite";
 export const here = dirname(fileURLToPath(import.meta.url));
 export const root = resolve(here, "../../..");
 const sample = readFileSync(resolve(here, "../src/lib/sample-ids.ts"), "utf8").match(/[0-9a-f]{8}-[0-9a-f-]{27}/g);
-export const [project, emptyProject] = sample;
+export const [project, emptyProject, running, done] = sample;
 /** The same pages the app measures in itself (src/lib/checked-views.ts). */
 export const pages = [
   "/home",
@@ -22,6 +22,14 @@ export const pages = [
   `/project/${project}/import`,
   "/import",
   "/import?empty=1",
+  "/models",
+  "/models?empty=1",
+  "/tasks",
+  "/tasks?empty=1",
+  `/transcribe?project=${project}`,
+  "/transcribe?empty=1",
+  `/task/${running}`,
+  `/task/${done}`,
   ...["general", "privacy", "diagnostics", "components", "about"].map((section) => `/settings/${section}`),
 ];
 export const withQuery = (page, query) => `${page}${page.includes("?") ? "&" : "?"}${query}`;

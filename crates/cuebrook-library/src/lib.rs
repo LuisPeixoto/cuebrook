@@ -3,12 +3,15 @@
 //! Paths stay on this side. The interface chooses files by their number in an import and never names a path, so nothing that
 //! runs in the webview can point the core at another file.
 
+mod hardware;
 mod health;
 mod import;
 mod journal;
+mod models;
 mod problem;
 mod project;
 mod queue;
+mod transcript;
 mod worker;
 
 use std::fs::{self, File};
@@ -21,12 +24,15 @@ use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
 
+pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
+pub use models::{Local, ModelView, Models, ModelsView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use queue::{Chosen, Engines, Options};
+pub use transcript::{Doubt, Format, Heard, TaskView, Transcript, write};
 
 /// What the interface is told while it does something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -39,6 +45,12 @@ pub enum Event {
     Preparing {
         media: MediaId,
         done: Millis,
+    },
+    /// A model arrived, left, stopped or failed.
+    Models,
+    Arriving {
+        model: String,
+        bytes: u64,
     },
     /// A task entered, left or changed its state.
     Tasks,

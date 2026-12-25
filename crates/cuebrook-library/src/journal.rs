@@ -32,6 +32,7 @@ pub enum Module {
     Import,
     Media,
     Tasks,
+    Models,
 }
 
 /// The code of a problem, written in the code of the app and never made from an outside text.
@@ -71,6 +72,13 @@ pub enum Note {
     NotPrepared {
         code: Code,
     },
+    ModelArrived {
+        model: Code,
+    },
+    ModelNotArrived {
+        model: Code,
+        code: Code,
+    },
     Transcribed {
         seconds: u64,
         took: u64,
@@ -96,6 +104,7 @@ impl Note {
             Self::ClosedByForce
             | Self::NotPrepared { .. }
             | Self::NotTranscribed { .. }
+            | Self::ModelNotArrived { .. }
             | Self::CommandFailed { .. } => Level::Warning,
             _ => Level::Info,
         }
@@ -109,6 +118,7 @@ impl Note {
             | Self::LibraryProblem { .. }
             | Self::BinEmptied { .. }
             | Self::CheckedLibrary { .. } => Module::Library,
+            Self::ModelArrived { .. } | Self::ModelNotArrived { .. } => Module::Models,
             Self::Transcribed { .. } | Self::NotTranscribed { .. } | Self::TasksRecovered { .. } => Module::Tasks,
             Self::Imported { .. } => Module::Import,
             Self::NoTools | Self::Prepared { .. } | Self::NotPrepared { .. } => Module::Media,

@@ -20,6 +20,8 @@ pub struct Task {
     pub problem: Option<String>,
     /// The app was closed in the middle of it.
     pub interrupted: bool,
+    /// It left the list of tasks, and not its media.
+    pub hidden: bool,
     pub created: Moment,
     pub started: Option<Moment>,
     pub finished: Option<Moment>,
@@ -41,6 +43,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Task> {
         tries: row.get("tries")?,
         problem: row.get("problem")?,
         interrupted: row.get("interrupted")?,
+        hidden: row.get("hidden")?,
         created: Moment(row.get("created")?),
         started: row.get::<_, Option<i64>>("started")?.map(Moment),
         finished: row.get::<_, Option<i64>>("finished")?.map(Moment),
@@ -130,7 +133,7 @@ impl Store {
     /// The tries of before do not count against who asks again by hand.
     pub fn retry_task(&mut self, id: TaskId) -> Result<()> {
         one(self.connection.execute(
-            "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL
+            "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL, hidden = 0
              WHERE id = ?1 AND state IN ('failed', 'cancelled')",
             [id.to_string()],
         )?)
@@ -179,6 +182,16 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn layer_language(&self, layer: LayerId) -> Result<Option<String>> {
+        let sql = "SELECT language FROM layers WHERE id = ?1";
+        Ok(self.connection.query_row(sql, [layer.to_string()], |row| row.get(0)).optional()?)
+    }
+
+    /// Takes the finished tasks out of the list. They and what they heard stay with their media.
+    pub fn hide_finished(&mut self) -> Result<usize> {
+        Ok(self.connection.execute("UPDATE tasks SET hidden = 1 WHERE state IN ('done', 'cancelled')", [])?)
     }
 
     pub fn set_language(&mut self, layer: LayerId, language: &str) -> Result<()> {

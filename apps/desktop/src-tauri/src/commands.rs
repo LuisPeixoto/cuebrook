@@ -24,12 +24,12 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    fn get(&self) -> Result<Arc<Library>> {
+    pub fn get(&self) -> Result<Arc<Library>> {
         self.library.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
-type Desk<'a> = State<'a, Shelf>;
+pub type Desk<'a> = State<'a, Shelf>;
 
 pub fn open_library<R: Runtime>(app: &AppHandle<R>) {
     // Without a folder for the data there is no library either, and the log goes nowhere.
@@ -47,9 +47,13 @@ pub fn close_library<R: Runtime>(app: &AppHandle<R>) {
 
 fn open<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Result<Arc<Library>> {
     let dir = settings::data_dir().ok_or(Problem::NoPermission)?;
-    let app = app.clone();
-    let tell = move |event: Event| drop(app.emit("cuebrook", event));
-    let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(Arc::new);
+    let handle = app.clone();
+    let tell = move |event: Event| drop(handle.emit("cuebrook", event));
+    let models = crate::speech::models_of(app, journal);
+    let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(|mut library| {
+        crate::speech::start_queue(app, &mut library, models);
+        Arc::new(library)
+    });
     if let Err(problem) = &library {
         journal.write(Note::LibraryProblem { code: problem.code() });
     }

@@ -29,6 +29,12 @@ pub enum Problem {
     DifferentFile,
     ToolsMissing,
     ModelMissing,
+    /// A file that the user chose and is not a model.
+    NotAModel,
+    /// Strict offline mode is on.
+    Offline,
+    /// The internet did not answer.
+    Network,
     ModelDamaged,
     OutOfMemory,
     /// The engine ended without an answer.

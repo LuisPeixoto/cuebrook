@@ -450,3 +450,44 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Models, tasks and transcripts */
+.stacked {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stacked small {
+  font-weight: 400;
+}
+.stacked a {
+  color: var(--text);
+}
+.big-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.big-progress > div {
+  flex: 1;
+  min-width: min(100%, 220px);
+}
+.passages {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passages li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  user-select: text;
+}
+.passages time {
+  font-variant-numeric: tabular-nums;
+}

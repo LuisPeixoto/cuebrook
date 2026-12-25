@@ -1,0 +1,80 @@
+// Turns speech into text in the built app, by its own buttons, and reads the files it exported.
+// Usage: CUEBROOK_TEST_MODEL=<ggml-tiny.bin> node scripts/transcribe-check.mjs <path to the program>
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const program = resolve(process.argv[2] ?? "");
+const model = process.env.CUEBROOK_TEST_MODEL;
+if (!process.argv[2] || !existsSync(program) || !model) {
+  console.error("It needs the path of the program, and of ggml-tiny.bin in CUEBROOK_TEST_MODEL");
+  process.exit(2);
+}
+const base = mkdtempSync(join(tmpdir(), "cuebrook-"));
+const [home, files] = [join(base, "home"), join(base, "Gravação de março")];
+mkdirSync(join(home, "models"), { recursive: true });
+mkdirSync(files);
+copyFileSync(model, join(home, "models", "ggml-tiny.bin"));
+
+// The same address three times, as a WAV file.
+const here = dirname(fileURLToPath(import.meta.url));
+const speech = readFileSync(resolve(here, "../../../crates/cuebrook-engine/tests/fixtures/address.raw"));
+const samples = Buffer.concat([speech, speech, speech]);
+const head = Buffer.alloc(44);
+head.write("RIFF", 0);
+head.writeUInt32LE(36 + samples.length, 4);
+head.write("WAVEfmt ", 8);
+head.writeUInt32LE(16, 16);
+head.writeUInt16LE(1, 20);
+head.writeUInt16LE(1, 22);
+head.writeUInt32LE(16000, 24);
+head.writeUInt32LE(32000, 28);
+head.writeUInt16LE(2, 32);
+head.writeUInt16LE(16, 34);
+head.write("data", 36);
+head.writeUInt32LE(samples.length, 40);
+writeFileSync(join(files, "Discurso.wav"), Buffer.concat([head, samples]));
+
+const report = join(base, "report.txt");
+let failed = 0;
+const say = (good, text) => {
+  if (!good) failed += 1;
+  console.log(`${good ? "ok  " : "FAIL"} ${text}`);
+};
+function open(task) {
+  rmSync(report, { force: true });
+  const { status, signal } = spawnSync(program, {
+    stdio: "inherit",
+    timeout: 240_000,
+    env: {
+      ...process.env,
+      CUEBROOK_HOME: home,
+      CUEBROOK_SELF_CHECK: report,
+      CUEBROOK_SELF_CHECK_TASK: task,
+      CUEBROOK_SELF_CHECK_FILES: files,
+    },
+  });
+  const text = existsSync(report) ? readFileSync(report, "utf8").trim() : `no report, ended with ${signal ?? status}`;
+  return { good: status === 0, text };
+}
+const plain = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z ]/g, " ")
+    .replace(/\s+/g, " ");
+const said = "ask not what your country can do for you";
+const times = (text) => plain(text).split(said).length - 1;
+
+const imported = open("import");
+say(imported.good, `imported: ${imported.text}`);
+const { good, text } = open("transcribe");
+say(good && times(text) === 3, `speech became text on screen: ${text.slice(0, 160)}`);
+const read = (name) => (existsSync(join(base, name)) ? readFileSync(join(base, name), "utf8") : "");
+say(times(read("exported.txt")) === 3, "the TXT file has the whole text");
+const srt = read("exported.srt");
+say(times(srt.replace(/^\d+$|^.*-->.*$/gm, "")) === 3, "the SRT file has the whole text");
+say(/^1\n00:00:0\d,\d{3} --> 00:00:\d\d,\d{3}\n/.test(srt), "the SRT file has the times in their form");
+rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+process.exit(failed ? 1 : 0);

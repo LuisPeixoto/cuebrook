@@ -68,10 +68,15 @@ export function Home() {
         }
       />
       <div className="actions">
+        <ActionCard
+          icon="wave"
+          title={text.transcribe.title}
+          hint={text.tasks.emptyBody}
+          href={hrefOf({ page: "transcribe" })}
+        />
         <ActionCard icon="film" title={t.importMedia} hint={t.importHint} onClick={() => choose(false)} />
         <ActionCard icon="down" title={t.importFolder} hint={t.importFolderHint} onClick={() => choose(true)} />
         <ActionCard icon="plus" title={t.newProject} hint={t.newProjectHint} onClick={() => setCreating(true)} />
-        <ActionCard icon="folder" title={t.allProjects} hint={t.allProjectsHint} href={hrefOf({ page: "projects" })} />
       </div>
       <div className="with-side">
         <section className="stack" aria-labelledby="recent">

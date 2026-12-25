@@ -13,6 +13,7 @@ export function stretch<T>(node: T): T {
     const extra = Math.ceil(node.length * 0.4);
     return `${node}${" ampliado".repeat(Math.ceil(extra / 9)).slice(0, extra)}` as T;
   }
+  if (Array.isArray(node)) return node.map(stretch) as T;
   return Object.fromEntries(Object.entries(node as object).map(([key, value]) => [key, stretch(value)])) as T;
 }
 
