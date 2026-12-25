@@ -263,6 +263,38 @@ fn a_service_stops_at_the_limit_before_anything_is_sent() {
     until(&library, here, TaskState::Done);
 }
 
+/// The choice of the user, that changes while tasks wait.
+struct Allowed(Counting, AtomicUsize);
+
+impl Engines for Allowed {
+    fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
+        self.0.choose(options)
+    }
+
+    fn tasks(&self, most: usize) -> usize {
+        self.1.load(Ordering::SeqCst).min(most)
+    }
+}
+
+#[test]
+fn no_more_tasks_run_at_once_than_the_user_allows() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let counter = Arc::new(Counter::default());
+    let allowed = Arc::new(Allowed(Counting(Arc::clone(&counter)), AtomicUsize::new(1)));
+    let library = open(home.path(), Arc::clone(&allowed) as Arc<dyn Engines>, 4);
+    let one = media(&library, &sound(files.path(), &vec![0; 4 * 32_000]));
+    let run = |count: usize| {
+        let ids = library.transcribe(&vec![one; count], &options(), 0).unwrap();
+        for id in ids {
+            until(&library, id, TaskState::Done);
+        }
+        counter.most_at_once.swap(0, Ordering::SeqCst)
+    };
+    assert_eq!(run(4), 1);
+    allowed.1.store(3, Ordering::SeqCst);
+    assert_eq!(run(9), 3);
+}
+
 /// It uses the keychain of the computer, with a name of its own.
 #[test]
 #[ignore = "uses the keychain of the system"]

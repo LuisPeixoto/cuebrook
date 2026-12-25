@@ -52,6 +52,11 @@ pub trait Engines: Send + Sync {
         Ok(())
     }
 
+    /// How many tasks run at once, from the most there can be. Asked before each one, so a new choice counts at once.
+    fn tasks(&self, most: usize) -> usize {
+        most
+    }
+
     /// The cores of a task, from what is best in this computer.
     fn threads(&self, automatic: usize) -> usize {
         automatic
@@ -85,7 +90,8 @@ struct Runner {
     tell: Tell,
     running: Running,
     closing: Arc<AtomicBool>,
-    threads: usize,
+    most: usize,
+    cores: usize,
 }
 
 /// The cores for each task. More than there are makes all of them slower, by tens of times: the threads wait for each other
@@ -111,7 +117,8 @@ impl Queue {
                     tell: Arc::clone(&library.tell),
                     running: Arc::clone(&running),
                     closing: Arc::clone(&closing),
-                    threads: threads_for(cores, tasks),
+                    most: tasks,
+                    cores,
                 };
                 let (wake, asleep) = channel();
                 let thread = thread::spawn(move || {
@@ -162,6 +169,9 @@ impl Runner {
         let task = {
             // Taken and written as running together, so an order to stop always finds it.
             let mut running = lock(&self.running);
+            if running.len() >= self.engines.tasks(self.most) {
+                return false;
+            }
             let Ok(Some(task)) = lock(&self.store).take_task(now()) else { return false };
             running.insert(task.id, (task.media, Arc::clone(&cancel)));
             task
@@ -227,7 +237,7 @@ impl Runner {
             voice: chosen.voice,
             language: options.language,
             prompt: options.prompt,
-            threads: self.engines.threads(self.threads),
+            threads: self.engines.threads(threads_for(self.cores, self.engines.tasks(self.most))),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
             offset: task.saved.min(total),

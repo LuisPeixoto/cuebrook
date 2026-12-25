@@ -224,6 +224,10 @@ impl Engines for Motors {
         if price(service).is_some() && cost(service, sent + more) > limit { Err(Problem::LimitReached) } else { Ok(()) }
     }
 
+    fn tasks(&self, most: usize) -> usize {
+        self.local.acceleration.tasks().min(most)
+    }
+
     fn threads(&self, automatic: usize) -> usize {
         self.local.acceleration.threads(automatic)
     }
