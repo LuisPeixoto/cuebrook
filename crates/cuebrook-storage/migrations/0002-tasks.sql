@@ -17,6 +17,9 @@ CREATE TABLE tasks (
   state TEXT NOT NULL DEFAULT 'waiting',
   priority INTEGER NOT NULL DEFAULT 0,
   options TEXT NOT NULL,
+  -- An outside service, and how much sound it got, in milliseconds.
+  service TEXT,
+  sent INTEGER NOT NULL DEFAULT 0,
   tries INTEGER NOT NULL DEFAULT 0,
   problem TEXT,
   interrupted INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0, 1)),
@@ -28,3 +31,11 @@ CREATE TABLE tasks (
 ) STRICT;
 CREATE INDEX tasks_state ON tasks(state);
 CREATE INDEX tasks_media ON tasks(media);
+
+-- What each outside service got in each month. Apart from the tasks, so removing a project does not give the limit back.
+CREATE TABLE usage (
+  service TEXT NOT NULL,
+  month INTEGER NOT NULL,
+  sent INTEGER NOT NULL,
+  PRIMARY KEY (service, month)
+) STRICT, WITHOUT ROWID;

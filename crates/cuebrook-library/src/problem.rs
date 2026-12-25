@@ -35,7 +35,14 @@ pub enum Problem {
     Offline,
     /// The internet did not answer.
     Network,
+    /// The service has no key yet.
+    KeyMissing,
     KeyRefused,
+    /// The system has no place to keep a key, or did not let the app use it.
+    NoVault,
+    VaultDenied,
+    /// The limit of the month that the user set would be passed.
+    LimitReached,
     NoCredit,
     ServiceBusy,
     ServiceRefused,

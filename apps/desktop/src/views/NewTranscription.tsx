@@ -2,7 +2,7 @@ import {
   Button,
   Checkbox,
   DataTable,
-  fill,
+  Dialog,
   KeyValues,
   Notice,
   PageHeader,
@@ -10,15 +10,17 @@ import {
   PrivacyBadge,
   Progress,
   RadioCards,
+  Segmented,
   Select,
   Slider,
   TextField,
+  fill,
 } from "@cuebrook/ui";
 import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { LowMemory } from "../dialogs/ModelDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
-import type { LibraryView, Media, ModelsView } from "../lib/library.ts";
+import type { LibraryView, Media, ModelsView, Provider } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
@@ -35,11 +37,14 @@ export function NewTranscription({ query, settings }: { query: URLSearchParams; 
     async (library) => (project ? (await library.readProject(project)).media : []),
     `media ${project}`,
   );
-  if (!library.value || !models.value) return <Reading problem={library.problem ?? models.problem} />;
+  const providers = useRead((library) => library.readProviders(), "providers");
+  if (!library.value || !models.value || !providers.value)
+    return <Reading problem={library.problem ?? models.problem} />;
   return (
     <Form
       view={library.value}
       models={models.value}
+      providers={providers.value.filter((one) => one.hasKey || one.address)}
       media={media.value ?? []}
       only={query.get("media")}
       preferred={settings.model}
@@ -55,6 +60,7 @@ const spoken = [...new Set(languageCodes.map((code) => code.split("-")[0]))];
 function Form(props: {
   view: LibraryView;
   models: ModelsView;
+  providers: Provider[];
   media: Media[];
   only: string | null;
   preferred?: string;
@@ -72,6 +78,9 @@ function Form(props: {
   const [beam, setBeam] = useState(5);
   const [prompt, setPrompt] = useState("");
   const [warned, setWarned] = useState(false);
+  const [outside, setOutside] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [picker, setPicker] = useState(props.providers[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
 
   // From a file of a project comes only that file; from the project come all of them.
@@ -104,21 +113,34 @@ function Form(props: {
   const offer = all.find((one) => one.id === suggested)!;
   const arriving = live.models[offer.id] ?? offer.arriving;
 
+  const service = outside ? props.providers.find((one) => one.id === picker) : undefined;
+  const serviceName = service && (service.name || text.providers.compatible);
+  const needsLanguage = !!service && !service.findsLanguage && !language;
+  const cost = service?.price ? words.money((duration / 60_000) * service.price) : t.noPrice;
+
   const send = async (id: string) => {
     setWarned(false);
+    setAsked(false);
     setBusy(true);
-    const asked = { model: id, language: language || null, prompt: prompt.trim(), beam };
+    const options = {
+      model: service ? service.model : id,
+      service: service?.id ?? null,
+      language: language || null,
+      prompt: prompt.trim(),
+      beam,
+    };
     const tasks = await run(() =>
       library.transcribe(
         chosen.map((media) => media.id),
-        asked,
+        options,
       ),
     );
     setBusy(false);
     if (tasks) go(tasks.length === 1 ? { page: "task", task: tasks[0] } : { page: "tasks" });
   };
   const start = () => {
-    if (model && model.memory > hardware.freeMemory) setWarned(true);
+    if (service) setAsked(true);
+    else if (model && model.memory > hardware.freeMemory) setWarned(true);
     else if (modelId) void send(modelId);
   };
   const files = words.count(chosen.length, text.counts.files);
@@ -174,7 +196,37 @@ function Form(props: {
             )}
           </Panel>
           <Panel title={t.engine} actions={<a href={hrefOf({ page: "models" })}>{t.more}</a>}>
-            {options.length ? (
+            <Segmented
+              label={t.where}
+              value={outside ? "outside" : "here"}
+              onChange={(value) => setOutside(value === "outside")}
+              options={[
+                { value: "here", label: t.here },
+                { value: "outside", label: t.outside },
+              ]}
+            />
+            {outside ? (
+              props.providers.length ? (
+                <RadioCards
+                  label={t.outside}
+                  hideLabel
+                  columns={2}
+                  value={picker}
+                  onChange={setPicker}
+                  options={props.providers.map((one) => ({
+                    value: one.id,
+                    label: one.name || text.providers.compatible,
+                    hint: one.model,
+                  }))}
+                />
+              ) : (
+                <Notice
+                  tone="info"
+                  title={t.noKeys}
+                  actions={<Button href={hrefOf({ page: "providers" })}>{t.addKey}</Button>}
+                />
+              )
+            ) : options.length ? (
               <RadioCards
                 label={t.engine}
                 hideLabel
@@ -228,7 +280,7 @@ function Form(props: {
           <KeyValues
             items={[
               { label: t.total, value: words.duration(duration) },
-              ...(model
+              ...(model && !service
                 ? [
                     {
                       label: t.needed,
@@ -239,11 +291,24 @@ function Form(props: {
                     },
                   ]
                 : []),
-              { label: t.cost, value: t.noCost },
+              ...(service
+                ? [
+                    { label: t.sends, value: fill(t.sendsAudio, { duration: words.duration(duration) }) },
+                    { label: t.keeps, value: t.keepsWhat },
+                    { label: t.estimate, value: cost },
+                  ]
+                : [{ label: t.cost, value: t.noCost }]),
             ]}
           />
-          <PrivacyBadge />
-          <Button variant="primary" full busy={busy} disabled={!chosen.length || !modelId} onClick={start}>
+          <PrivacyBadge connected={service && t.leaves} />
+          {needsLanguage && <Notice tone="warning" title={fill(t.needsLanguage, { name: serviceName! })} />}
+          <Button
+            variant="primary"
+            full
+            busy={busy}
+            disabled={!chosen.length || needsLanguage || (outside ? !service : !modelId)}
+            onClick={start}
+          >
             {fill(t.start, { files })}
           </Button>
           <p className="quiet text-small">{t.preparing}</p>
@@ -258,6 +323,31 @@ function Form(props: {
           onAnyway={() => void send(model.id)}
           onClose={() => setWarned(false)}
         />
+      )}
+      {asked && service && (
+        <Dialog
+          open
+          onClose={() => setAsked(false)}
+          title={fill(t.sendTitle, { name: serviceName! })}
+          actions={
+            <>
+              <Button onClick={() => setAsked(false)}>{text.common.cancel}</Button>
+              <Button variant="primary" busy={busy} onClick={() => void send("")}>
+                {t.send}
+              </Button>
+            </>
+          }
+        >
+          <p>{fill(t.sendBody, { files })}</p>
+          <KeyValues
+            items={[
+              { label: t.sends, value: fill(t.sendsAudio, { duration: words.duration(duration) }) },
+              { label: t.keeps, value: t.keepsWhat },
+              { label: t.estimate, value: cost },
+            ]}
+          />
+          {service.price !== null && <p className="quiet text-small">{text.providers.priceDate}</p>}
+        </Dialog>
       )}
       <Ready />
     </>

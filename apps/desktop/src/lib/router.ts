@@ -11,6 +11,7 @@ export type Place =
   | { page: "project-settings"; project: string }
   | { page: "welcome" }
   | { page: "models" }
+  | { page: "providers" }
   | { page: "tasks" }
   | { page: "transcribe" }
   | { page: "task"; task: string }
@@ -37,6 +38,7 @@ export function parseRoute(address: string): Route {
     page === "import" ||
     page === "welcome" ||
     page === "models" ||
+    page === "providers" ||
     page === "tasks" ||
     page === "transcribe"
   ) {
@@ -55,6 +57,7 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     projects: () => "/projects",
     welcome: () => "/welcome",
     models: () => "/models",
+    providers: () => "/providers",
     tasks: () => "/tasks",
     transcribe: () => "/transcribe",
     task: () => `/task/${"task" in place && place.task}`,

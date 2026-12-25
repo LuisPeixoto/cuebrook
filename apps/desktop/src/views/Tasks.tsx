@@ -39,10 +39,16 @@ export function useShare() {
   };
 }
 
-/** The model of a task by its name, and the file when it is of the user. */
+/** What heard a task: a model of this computer by its name, or the service that got the sound. */
 export function useModelNames() {
+  const text = useText();
   const models = useRead((library) => library.readModels(), "models", "models").value;
-  return (id: string) => models?.models.find((model) => model.id === id)?.name ?? id;
+  const providers = useRead((library) => library.readProviders(), "providers").value;
+  return (task: Task) => {
+    const service = providers?.find((one) => one.id === task.service);
+    if (task.service) return `${service?.name || text.providers.compatible}, ${task.model}`;
+    return models?.models.find((model) => model.id === task.model)?.name ?? task.model;
+  };
 }
 
 export function Tasks() {
@@ -129,9 +135,7 @@ export function Tasks() {
       render: (task) => (
         <span className="stacked">
           <a href={hrefOf({ page: "task", task: task.id })}>{task.name}</a>
-          <small className="quiet">
-            {task.interrupted ? t.interrupted : `${task.projectName}, ${nameOf(task.model)}`}
-          </small>
+          <small className="quiet">{task.interrupted ? t.interrupted : `${task.projectName}, ${nameOf(task)}`}</small>
         </span>
       ),
     },

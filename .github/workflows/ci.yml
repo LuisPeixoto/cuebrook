@@ -114,10 +114,11 @@ jobs:
         # A server has no session of a person, so one is opened with an empty keychain.
         run: |
           sudo apt-get install -y gnome-keyring dbus-x11
-          dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored'
+          dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored && cargo test -p cuebrook-library --test queue a_key_is_nowhere -- --ignored'
       - name: The keychain of the system keeps and forgets a key
         if: runner.os != 'Linux'
-        run: cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored
+        shell: bash
+        run: cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored && cargo test -p cuebrook-library --test queue a_key_is_nowhere -- --ignored
       - name: A model arrives from the real server
         run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux

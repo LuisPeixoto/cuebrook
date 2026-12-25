@@ -19,6 +19,8 @@ pub struct TaskView {
     pub project_name: String,
     pub duration: u64,
     pub model: String,
+    /// The outside service that has the sound, when there is one.
+    pub service: Option<String>,
     pub language: Option<String>,
 }
 
@@ -172,6 +174,7 @@ fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
         project_name: project.name.into(),
         duration: media.probe.duration.map_or(0, |duration| duration.0),
         model: options.model,
+        service: options.service,
         language,
         task,
     })

@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
-use cuebrook_library::{Chosen, Engines, Journal, Library, Options, Pick, Problem};
+use cuebrook_library::{
+    Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers, Vault,
+};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, Task};
 use tempfile::TempDir;
@@ -61,7 +63,7 @@ fn media(library: &Library, file: &Path) -> MediaId {
 }
 
 fn options() -> Options {
-    Options { model: "tiny".into(), language: Some("en".into()), prompt: String::new(), beam: 1 }
+    Options { model: "tiny".into(), service: None, language: Some("en".into()), prompt: String::new(), beam: 1 }
 }
 
 /// Sound with this many seconds, as a WAV file.
@@ -121,6 +123,8 @@ impl Engine for Shared {
                 }
                 let (from, to) = (second * 1000, second * 1000 + 1000);
                 hear(Heard::Passage(Passage { from, to, text: format!(" {second}"), silence: 0.0, words: Vec::new() }));
+                let percent = (to - request.offset) * 100 / (total * 1000 - request.offset);
+                hear(Heard::Progress(u8::try_from(percent).unwrap()));
             }
             Ok(Some("en".into()))
         })();
@@ -130,12 +134,18 @@ impl Engine for Shared {
 }
 
 struct Counting(Arc<Counter>);
+/// The sound a service may get in the tests: ten seconds.
+const ALLOWED: u64 = 10_000;
 impl Engines for Counting {
     fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
         if options.model == "absent" {
             return Err(Problem::ModelMissing);
         }
         Ok(Chosen { engine: Box::new(Shared(Arc::clone(&self.0))), model: PathBuf::new(), voice: None })
+    }
+
+    fn allow(&self, _: &str, sent: u64, more: u64) -> Result<(), Problem> {
+        if sent + more > ALLOWED { Err(Problem::LimitReached) } else { Ok(()) }
     }
 }
 
@@ -233,6 +243,91 @@ fn only_so_many_run_at_once_and_removing_a_file_stops_its_task() {
     library.remove_media(one).unwrap();
     wait("the engines to leave", 30, || (counter.at_once.load(Ordering::SeqCst) == 0).then_some(()));
     assert!(library.store().tasks().unwrap().is_empty());
+}
+
+#[test]
+fn a_service_stops_at_the_limit_before_anything_is_sent() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (counter, library) = counting(&home, 1);
+    let one = media(&library, &sound(files.path(), &vec![0; 6 * 32_000]));
+    let outside = Options { service: Some("openai".into()), ..options() };
+    let first = library.transcribe(&[one], &outside, 0).unwrap()[0];
+    until(&library, first, TaskState::Done);
+    assert_eq!(library.store().task(first).unwrap().sent, 6_000);
+    // Six more would make twelve.
+    let second = library.transcribe(&[one], &outside, 0).unwrap()[0];
+    let stopped = until(&library, second, TaskState::Failed);
+    assert_eq!((stopped.problem.as_deref(), stopped.sent, stopped.tries), (Some("limit-reached"), 0, 1));
+    assert_eq!(counter.runs.load(Ordering::SeqCst), 1, "the engine was not even called");
+    let here = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    until(&library, here, TaskState::Done);
+}
+
+/// It uses the keychain of the computer, with a name of its own.
+#[test]
+#[ignore = "uses the keychain of the system"]
+fn a_key_is_nowhere_but_in_the_keychain() {
+    use std::io::{Read as _, Write as _};
+    const SECRET: &str = "sk-this-must-never-be-written";
+    // A service that repeats the key in its complaint, as some of them do.
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/v1", server.local_addr().unwrap());
+    let (heard, seen) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for mut stream in server.incoming().flatten() {
+            let mut head = [0; 2048];
+            let size = stream.read(&mut head).unwrap();
+            let _ = heard.send(String::from_utf8_lossy(&head[..size]).contains(SECRET));
+            let text = format!("{{\"error\":\"wrong key {SECRET}\"}}");
+            let _ =
+                write!(stream, "HTTP/1.1 401 X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len());
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
+        }
+    });
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let journal = Arc::new(Journal::open(home.path(), "test"));
+    let models = Arc::new(Models::new(&home.path().join("models"), Arc::clone(&journal), |_| {}));
+    let vault = Vault::named(&format!("Cuebrook test {}", std::process::id()));
+    let providers = Arc::new(Providers::new(home.path(), models.network(), vault));
+    providers.set("compatible", "", &address, 0).unwrap();
+    providers.save_key("compatible", SECRET).unwrap();
+    let local = Arc::new(Local { models, program: PathBuf::new(), voice: PathBuf::new() });
+    let mut library = Library::open(home.path(), Some(tools()), journal, |_| {}).unwrap();
+    library.start_queue(Arc::new(Motors { local, providers: Arc::clone(&providers) }), 1).unwrap();
+    // Something to hear, or nothing would be sent.
+    let noise: Vec<u8> = (0..48_000_i32).flat_map(|n| ((n * 7919 % 12_000 - 6_000) as i16).to_le_bytes()).collect();
+    let one = media(&library, &sound(files.path(), &noise));
+    let outside = Options { service: Some("compatible".into()), ..options() };
+    let id = library.transcribe(&[one], &outside, 0).unwrap()[0];
+    let failed = wait("the refusal", 30, || {
+        Some(library.store().task(id).unwrap()).filter(|task| task.state == TaskState::Failed)
+    });
+    assert_eq!(failed.problem.as_deref(), Some("key-refused"));
+    assert!(seen.try_iter().any(|with_key| with_key), "the service got the key");
+    assert_eq!(providers.test("compatible").err(), Some(Problem::KeyRefused));
+    let told = format!(
+        "{} {:?} {:?}",
+        library.report().unwrap(),
+        library.task_views().unwrap(),
+        library.provider_views(&providers).unwrap()
+    );
+    assert!(!told.contains(SECRET));
+    drop(library);
+    let mut folders = vec![home.path().to_owned()];
+    let mut read = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap().flatten() {
+            if entry.path().is_dir() {
+                folders.push(entry.path());
+                continue;
+            }
+            let bytes = fs::read(entry.path()).unwrap();
+            read += 1;
+            assert!(!bytes.windows(SECRET.len()).any(|part| part == SECRET.as_bytes()), "{:?}", entry.path());
+        }
+    }
+    assert!(read > 5, "it looked in {read} files");
+    providers.remove_key("compatible").unwrap();
 }
 
 struct Whisper;

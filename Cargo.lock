@@ -797,6 +797,8 @@ dependencies = [
  "cuebrook-engine",
  "cuebrook-media",
  "cuebrook-models",
+ "cuebrook-network",
+ "cuebrook-providers",
  "cuebrook-storage",
  "rusqlite",
  "serde",

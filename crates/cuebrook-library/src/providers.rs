@@ -1,0 +1,271 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use cuebrook_core::Moment;
+use cuebrook_network::{Connection, Network};
+use cuebrook_providers::{Key, KeyError, Provider, Service, Vault};
+use serde::{Deserialize, Serialize};
+
+use crate::{Chosen, Engines, Library, Local, Options, Problem, Result, lock, now};
+
+/// What the user decided about a service. The key is not here: only that there is one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Config {
+    has_key: bool,
+    model: String,
+    address: String,
+    /// For each month, in millionths of a dollar. Zero sends nothing.
+    limit: u64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self { has_key: false, model: String::new(), address: String::new(), limit: 10_000_000 }
+    }
+}
+
+/// The outside services: which ones have a key, which model each one uses, and how much each one can cost.
+pub struct Providers {
+    path: PathBuf,
+    vault: Vault,
+    network: Arc<Network>,
+    configs: Mutex<BTreeMap<String, Config>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderView {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub has_key: bool,
+    pub model: String,
+    pub address: String,
+    pub limit: u64,
+    /// Millionths of a dollar for a minute, when the service publishes it.
+    pub price: Option<u64>,
+    /// Since the first day of the month, by the published price.
+    pub spent: u64,
+    pub word_times: bool,
+    pub finds_language: bool,
+}
+
+/// What each one published on 2026-12-25 for its first model, without discounts nor free minutes, in millionths of a dollar for
+/// a minute. An estimate has to err on the expensive side.
+fn price(service: Service) -> Option<u64> {
+    match service {
+        Service::OpenAi => Some(4_500),
+        Service::Deepgram => Some(5_200),
+        Service::AssemblyAi => Some(3_500),
+        Service::Google => Some(24_000),
+        Service::Compatible => None,
+    }
+}
+
+/// What some milliseconds cost, rounded up.
+fn cost(service: Service, milliseconds: u64) -> u64 {
+    price(service).map_or(0, |price| (milliseconds * price).div_ceil(60_000))
+}
+
+/// The first moment of the month, UTC. The days are counted as in the calendar, without a library for it.
+fn month_start(at: Moment) -> Moment {
+    const DAY: i64 = 86_400_000;
+    let days = at.0.div_euclid(DAY);
+    // Howard Hinnant's algorithm: the day of the month from the days since 1970.
+    let shifted = days + 719_468;
+    let of_era = shifted.rem_euclid(146_097);
+    let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let month = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * month + 2) / 5;
+    Moment((days - day) * DAY)
+}
+
+fn service(id: &str) -> Result<Service> {
+    Service::ALL.into_iter().find(|service| service.id() == id).ok_or(Problem::NotFound)
+}
+
+impl Providers {
+    pub fn new(dir: &Path, network: Arc<Network>, vault: Vault) -> Self {
+        let path = dir.join("providers.json");
+        // A file that cannot be read is as if nothing was chosen: no service is used by mistake.
+        let configs =
+            fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        Self { path, vault, network, configs: Mutex::new(configs) }
+    }
+
+    fn config(&self, service: Service) -> Config {
+        lock(&self.configs).get(service.id()).cloned().unwrap_or_default()
+    }
+
+    fn change(&self, service: Service, work: impl FnOnce(&mut Config)) -> Result<()> {
+        let mut configs = lock(&self.configs);
+        let mut next = configs.clone();
+        work(next.entry(service.id().to_owned()).or_default());
+        let text =
+            serde_json::to_string_pretty(&next).map_err(|_| Problem::Unexpected("providers: not written".into()))?;
+        let fresh = self.path.with_extension("new");
+        let mut file = fs::File::create(&fresh)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(fresh, &self.path)?;
+        *configs = next;
+        Ok(())
+    }
+
+    pub fn save_key(&self, id: &str, key: &str) -> Result<()> {
+        let service = service(id)?;
+        self.vault.set(service, &Key::new(key).ok_or(Problem::KeyRefused)?)?;
+        self.change(service, |config| config.has_key = true)
+    }
+
+    pub fn remove_key(&self, id: &str) -> Result<()> {
+        let service = service(id)?;
+        self.vault.remove(service)?;
+        self.change(service, |config| config.has_key = false)
+    }
+
+    pub fn set(&self, id: &str, model: &str, address: &str, limit: u64) -> Result<()> {
+        let (model, address) = (model.trim().to_owned(), address.trim().to_owned());
+        if model.len() > 200 || address.len() > 500 {
+            return Err(Problem::ServiceRefused);
+        }
+        self.change(service(id)?, |config| *config = Config { has_key: config.has_key, model, address, limit })
+    }
+
+    fn provider(&self, service: Service) -> Result<Provider> {
+        let config = self.config(service);
+        let key = if config.has_key { self.vault.get(service)? } else { None };
+        // A program of this same computer often asks for no key, and the form needs something in its place.
+        let key = key.or_else(|| (service == Service::Compatible).then(|| Key::new("none")).flatten());
+        Ok(Provider {
+            service,
+            key: key.ok_or(Problem::KeyMissing)?,
+            model: if config.model.is_empty() { service.model().to_owned() } else { config.model },
+            address: (service == Service::Compatible).then_some(config.address),
+            network: Arc::clone(&self.network),
+            patience: Duration::from_secs(1),
+        })
+    }
+
+    /// Asks the service whether it knows the key, and says how long it took. No sound is sent.
+    pub fn test(&self, id: &str) -> Result<u64> {
+        let provider = self.provider(service(id)?)?;
+        let start = Instant::now();
+        provider.test()?;
+        Ok(u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
+    }
+
+    /// The connections of this session: who, why and how much was sent.
+    pub fn connections(&self) -> Vec<Connection> {
+        self.network.connections()
+    }
+}
+
+impl Library {
+    pub fn provider_views(&self, providers: &Providers) -> Result<Vec<ProviderView>> {
+        let since = month_start(now());
+        Service::ALL
+            .into_iter()
+            .map(|service| {
+                let config = providers.config(service);
+                Ok(ProviderView {
+                    id: service.id(),
+                    name: service.name(),
+                    has_key: config.has_key,
+                    model: if config.model.is_empty() { service.model().to_owned() } else { config.model },
+                    address: config.address,
+                    limit: config.limit,
+                    price: price(service),
+                    spent: cost(service, self.store().sent(service.id(), since)?),
+                    word_times: service.abilities().word_times,
+                    finds_language: service.abilities().finds_language,
+                })
+            })
+            .collect()
+    }
+}
+
+impl From<KeyError> for Problem {
+    fn from(error: KeyError) -> Self {
+        match error {
+            KeyError::NoVault => Self::NoVault,
+            KeyError::Denied => Self::VaultDenied,
+        }
+    }
+}
+
+/// Every engine of the app: the models of this computer, and the services the user turned on.
+pub struct Motors {
+    pub local: Arc<Local>,
+    pub providers: Arc<Providers>,
+}
+
+impl Engines for Motors {
+    fn choose(&self, options: &Options) -> Result<Chosen> {
+        match &options.service {
+            None => self.local.choose(options),
+            Some(id) => {
+                let provider = self.providers.provider(service(id)?)?;
+                Ok(Chosen { engine: Box::new(provider), model: PathBuf::new(), voice: None })
+            }
+        }
+    }
+
+    fn allow(&self, id: &str, sent: u64, more: u64) -> Result<()> {
+        let service = service(id)?;
+        let limit = self.providers.config(service).limit;
+        // Without a published price there is nothing to count, and the account is of who gave the address.
+        if price(service).is_some() && cost(service, sent + more) > limit { Err(Problem::LimitReached) } else { Ok(()) }
+    }
+
+    fn month_start(&self) -> Moment {
+        month_start(now())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_month_starts_on_its_first_day() {
+        // 2026-12-25 15:30, 2028-02-29, 2027-01-01 and 1970-01-15, all UTC.
+        for (at, start) in [
+            (1_798_212_600_000, 1_796_083_200_000),
+            (1_835_395_200_000, 1_832_976_000_000),
+            (1_798_761_600_000, 1_798_761_600_000),
+            (1_209_600_000, 0),
+        ] {
+            assert_eq!(month_start(Moment(at)), Moment(start), "{at}");
+        }
+    }
+
+    #[test]
+    fn the_cost_is_rounded_up() {
+        assert_eq!(cost(Service::OpenAi, 60 * 60_000), 270_000, "an hour is 27 cents");
+        assert_eq!((cost(Service::OpenAi, 1), cost(Service::OpenAi, 0), cost(Service::Compatible, 60_000)), (1, 0, 0));
+    }
+
+    #[test]
+    fn what_was_chosen_is_kept_and_a_key_never_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = || Providers::new(dir.path(), Arc::default(), Vault::named("Cuebrook test, never written"));
+        let providers = open();
+        assert_eq!(providers.provider(Service::Deepgram).err(), Some(Problem::KeyMissing));
+        assert_eq!(providers.save_key("openai", "two words").err(), Some(Problem::KeyRefused));
+        providers.set("deepgram", " nova-3 ", "", 5_000_000).unwrap();
+        assert_eq!(providers.set("nobody", "", "", 0), Err(Problem::NotFound));
+        assert_eq!(
+            open().config(Service::Deepgram),
+            Config { model: "nova-3".into(), limit: 5_000_000, ..Config::default() }
+        );
+        fs::write(dir.path().join("providers.json"), "{broken").unwrap();
+        assert!(!open().config(Service::Deepgram).has_key);
+    }
+}

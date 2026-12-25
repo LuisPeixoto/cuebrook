@@ -88,6 +88,11 @@ impl Models {
         }
     }
 
+    /// The door that the services share, so offline mode closes it for everyone.
+    pub fn network(&self) -> Arc<Network> {
+        Arc::clone(&self.network)
+    }
+
     pub fn view(&self) -> Result<ModelsView> {
         let downloads = lock(&self.downloads).clone();
         let hardware = hardware();
@@ -284,7 +289,13 @@ const SAID: &str =
 impl Local {
     /// Transcribes the sample. It leaves nothing in the library.
     pub fn try_sample(&self, sample: &Path, model: &str, scratch: &Path) -> Result<Trial> {
-        let options = Options { model: model.to_owned(), language: Some("en".into()), prompt: String::new(), beam: 5 };
+        let options = Options {
+            model: model.to_owned(),
+            service: None,
+            language: Some("en".into()),
+            prompt: String::new(),
+            beam: 5,
+        };
         let chosen = self.choose(&options)?;
         // The header of the file is not sound.
         let bytes = fs::read(sample)?;
@@ -352,7 +363,8 @@ mod tests {
         let models = Models::new(&folder, Arc::new(Journal::open(dir.path(), "test")), |_| {});
         assert_eq!(models.file("own.bin"), Ok(folder.join("own.bin")));
         let models = Arc::new(models);
-        let options = Options { model: "own.bin".into(), language: None, prompt: String::new(), beam: 5 };
+        let options =
+            Options { model: "own.bin".into(), service: None, language: None, prompt: String::new(), beam: 5 };
         let own = folder.join("own.bin");
         let local =
             |voice: PathBuf| Local { models: Arc::clone(&models), program: own.clone(), voice }.choose(&options);

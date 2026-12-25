@@ -14,6 +14,7 @@ import { Welcome } from "./views/Welcome.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
 import { Project } from "./views/Project.tsx";
+import { Providers } from "./views/Providers.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { ProjectSettings } from "./views/ProjectSettings.tsx";
 import { SettingsPages } from "./views/Settings.tsx";
@@ -103,6 +104,7 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {!state.value.hasTools && <NoTools />}
       {route.page === "home" && <Home />}
       {route.page === "models" && <Models settings={settings} onChange={onChange} />}
+      {route.page === "providers" && <Providers />}
       {route.page === "tasks" && <Tasks />}
       {route.page === "transcribe" && <NewTranscription query={route.query} settings={settings} />}
       {route.page === "task" && <Transcript key={route.task} id={route.task} />}
@@ -194,10 +196,19 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const [over, setOver] = useState(false);
   const { run, live } = useDesk();
   const tasks = useRead((library) => library.readTasks(), "tasks", "tasks").value;
+  // Which service has the sound now. It is always on screen while it happens.
+  const services = useRead((library) => library.readProviders(), "providers").value;
+  const outside = tasks?.find((task) => task.state === "running" && task.service)?.service;
+  const sending = outside && (services?.find((one) => one.id === outside)?.name || text.providers.compatible);
   const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
-  const active = { home: "home", models: "models", tasks: "tasks", task: "tasks", settings: "settings" }[
-    route.page as string
-  ];
+  const active = {
+    home: "home",
+    models: "models",
+    providers: "providers",
+    tasks: "tasks",
+    task: "tasks",
+    settings: "settings",
+  }[route.page as string];
   const project = "project" in route ? route.project : undefined;
   const library = useRead((library) => library.read(), "library").value;
   useLibraryEvent((event) => {
@@ -213,6 +224,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
     projects: () => text.nav.projects,
     welcome: () => text.nav.home,
     models: () => text.nav.models,
+    providers: () => text.nav.providers,
     tasks: () => text.nav.tasks,
     transcribe: () => text.transcribe.title,
     task: () => text.nav.tasks,
@@ -227,6 +239,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
         { id: "home", label: text.nav.home, icon: "home", href: hrefOf({ page: "home" }) },
         { id: "projects", label: text.nav.projects, icon: "folder", href: hrefOf({ page: "projects" }) },
         { id: "models", label: text.nav.models, icon: "cube", href: hrefOf({ page: "models" }) },
+        { id: "providers", label: text.nav.providers, icon: "key", href: hrefOf({ page: "providers" }) },
         { id: "tasks", label: text.nav.tasks, icon: "list", href: hrefOf({ page: "tasks" }), badge: busy },
         {
           id: "settings",
@@ -236,6 +249,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
         },
       ]}
       active={active ?? "projects"}
+      external={sending || undefined}
       connected={Object.keys(live.models).length ? text.models.connected : undefined}
       compact={project !== undefined}
       location={where}
