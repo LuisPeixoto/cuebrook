@@ -2,7 +2,7 @@
 // It changes the computer it runs on, so it is meant for the pipeline. On macOS it only uses a temporary folder.
 // Usage: node scripts/install-check.mjs <folder with the bundles>
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,12 +58,27 @@ const systems = {
     check("AppImage", image, { APPIMAGE_EXTRACT_AND_RUN: "1" });
   },
   win32() {
-    run(find("nsis", ".exe"), "/S");
+    // Both installers keep the chosen folder in the same place of the registry, so each one leaves before the other arrives.
     const own = join(process.env.LOCALAPPDATA, "Cuebrook");
-    check("exe", join(own, "cuebrook.exe"));
-    run(join(own, "uninstall.exe"), "/S");
-    run("msiexec", "/i", find("msi", ".msi"), "/qn", "/norestart");
-    check("msi", join(process.env.ProgramFiles, "Cuebrook", "cuebrook.exe"));
+    const shared = join(process.env.ProgramFiles, "Cuebrook");
+    const where = () => {
+      const folder = [shared, own].find((path) => existsSync(join(path, "cuebrook.exe")));
+      console.log(`     installed in ${folder ?? "no known folder"}`);
+      return join(folder ?? shared, "cuebrook.exe");
+    };
+    const msi = find("msi", ".msi");
+    const log = join(tmpdir(), "cuebrook-msi.log");
+    run("msiexec", "/i", msi, "/qn", "/norestart", "/l*v", log);
+    const program = where();
+    if (!existsSync(program)) console.log(readFileSync(log, "utf16le").split("\n").slice(-80).join("\n"));
+    check("msi", program);
+    run("msiexec", "/x", msi, "/qn", "/norestart");
+    if (existsSync(program)) {
+      failed += 1;
+      console.log("FAIL msi: it did not leave when uninstalled");
+    }
+    run(find("nsis", ".exe"), "/S");
+    check("exe", where());
   },
 };
 systems[process.platform]();
