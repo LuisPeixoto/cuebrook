@@ -5,6 +5,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, PoisonError, RwLock};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use cuebrook_core::{Folder, FolderId, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
 use cuebrook_library::{Event, ImportView, Library, Pick, Problem, ProjectView, Result};
 use cuebrook_media::Tools;
@@ -244,6 +246,21 @@ pub fn find_media<R: Runtime>(app: AppHandle<R>, shelf: Desk, id: MediaId, title
 #[tauri::command(async)]
 pub fn read_waveform(shelf: Desk, id: MediaId, from: Millis, to: Millis, width: usize) -> Result<Option<Vec<[i8; 2]>>> {
     shelf.get()?.waveform(id, from, to, width)
+}
+
+/// Pictures travel inside the text of the answer: they are small, and the page needs no permission to read files.
+fn data_url(picture: Option<Vec<u8>>) -> Option<String> {
+    picture.map(|bytes| format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes)))
+}
+
+#[tauri::command(async)]
+pub fn read_picture(shelf: Desk, id: MediaId) -> Result<Option<String>> {
+    Ok(data_url(shelf.get()?.picture(id)?))
+}
+
+#[tauri::command(async)]
+pub fn read_cover(shelf: Desk, id: ProjectId) -> Result<Option<String>> {
+    Ok(data_url(shelf.get()?.cover(id)?))
 }
 
 /// Files are over the window, or left it. Only that is told, never which files.

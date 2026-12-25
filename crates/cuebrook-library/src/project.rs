@@ -134,6 +134,19 @@ impl Library {
         Ok(())
     }
 
+    /// The small picture of a video.
+    pub fn picture(&self, id: MediaId) -> Result<Option<Vec<u8>>> {
+        let project = self.store().one_media(id)?.media.project;
+        Ok(cuebrook_media::picture(&work_dir(&self.dir, project, id)).ok())
+    }
+
+    /// The picture of the first video that has one, to show the project by it.
+    pub fn cover(&self, id: ProjectId) -> Result<Option<Vec<u8>>> {
+        let entries = self.store().media(id)?;
+        let dirs = entries.iter().map(|entry| work_dir(&self.dir, id, entry.media.id));
+        Ok(dirs.into_iter().find_map(|dir| cuebrook_media::picture(&dir).ok()))
+    }
+
     /// The waveform between two moments. Working files that were lost are made again, and until then there is no waveform.
     pub fn waveform(&self, id: MediaId, from: Millis, to: Millis, width: usize) -> Result<Option<Vec<[i8; 2]>>> {
         let entry = self.store().one_media(id)?;

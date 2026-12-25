@@ -7,6 +7,6 @@ mod structure;
 mod tools;
 
 pub use examine::{Damage, Examined, signature};
-pub use prepare::{Peak, Peaks, Prepared, prepared};
+pub use prepare::{Peak, Peaks, Prepared, picture, prepared};
 pub use scan::{Found, scan};
 pub use tools::{Limits, MediaError, Result, Tools};

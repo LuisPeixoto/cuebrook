@@ -132,12 +132,17 @@ impl Job {
 
     fn prepare(&self, id: MediaId) -> Result<()> {
         let entry = lock(&self.store).one_media(id)?;
+        let dir = work_dir(&self.dir, entry.media.project, id);
+        let source = Path::new(&entry.media.path);
+        if let Some(video) = &entry.media.probe.video {
+            // A list without one picture is still a list, so a video that gives none is not a failure.
+            let _ = self.tools.take_picture(source, video.stream, entry.media.probe.duration, &dir, &self.cancel);
+        }
         let chosen = entry.tracks.iter().find(|track| Some(track.id) == entry.media.chosen);
         // A video without sound has nothing to prepare in this phase.
         let Some(chosen) = chosen else { return Ok(()) };
-        let dir = work_dir(&self.dir, entry.media.project, id);
         let mut said = 0;
-        self.tools.prepare(Path::new(&entry.media.path), chosen.track.stream, &dir, &self.cancel, |done| {
+        self.tools.prepare(source, chosen.track.stream, &dir, &self.cancel, |done| {
             // Twenty seconds of sound between one notice and the next: enough for a bar, and few for the interface.
             if done.0 >= said + 20_000 {
                 said = done.0;

@@ -104,7 +104,10 @@ fn a_folder_with_every_format_is_imported_and_is_there_after_closing() {
     for media in &view.media {
         let wave = library.waveform(media.media.id, Millis(0), Millis(2_000), 100).unwrap();
         assert_eq!(wave.is_some(), media.media.chosen.is_some(), "{}", media.media.name);
+        let picture = library.picture(media.media.id).unwrap();
+        assert_eq!(picture.is_some(), media.media.probe.video.is_some(), "{:?}", media.media);
     }
+    assert!(library.cover(id).unwrap().is_some());
     assert_eq!(contents(files.path()), before, "no original changed");
 }
 

@@ -75,7 +75,9 @@ pub fn run() {
             commands::choose_track,
             commands::prepare_again,
             commands::find_media,
-            commands::read_waveform
+            commands::read_waveform,
+            commands::read_picture,
+            commands::read_cover
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {
