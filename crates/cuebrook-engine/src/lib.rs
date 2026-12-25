@@ -2,6 +2,7 @@
 //! program or service gave them.
 
 mod accuracy;
+mod names;
 mod worker;
 
 use std::fmt;
@@ -11,6 +12,7 @@ use std::sync::atomic::AtomicBool;
 pub use cuebrook_core::{Passage, Word};
 
 pub use accuracy::{proves, word_errors};
+pub use names::context;
 pub use worker::Worker;
 
 pub type Result<T> = std::result::Result<T, EngineError>;
@@ -36,7 +38,7 @@ pub struct Request {
     pub voice: Option<PathBuf>,
     /// A language of Whisper, such as `pt`. Without one, the engine finds it.
     pub language: Option<String>,
-    /// Names and terms to expect.
+    /// What came before, as the model would have written it: see `context`.
     pub prompt: String,
     pub threads: usize,
     pub beam: usize,

@@ -265,7 +265,7 @@ export const en: Messages = {
     state: "State",
     allLanguages: "99",
     onlyEnglish: "English",
-    levels: ["For tests", "Light", "Good", "Very good", "Balanced", "Most accurate"],
+    levels: ["For tests", "Light", "Good", "Very good", "Balanced", "Largest and slowest"],
     detail: "{level}, {licence} licence",
     states: { absent: "Available", partial: "Stopped at {percent}", installed: "Installed", changed: "File changed" },
     default: "Default",
@@ -322,7 +322,8 @@ export const en: Messages = {
     beam: "Width of the search",
     beamHint: "Larger is more careful and slower.",
     prompt: "Names and terms to expect",
-    promptHint: "They help the model to spell. For example: Tomás Reis, Ponte Velha.",
+    promptHint:
+      "Separate them with commas. They help the model and do not promise the spelling. They work better with the language chosen.",
     speech: "It only transcribes where there is speech, so it does not invent text in silence and music.",
     summary: "Summary",
     total: "Duration",

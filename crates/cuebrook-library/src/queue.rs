@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{fs, io};
 
 use cuebrook_core::{MediaId, Passage, TaskId, TaskState};
-use cuebrook_engine::{Engine, EngineError, Heard, Request};
+use cuebrook_engine::{Engine, EngineError, Heard, Request, context};
 use cuebrook_media::Tools;
 use cuebrook_storage::{Store, Task};
 use serde::{Deserialize, Serialize};
@@ -201,8 +201,8 @@ impl Runner {
             model: chosen.model,
             audio,
             voice: chosen.voice,
+            prompt: context(&options.prompt, options.language.as_deref()),
             language: options.language,
-            prompt: options.prompt,
             threads: self.threads,
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.

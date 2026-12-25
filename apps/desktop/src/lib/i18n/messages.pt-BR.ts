@@ -262,7 +262,7 @@ export const ptBR = {
     state: "Situação",
     allLanguages: "99",
     onlyEnglish: "Inglês",
-    levels: ["Para testes", "Leve", "Bom", "Muito bom", "Equilibrado", "Mais preciso"],
+    levels: ["Para testes", "Leve", "Bom", "Muito bom", "Equilibrado", "Maior e mais lento"],
     detail: "{level}, licença {licence}",
     states: {
       absent: "Disponível",
@@ -324,7 +324,8 @@ export const ptBR = {
     beam: "Largura de busca",
     beamHint: "Maior é mais cuidadoso e mais lento.",
     prompt: "Nomes e termos esperados",
-    promptHint: "Ajudam o modelo a escrever certo. Ex.: Tomás Reis, Ponte Velha.",
+    promptHint:
+      "Separe com vírgulas. Ajudam o modelo, mas não garantem a grafia. Funcionam melhor com o idioma escolhido.",
     speech: "Só transcreve onde há fala, para não inventar texto em silêncio e música.",
     summary: "Resumo",
     total: "Duração",
