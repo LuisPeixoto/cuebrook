@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": [
+      "binaries/cuebrook-ffmpeg",
+      "binaries/cuebrook-ffprobe",
+      "binaries/cuebrook-worker",
+      "binaries/cuebrook-worker-vulkan"
+    ],
+    "linux": {
+      "deb": {
+        "recommends": [
+          "libvulkan1"
+        ]
+      },
+      "rpm": {
+        "recommends": [
+          "vulkan-loader"
+        ]
+      }
+    }
+  }
+}
