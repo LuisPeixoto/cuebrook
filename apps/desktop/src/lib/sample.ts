@@ -204,6 +204,8 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     accuracy,
     languages: null,
     licence: "MIT",
+    version: "2024-10-29",
+    url: "https://huggingface.co/ggerganov/whisper.cpp",
     state: "absent",
     arriving: null,
     problem: null,
@@ -239,7 +241,18 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     findsLanguage: id !== "google",
     ...more,
   });
+  const measure = (model: string, took: number, errors: number, card: boolean) => ({
+    model,
+    at: start - 2 * HOUR,
+    took,
+    sound: 11_000,
+    errors,
+    card,
+  });
   let acceleration: Acceleration = {
+    measures: empty
+      ? []
+      : [measure("whisper-large-v3-turbo-q5", 900, 0, true), measure("whisper-base", 560, 1 / 22, false)],
     allowed: true,
     cores: null,
     automaticCores: 6,
@@ -469,6 +482,8 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       media: projects.reduce((sum, view) => sum + view.media.length, 0),
       database: 1_300_000,
       working: 312_000_000,
+      models: empty ? 0 : 1_810_000_000,
+      temporary: 0,
       backups: 0,
       logs: 48_000,
       home: "/Users/helena/Library/Application Support/Cuebrook",
@@ -485,6 +500,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     readReport: async () => "Cuebrook 0.2.0\nmacos x86_64\n",
     saveReport: async () => true,
     openFolder: async () => {},
+    measureModel: async (key) => {
+      const result = measure(key, 700, 0, false);
+      const others = acceleration.measures.filter((one) => one.model !== key);
+      acceleration = { ...acceleration, measures: [...others, result] };
+      return result;
+    },
     trySample: async () => ({
       text: "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
       sound: 11_000,

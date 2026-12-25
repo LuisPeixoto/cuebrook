@@ -58,7 +58,7 @@ export function SettingsPages(props: {
         <div className="settings-body">
           {section === "general" && <General settings={settings} onChange={onChange} />}
           {section === "performance" && <Performance />}
-          {section === "privacy" && <Privacy />}
+          {section === "privacy" && <Privacy settings={settings} onChange={onChange} />}
           {section === "diagnostics" && <Diagnostics />}
           {section === "components" && props.children}
           {section === "about" && <About />}

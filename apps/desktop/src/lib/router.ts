@@ -11,6 +11,8 @@ export type Place =
   | { page: "project-settings"; project: string }
   | { page: "welcome" }
   | { page: "models" }
+  | { page: "model"; model: string }
+  | { page: "benchmark" }
   | { page: "providers" }
   | { page: "history" }
   | { page: "notices" }
@@ -34,6 +36,8 @@ export function parseRoute(address: string): Route {
   if (page === "settings") {
     return { page, section: sections.includes(second as Section) ? (second as Section) : "general", query };
   }
+  if (page === "models" && second === "benchmark") return { page: "benchmark", query };
+  if (page === "models" && second) return { page: "model", model: decodeURIComponent(second), query };
   if (page === "task" && second) return { page, task: second, query };
   if (
     page === "projects" ||
@@ -61,6 +65,8 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     projects: () => "/projects",
     welcome: () => "/welcome",
     models: () => "/models",
+    model: () => `/models/${encodeURIComponent((place as { model: string }).model)}`,
+    benchmark: () => "/models/benchmark",
     providers: () => "/providers",
     history: () => "/history",
     notices: () => "/notices",
