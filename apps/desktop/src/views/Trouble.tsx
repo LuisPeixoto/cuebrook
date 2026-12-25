@@ -22,7 +22,8 @@ export function Trouble({ state, onAgain }: { state: LibraryState; onAgain: () =
     onAgain();
   };
   return (
-    <>
+    <div className="alone">
+      <h1 className="cb-hidden">{text.nav.projects}</h1>
       <EmptyState
         title={t[known]}
         actions={
@@ -39,6 +40,6 @@ export function Trouble({ state, onAgain }: { state: LibraryState; onAgain: () =
         {body}
       </EmptyState>
       <Ready />
-    </>
+    </div>
   );
 }

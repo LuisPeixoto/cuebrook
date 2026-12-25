@@ -36,14 +36,16 @@ Each release has a `SHA256SUMS` file to check what was downloaded.
 | Shortcuts | One table: ⌘ on macOS, Ctrl on Windows and Linux |
 | Window | Controls on the side each system expects; scaling from 100% to 200%; several monitors |
 | Fonts | Archivo is in the package; other alphabets come from the system |
+| Programs that ship beside the app | `cuebrook-ffmpeg` and `cuebrook-ffprobe`. On Linux they are in `/usr/bin`, so they never take the name of the ones of the system |
 | Small main stack on Windows | Long work and large parsers run on threads with their own stack |
 
 ## How it is checked
 
 - **Every push**: format, lints, types, tests and build on the three systems, and the built app opens on each one and
   [measures its own screens](adr/0003-the-app-measures-itself.md) inside the real webview.
-- **From phase 2**: an end-to-end run imports files, closes the app and opens it again.
+- **Every push, too**: the built app imports a folder with the seventeen formats, by its own buttons, is killed in the middle and opened again. Everything must be
+  there, and every original must have the same checksum.
 - **Before each release**: the pipeline installs the `.exe`, `.msi`, `.deb`, `.AppImage` and the `.dmg` for Apple silicon, opens the installed app, lets it measure
-  itself and checks that it remembers its settings. The `.dmg` for Intel is opened by hand. What was not tried is said in the notes.
+  itself, checks that it remembers its settings and imports the same folder. The `.dmg` for Intel is opened by hand. What was not tried is said in the notes.
 
 A branch that fails on one system is not merged, even when the fault looks like a problem of that system.

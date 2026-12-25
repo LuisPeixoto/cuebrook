@@ -13,7 +13,7 @@ systems. Ready-made builds differ in version, options and licence, many are GPL,
 - **LGPL 2.1 or later**: no `--enable-gpl`, no `--enable-nonfree`, and no external library.
 - **No network and no way around it**: `--disable-network`, and only the `file` and `pipe` protocols. A media file can never make the app open a connection.
 - **Only the formats of the requirements**: demuxers that point to other files (playlists, concatenation) are left out, so a file cannot make FFmpeg read another.
-- They ship as **separate programs** beside the app and are never linked to it. The app runs them with fixed arguments, a limit of time and a limit of output, and
+- They ship as `cuebrook-ffmpeg` and `cuebrook-ffprobe`, **separate programs** beside the app, and are never linked to it. The app runs them with fixed arguments, a limit of time and a limit of output, and
   never through a shell.
 - The build is kept in the cache of the pipeline and made again when the script changes.
 

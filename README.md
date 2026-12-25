@@ -10,17 +10,22 @@
 Cuebrook will be a desktop studio for transcription, translation and subtitles. It works offline with free models, asks for no account and no key, and
 takes a recording from import to the finished video without another program.
 
-> **It is at the beginning.** Version 0.1 has the design system and the appearance settings. **It does not transcribe yet**: that arrives in
+> **It is at the beginning.** Version 0.2 keeps projects and brings in any audio or video. **It does not transcribe yet**: that arrives in
 > [phase 3](docs/phases/03-transcription.md).
 
-## Today: version 0.1
+## Today: version 0.2
 
-| Light | Dark |
+| A project | The start screen |
 |---|---|
-| ![Settings of the app in the light theme](docs/images/settings-light.webp) | ![Settings of the app in the dark theme](docs/images/settings-dark.webp) |
+| ![A project with videos and audio, in the light theme](docs/images/project-light.webp) | ![The start screen, in the dark theme](docs/images/home-dark.webp) |
 
-Every component of the interface can already be tried in *Settings, Components*. [Download](https://github.com/LuisPeixoto/cuebrook/releases) and
-[how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version).
+- **Projects** in folders, with tags, favourites, an archive and a bin that keeps for thirty days.
+- **Seventeen formats** of audio and video, dropped or chosen, by file or by folder, each one checked before it comes in.
+- **The originals are never touched**, and a file that moved is found again.
+- **Nothing is lost**: the app can be killed in the middle of an import and goes on the next time.
+
+[Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version) and
+[how to use projects and files](docs/guides/projects-and-import.md).
 
 ## Where it is going
 

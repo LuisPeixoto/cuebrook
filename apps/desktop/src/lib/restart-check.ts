@@ -17,12 +17,13 @@ async function until<T>(what: string, find: () => T | null | undefined | false):
   }
   throw new Error(`${what} did not appear: ${document.querySelector("main")?.innerText.slice(0, 600)}`);
 }
-const button = (kind: string) => document.querySelector<HTMLButtonElement>(`main .cb-button--${kind}:enabled`);
 const chips = (kind: string) => document.querySelectorAll(`main table .cb-chip--${kind}`).length;
 
 /** From the start screen to a project with everything ready, by the same buttons a person uses. */
 async function importAll(): Promise<string> {
-  (await until("the choice of files", () => location.hash.startsWith("#/home") && button("primary"))).click();
+  // An empty library shows one large button; one with projects shows a card.
+  const choice = "main .cb-empty .cb-button--primary, main .cb-action";
+  (await until("the choice of files", () => document.querySelector<HTMLElement>(choice))).click();
   await until(
     "the list of files",
     () => document.querySelector("main table") && !document.querySelector(".cb-progress"),

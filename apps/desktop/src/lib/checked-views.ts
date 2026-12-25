@@ -20,6 +20,7 @@ const looks: [string, View["sizes"]][] = [
 export const pages = [
   "/home",
   "/home?empty=1",
+  "/home?trouble=library-damaged",
   "/projects",
   "/projects?shelf=bin",
   `/project/${sampleProject}`,

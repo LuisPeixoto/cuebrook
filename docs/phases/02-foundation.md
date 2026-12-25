@@ -141,23 +141,13 @@
 
 1. `docs/adr-storage-and-media`: how FFmpeg is shipped (a separate LGPL program), and where files live
 2. `feat/core-domain`
-3. `feat/storage`
-4. `feat/storage-migrations`
-5. `feat/ffmpeg-sidecar`
-6. `feat/media-probe`
-7. `feat/waveform-peaks`
-8. `feat/project-commands`
-9. `feat/logs`
-10. `feat/home-screen`
-11. `feat/projects-screen`
-12. `feat/project-screen`
-13. `feat/import-screen`
-14. `feat/missing-media`
-15. `feat/diagnostics-screen`
-16. `test/media-fixtures`: one small file of each format, plus damaged ones
-17. `test/end-to-end-import`
-18. `docs/guides-projects-import`
-19. `release/0.2.0`
+3. `feat/storage`: the database, its migrations and their backups
+4. `feat/ffmpeg-sidecar`: FFmpeg for the three systems, the examination of files, the light audio and the peaks, with a small file of each format
+5. `feat/project-commands`: the library service, the preparation, the bin and the lost files
+6. `feat/logs`
+7. `feat/library-screens`: start, projects, project, project settings, import, privacy and diagnostics, and the import of every format in the built app
+8. `docs/guides-projects-import`
+9. `release/0.2.0`
 
 ## Windows, macOS and Linux
 

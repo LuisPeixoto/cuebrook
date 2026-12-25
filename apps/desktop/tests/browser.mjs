@@ -13,6 +13,7 @@ export const [project, emptyProject] = sample;
 export const pages = [
   "/home",
   "/home?empty=1",
+  "/home?trouble=library-damaged",
   "/projects",
   "/projects?shelf=bin",
   `/project/${project}`,

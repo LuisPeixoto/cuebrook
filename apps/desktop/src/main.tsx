@@ -20,7 +20,7 @@ async function start() {
     problem = String(error);
   }
   const { query } = parseRoute(location.hash.slice(1));
-  const library = await openLibrary(query.has("empty"));
+  const library = await openLibrary(query);
   if (!location.hash) {
     const { startup, lastProject } = settings;
     go(startup === "last" && lastProject ? { page: "project", project: lastProject } : { page: "home" });
