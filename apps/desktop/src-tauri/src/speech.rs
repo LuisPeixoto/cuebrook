@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, Models, ModelsView, Motors,
-    Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
+    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, Measure, Models, ModelsView,
+    Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
 };
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -54,6 +54,11 @@ pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>, journal: &Ar
 #[tauri::command(async)]
 pub fn try_sample<R: Runtime>(app: AppHandle<R>, shelf: Desk, models: Rack, id: &str) -> Result<Trial> {
     engines(&app, Arc::clone(&models), &shelf.journal()).try_sample(id)
+}
+
+#[tauri::command(async)]
+pub fn measure_model<R: Runtime>(app: AppHandle<R>, shelf: Desk, models: Rack, id: &str) -> Result<Measure> {
+    engines(&app, Arc::clone(&models), &shelf.journal()).measure(id)
 }
 
 #[tauri::command(async)]

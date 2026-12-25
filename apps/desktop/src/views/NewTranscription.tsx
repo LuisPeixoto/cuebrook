@@ -47,7 +47,7 @@ export function NewTranscription({ query, settings }: { query: URLSearchParams; 
       providers={providers.value.filter((one) => one.hasKey || one.address)}
       media={media.value ?? []}
       only={query.get("media")}
-      preferred={settings.model}
+      preferred={query.get("model") ?? settings.model}
       project={project}
       onProject={setProject}
     />

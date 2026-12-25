@@ -1,10 +1,12 @@
-import { Button, DataTable, KeyValues, Panel } from "@cuebrook/ui";
+import { Button, DataTable, KeyValues, Panel, Toggle } from "@cuebrook/ui";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
+import { hrefOf } from "../lib/router.ts";
+import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
 
-export function Privacy() {
+export function Privacy({ settings, onChange }: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
   const text = useText();
   const t = text.privacy;
   const words = useWords();
@@ -13,14 +15,22 @@ export function Privacy() {
   const connections = useRead((library) => library.readConnections(), "connections", "tasks", "models").value;
   if (!health) return <Reading problem={problem} />;
   const space = [
+    { what: text.nav.models, size: health.models },
     { what: t.database, size: health.database },
     { what: t.working, size: health.working },
+    { what: t.temporary, size: health.temporary },
     { what: t.backups, size: health.backups },
     { what: t.logs, size: health.logs },
   ];
   return (
     <>
       <Panel title={t.connection}>
+        <Toggle
+          label={text.models.offline}
+          hint={text.models.offlineHint}
+          checked={settings.offline === "yes"}
+          onChange={(on) => onChange({ offline: on ? "yes" : "no" })}
+        />
         <p>{t.noConnection}</p>
         <p className="quiet">{t.noTelemetry}</p>
         {!!connections?.length && (
@@ -68,12 +78,19 @@ export function Privacy() {
               { id: "size", label: t.size, width: 32, align: "end", render: (row) => words.size(row.size) },
             ]}
           />
+          <p className="quiet text-small">{t.temporaryHint}</p>
           <KeyValues items={[{ label: t.home, value: <span className="path">{health.home}</span> }]} />
           <div>
             <Button onClick={() => run(() => library.openFolder("home"))}>{t.openHome}</Button>
           </div>
         </Panel>
       </div>
+      <Panel title={text.nav.history}>
+        <p>{text.history.keeps}</p>
+        <div>
+          <Button href={hrefOf({ page: "history" })}>{t.seeHistory}</Button>
+        </div>
+      </Panel>
       <Panel title={t.never}>
         <p>{t.neverBody}</p>
       </Panel>

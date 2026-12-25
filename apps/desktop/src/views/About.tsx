@@ -1,17 +1,22 @@
 import { DataTable, fill, KeyValues, Logo, Panel } from "@cuebrook/ui";
 import { useText } from "../lib/i18n/index.tsx";
+import { useRead } from "../lib/use-library.tsx";
 
 declare const __VERSION__: string;
 const parts = [
   { id: "tauri", name: "Tauri", licence: "Apache 2.0, MIT" },
   { id: "react", name: "React", licence: "MIT" },
   { id: "ffmpeg", name: "FFmpeg 9.0.3", licence: "LGPL 2.1" },
+  { id: "whisper", name: "whisper.cpp 1.9.6", licence: "MIT" },
+  { id: "silero", name: "Silero VAD 6.2.0", licence: "MIT" },
   { id: "sqlite", name: "SQLite", licence: "Public domain" },
   { id: "archivo", name: "Archivo", licence: "SIL Open Font License 1.1" },
 ] as const;
 
 export function About() {
-  const t = useText().about;
+  const text = useText();
+  const t = text.about;
+  const models = useRead((library) => library.readModels(), "models").value;
   return (
     <>
       <Panel>
@@ -37,6 +42,20 @@ export function About() {
         />
         <p className="quiet text-small">{t.ffmpeg}</p>
       </Panel>
+      {models && (
+        <Panel title={text.nav.models}>
+          <DataTable
+            caption={text.nav.models}
+            rows={models.models}
+            rowKey={(model) => model.id}
+            columns={[
+              { id: "name", label: text.models.model, width: 50, render: (model) => model.name },
+              { id: "version", label: text.model.version, width: 25, render: (model) => model.version },
+              { id: "licence", label: t.licence, width: 25, render: (model) => model.licence },
+            ]}
+          />
+        </Panel>
+      )}
     </>
   );
 }

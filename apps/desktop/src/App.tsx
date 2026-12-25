@@ -8,6 +8,8 @@ import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
 import { LibraryProvider, useDesk, useLibraryEvent, useRead } from "./lib/use-library.tsx";
 import { History } from "./views/History.tsx";
 import { Home } from "./views/Home.tsx";
+import { Benchmark } from "./views/Benchmark.tsx";
+import { ModelDetails } from "./views/ModelDetails.tsx";
 import { Models } from "./views/Models.tsx";
 import { NewTranscription } from "./views/NewTranscription.tsx";
 import { Tasks } from "./views/Tasks.tsx";
@@ -106,6 +108,10 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {!state.value.hasTools && <NoTools />}
       {route.page === "home" && <Home />}
       {route.page === "models" && <Models settings={settings} onChange={onChange} />}
+      {route.page === "benchmark" && <Benchmark />}
+      {route.page === "model" && (
+        <ModelDetails key={route.model} id={route.model} settings={settings} onChange={onChange} />
+      )}
       {route.page === "providers" && <Providers />}
       {route.page === "history" && <History />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -209,6 +215,8 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
   const active = {
     home: "home",
     models: "models",
+    model: "models",
+    benchmark: "models",
     providers: "providers",
     tasks: "tasks",
     task: "tasks",
@@ -231,6 +239,8 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     projects: () => text.nav.projects,
     welcome: () => text.nav.home,
     models: () => text.nav.models,
+    model: () => text.nav.models,
+    benchmark: () => `${text.nav.models} / ${text.sections.performance}`,
     providers: () => text.nav.providers,
     history: () => text.nav.history,
     notices: () => text.notices.title,

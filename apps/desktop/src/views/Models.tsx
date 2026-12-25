@@ -18,6 +18,7 @@ import { Reading, Ready, sentenceOf } from "../App.tsx";
 import { RemoveModel } from "../dialogs/ModelDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Model } from "../lib/library.ts";
+import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
@@ -54,7 +55,7 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
       width: 28,
       render: (model) => (
         <span className="stacked">
-          <strong>{model.name}</strong>
+          <a href={hrefOf({ page: "model", model: model.id })}>{model.name}</a>
           <small className="quiet">
             {fill(t.detail, { level: t.levels[model.accuracy - 1], licence: model.licence })}
           </small>
@@ -153,9 +154,14 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
           size: words.size(total),
         })}
         actions={
-          <Button icon="up" onClick={() => run(() => library.importModel(t.import))}>
-            {t.import}
-          </Button>
+          <>
+            <Button icon="cpu" href={hrefOf({ page: "benchmark" })}>
+              {t.measure}
+            </Button>
+            <Button icon="up" onClick={() => run(() => library.importModel(t.import))}>
+              {t.import}
+            </Button>
+          </>
         }
       />
       {checked && (

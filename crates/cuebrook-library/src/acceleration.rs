@@ -6,19 +6,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use cuebrook_engine::{Careful, Device, Engine, EngineError, Heard, Request, Worker, proves};
+use cuebrook_core::Moment;
+use cuebrook_engine::{Careful, Device, Engine, EngineError, Heard, Request, Worker, proves, word_errors};
 use serde::{Deserialize, Serialize};
 
 use crate::hardware::hardware;
 use crate::queue::threads_for;
-use crate::{Journal, Note, Problem, Result, lock};
+use crate::{Journal, Note, Problem, Result, lock, now};
 
 /// Eleven seconds of the inaugural address of John F. Kennedy, of 1961, in the public domain.
 const SAID: &str =
     "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.";
 
 /// What the sample said about an engine and a model on this computer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Trial {
     pub text: String,
     /// The sound of the sample and the time it took after the model was ready, in milliseconds.
@@ -26,6 +27,21 @@ pub struct Trial {
     pub took: u64,
     /// Whether the text is the one that was said.
     pub right: bool,
+    /// Words wrong, missing or extra, for each word that was said.
+    pub errors: f64,
+}
+
+/// What a model did with the sample on this computer, the last time the user measured it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Measure {
+    pub model: String,
+    pub at: Moment,
+    pub took: u64,
+    pub sound: u64,
+    pub errors: f64,
+    /// Whether the video card did it.
+    pub card: bool,
 }
 
 /// How a video card did with a model. Kept, and asked again when the card, the model or the version changes.
@@ -54,11 +70,12 @@ struct Kept {
     /// What the user allows a task to take. None follows the computer.
     cores: Option<usize>,
     proofs: BTreeMap<String, Proof>,
+    measures: BTreeMap<String, Measure>,
 }
 
 impl Default for Kept {
     fn default() -> Self {
-        Self { allowed: true, cores: None, proofs: BTreeMap::new() }
+        Self { allowed: true, cores: None, proofs: BTreeMap::new(), measures: BTreeMap::new() }
     }
 }
 
@@ -72,6 +89,7 @@ pub struct AccelerationView {
     pub most_cores: usize,
     pub device: Option<Device>,
     pub proofs: Vec<Proof>,
+    pub measures: Vec<Measure>,
 }
 
 /// Decides between the processor and the video card. Success of a program proves nothing: a Radeon in a Mac ended well and gave
@@ -86,6 +104,11 @@ pub struct Acceleration {
     kept: Mutex<Kept>,
     device: OnceLock<Option<Device>>,
     journal: Arc<Journal>,
+}
+
+/// Another version of the app has another engine, and is proved again.
+fn proof_key(device: &Device, model: &str) -> String {
+    format!("{} | {} | {model}", env!("CARGO_PKG_VERSION"), device.name)
 }
 
 /// The engine takes no more than sixteen.
@@ -136,6 +159,7 @@ impl Acceleration {
             most_cores: most_cores(),
             device: self.device(),
             proofs: kept.proofs.into_values().collect(),
+            measures: kept.measures.into_values().collect(),
         }
     }
 
@@ -206,14 +230,32 @@ impl Acceleration {
         over.store(true, Ordering::Relaxed);
         let _ = watch.join();
         answer.map_err(|error| if error == EngineError::Cancelled { EngineError::TimedOut } else { error })?;
-        Ok(Trial { right: proves(SAID, &text), text: text.trim().to_owned(), sound: sound.len() as u64 / 32, took })
+        Ok(Trial {
+            right: proves(SAID, &text),
+            errors: word_errors(SAID, &text),
+            text: text.trim().to_owned(),
+            sound: sound.len() as u64 / 32,
+            took,
+        })
+    }
+
+    /// Keeps how a model did, in the place of the last time.
+    pub(crate) fn note(&self, model: &str, trial: &Trial) -> Result<Measure> {
+        let trusted = self.device().is_some_and(|device| {
+            let kept = lock(&self.kept);
+            kept.allowed && kept.proofs.get(&proof_key(&device, model)).is_some_and(Proof::trusted)
+        });
+        let Trial { took, sound, errors, .. } = *trial;
+        let measure = Measure { model: model.to_owned(), at: now(), took, sound, errors, card: trusted };
+        self.change(|kept| drop(kept.measures.insert(model.to_owned(), measure.clone())))?;
+        Ok(measure)
     }
 
     /// The engine for a model: the card when it proved itself with it, and the processor for everything else.
     pub fn engine(self: &Arc<Self>, sure: Worker, name: &str, model: &Path) -> Box<dyn Engine> {
         let (Some(program), true) = (self.program.clone(), lock(&self.kept).allowed) else { return Box::new(sure) };
         let Some(device) = self.device() else { return Box::new(sure) };
-        let key = format!("{} | {} | {name}", env!("CARGO_PKG_VERSION"), device.name);
+        let key = proof_key(&device, name);
         let fast = Worker { program, gpu: true };
         let known = lock(&self.kept).proofs.get(&key).cloned();
         let proof = match known {
@@ -318,6 +360,9 @@ mod tests {
         let trial = acceleration.listen(engine.as_ref(), &model, Duration::from_secs(120)).unwrap();
         let view = acceleration.view();
         println!("{:?} {:?} {trial:?}", view.device, view.proofs);
+        let measure = acceleration.note("test", &trial).unwrap();
+        assert_eq!(measure.card, view.proofs.iter().any(Proof::trusted));
+        assert_eq!(open().view().measures, [measure]);
         assert!(trial.right, "{trial:?}");
         assert_eq!(view.proofs.len(), usize::from(view.device.is_some()), "a card is tried once");
         // The answer is kept: opening again does not try again.

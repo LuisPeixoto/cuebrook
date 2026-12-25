@@ -100,6 +100,8 @@ export interface Health {
   media: number;
   database: number;
   working: number;
+  models: number;
+  temporary: number;
   backups: number;
   logs: number;
   home: string;
@@ -127,6 +129,8 @@ export interface Model {
   accuracy: number;
   languages: string[] | null;
   licence: string;
+  version: string;
+  url: string;
   state: "absent" | "partial" | "installed" | "changed";
   bytes?: number;
   arriving: number | null;
@@ -190,6 +194,16 @@ export interface Acceleration {
   mostCores: number;
   device: { name: string; memory: number } | null;
   proofs: Proof[];
+  measures: Measure[];
+}
+/** What a model did with the sample, the last time it was measured. */
+export interface Measure {
+  model: string;
+  at: number;
+  took: number;
+  sound: number;
+  /** Words wrong for each word said. */ errors: number;
+  card: boolean;
 }
 export interface Trial {
   text: string;
@@ -288,6 +302,8 @@ export interface Library {
   readModels(): Promise<ModelsView>;
   /** Transcribes a sample that ships with the app. */
   trySample(id: string): Promise<Trial>;
+  /** Transcribes the sample and keeps the numbers. */
+  measureModel(id: string): Promise<Measure>;
   downloadModel(id: string): Promise<void>;
   stopDownload(id: string): Promise<void>;
   removeModel(id: string): Promise<void>;
@@ -364,6 +380,7 @@ const core: Omit<Library, "listen"> = {
   saveReport: (title) => invoke("save_report", { title }),
   openFolder: (folder) => invoke("open_folder", { folder }),
   trySample: (id) => invoke("try_sample", { id }),
+  measureModel: (id) => invoke("measure_model", { id }),
   readModels: () => invoke("read_models"),
   downloadModel: (id) => invoke("download_model", { id }),
   stopDownload: (id) => invoke("stop_download", { id }),
