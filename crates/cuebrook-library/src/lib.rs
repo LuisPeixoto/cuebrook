@@ -28,7 +28,7 @@ pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
-pub use models::{Local, ModelView, Models, ModelsView};
+pub use models::{Local, ModelView, Models, ModelsView, Trial};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use queue::{Chosen, Engines, Options};

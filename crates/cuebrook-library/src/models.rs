@@ -1,11 +1,12 @@
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use cuebrook_engine::Worker;
+use cuebrook_engine::{Heard, Request, Worker, proves};
 use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue};
 use serde::Serialize;
 
@@ -256,8 +257,66 @@ pub struct Local {
 impl Engines for Local {
     fn choose(&self, options: &Options) -> Result<Chosen> {
         let model = self.models.file(&options.model)?;
+        // Without the detector, the model writes sentences where nobody speaks. Better no text than invented text.
+        if !self.voice.is_file() || !self.program.is_file() {
+            return Err(Problem::ToolsMissing);
+        }
         let engine = Worker { program: self.program.clone(), gpu: false };
-        Ok(Chosen { engine: Box::new(engine), model, voice: self.voice.is_file().then(|| self.voice.clone()) })
+        Ok(Chosen { engine: Box::new(engine), model, voice: Some(self.voice.clone()) })
+    }
+}
+
+/// What the sample said about a model on this computer.
+#[derive(Debug, Clone, Serialize)]
+pub struct Trial {
+    pub text: String,
+    /// The sound of the sample and the time it took, in milliseconds.
+    pub sound: u64,
+    pub took: u64,
+    /// Whether the text is the one that was said.
+    pub right: bool,
+}
+
+/// Eleven seconds of the inaugural address of John F. Kennedy, of 1961, in the public domain.
+const SAID: &str =
+    "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.";
+
+impl Local {
+    /// Transcribes the sample. It leaves nothing in the library.
+    pub fn try_sample(&self, sample: &Path, model: &str, scratch: &Path) -> Result<Trial> {
+        let options = Options { model: model.to_owned(), language: Some("en".into()), prompt: String::new(), beam: 5 };
+        let chosen = self.choose(&options)?;
+        // The header of the file is not sound.
+        let bytes = fs::read(sample)?;
+        let sound = bytes.get(44..).ok_or_else(|| Problem::Unexpected("sample: too short".into()))?;
+        fs::create_dir_all(scratch)?;
+        let audio = scratch.join("sample.raw");
+        fs::write(&audio, sound)?;
+        let request = Request {
+            model: chosen.model,
+            audio: audio.clone(),
+            voice: chosen.voice,
+            language: options.language,
+            prompt: String::new(),
+            threads: crate::queue::threads_for(hardware().cores, 1),
+            beam: options.beam,
+            offset: 0,
+        };
+        let (mut text, start) = (String::new(), Instant::now());
+        let answer = chosen.engine.transcribe(&request, &AtomicBool::new(false), &mut |heard| {
+            if let Heard::Passage(passage) = heard {
+                text.push_str(&passage.text);
+            }
+        });
+        let took = start.elapsed();
+        let _ = fs::remove_file(audio);
+        answer?;
+        Ok(Trial {
+            right: proves(SAID, &text),
+            text: text.trim().to_owned(),
+            sound: sound.len() as u64 / 32,
+            took: u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
+        })
     }
 }
 
@@ -292,6 +351,17 @@ mod tests {
         std::fs::write(folder.join(&catalogue()[0].file), mark).unwrap();
         let models = Models::new(&folder, Arc::new(Journal::open(dir.path(), "test")), |_| {});
         assert_eq!(models.file("own.bin"), Ok(folder.join("own.bin")));
+        let models = Arc::new(models);
+        let options = Options { model: "own.bin".into(), language: None, prompt: String::new(), beam: 5 };
+        let own = folder.join("own.bin");
+        let local =
+            |voice: PathBuf| Local { models: Arc::clone(&models), program: own.clone(), voice }.choose(&options);
+        assert!(local(own.clone()).is_ok());
+        assert_eq!(
+            local(dir.path().join("nowhere")).err(),
+            Some(Problem::ToolsMissing),
+            "it never works without the detector"
+        );
         assert_eq!(models.file("../outside.bin"), Err(Problem::ModelMissing));
         assert_eq!(models.file(&catalogue()[0].id), Err(Problem::ModelDamaged), "it has another size");
         assert_eq!(models.file(&catalogue()[1].id), Err(Problem::ModelMissing));
