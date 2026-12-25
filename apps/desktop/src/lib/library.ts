@@ -220,8 +220,10 @@ const core: Library = {
 };
 
 /** A browser and the frames of the checks have no core. An example library answers there, and is not loaded by the app. */
-export async function openLibrary(empty: boolean): Promise<Library> {
-  return isApp ? core : (await import("./sample.ts")).sampleLibrary(empty);
+export async function openLibrary(query: URLSearchParams): Promise<Library> {
+  if (isApp) return core;
+  const { sampleLibrary } = await import("./sample.ts");
+  return sampleLibrary(query.has("empty"), query.get("trouble"));
 }
 
 /** What went wrong, whatever the way it arrived. */
