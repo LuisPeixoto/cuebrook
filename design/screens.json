@@ -1,0 +1,1894 @@
+[
+  {
+    "id": "component-gallery",
+    "title": "Component gallery",
+    "titlePt": "Galeria de componentes",
+    "area": "settings",
+    "requirements": [
+      "PLT-002",
+      "UIX-001",
+      "UIX-013",
+      "UIX-016",
+      "UIX-022",
+      "UIX-024"
+    ],
+    "stages": [
+      {
+        "phase": 1,
+        "delivers": "Every component of the kit, live, in both themes and at every text size"
+      }
+    ]
+  },
+  {
+    "id": "settings-general",
+    "title": "Settings: general and appearance",
+    "titlePt": "Configurações: geral e aparência",
+    "area": "settings",
+    "requirements": [
+      "PLT-002",
+      "PLT-012",
+      "LEG-034",
+      "UIX-012",
+      "UIX-013",
+      "UIX-014",
+      "UIX-016",
+      "UIX-019",
+      "UIX-022",
+      "UIX-023",
+      "UIX-024",
+      "UIX-025"
+    ],
+    "stages": [
+      {
+        "phase": 1,
+        "delivers": "Theme, scale, contrast, motion and language, kept between sessions"
+      },
+      {
+        "phase": 2,
+        "delivers": "Start-up behaviour and where projects are kept"
+      },
+      {
+        "phase": 3,
+        "delivers": "Which notifications to show"
+      },
+      {
+        "phase": 6,
+        "delivers": "The default subtitle style"
+      }
+    ]
+  },
+  {
+    "id": "small-window",
+    "title": "Editor in a small window",
+    "titlePt": "Editor em janela pequena",
+    "area": "settings",
+    "requirements": [
+      "EDT-013",
+      "UIX-014",
+      "UIX-016",
+      "UIX-023"
+    ],
+    "stages": [
+      {
+        "phase": 1,
+        "delivers": "Collapsing menu, stacked panels and text scaling in the frame of every screen"
+      },
+      {
+        "phase": 5,
+        "delivers": "The editor itself in tabs, driven by the keyboard"
+      }
+    ]
+  },
+  {
+    "id": "home",
+    "title": "Start",
+    "titlePt": "Início",
+    "area": "start",
+    "requirements": [
+      "PLT-016",
+      "TAR-010",
+      "TAR-011",
+      "TAR-020",
+      "PRJ-011",
+      "PRJ-013",
+      "PRJ-017",
+      "UIX-002",
+      "UIX-003",
+      "UIX-018",
+      "SEG-001",
+      "SEG-015"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Recent projects, favourites and shortcuts to import"
+      },
+      {
+        "phase": 3,
+        "delivers": "Tasks in progress and unfinished work to resume"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "projects",
+    "title": "Projects",
+    "titlePt": "Projetos",
+    "area": "start",
+    "requirements": [
+      "ENT-020",
+      "PRJ-001",
+      "PRJ-002",
+      "PRJ-010",
+      "PRJ-011",
+      "PRJ-013",
+      "PRJ-014",
+      "PRJ-018",
+      "PRJ-019",
+      "UIX-017",
+      "UIX-020"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Folders, tags, favourites, duplicate, archive and bin"
+      },
+      {
+        "phase": 5,
+        "delivers": "Context menu on every item"
+      }
+    ]
+  },
+  {
+    "id": "project",
+    "title": "Project",
+    "titlePt": "Projeto aberto",
+    "area": "start",
+    "requirements": [
+      "PLT-020",
+      "ENT-023",
+      "ENT-031",
+      "MUL-001",
+      "MUL-010",
+      "PRJ-003",
+      "PRJ-004",
+      "PRJ-005",
+      "PRJ-006",
+      "PRJ-012",
+      "SEG-011"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Media list, source file checks and project data"
+      },
+      {
+        "phase": 3,
+        "delivers": "Transcripts grouped by media"
+      },
+      {
+        "phase": 4,
+        "delivers": "Linked translations and languages"
+      },
+      {
+        "phase": 5,
+        "delivers": "Notes"
+      },
+      {
+        "phase": 6,
+        "delivers": "Review progress by language"
+      }
+    ]
+  },
+  {
+    "id": "empty-project",
+    "title": "Empty project",
+    "titlePt": "Projeto novo, ainda vazio",
+    "area": "start",
+    "requirements": [
+      "ENT-020",
+      "PRJ-001",
+      "UIX-017"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "First steps and drop target of a new project"
+      }
+    ]
+  },
+  {
+    "id": "project-settings",
+    "title": "Project settings",
+    "titlePt": "Configurações do projeto",
+    "area": "start",
+    "requirements": [
+      "TRD-025",
+      "MOD-029",
+      "GEO-012",
+      "PRJ-006",
+      "SEG-005"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Name, folder, tags and settings that belong to the project"
+      },
+      {
+        "phase": 4,
+        "delivers": "Engine for each step and consistent terms"
+      },
+      {
+        "phase": 9,
+        "delivers": "Specialised vocabulary"
+      },
+      {
+        "phase": 10,
+        "delivers": "Encryption of the project"
+      }
+    ]
+  },
+  {
+    "id": "backup",
+    "title": "Backup and sharing",
+    "titlePt": "Backup, importação e compartilhamento",
+    "area": "start",
+    "requirements": [
+      "PLT-012",
+      "PLT-019",
+      "PRJ-015",
+      "PRJ-016",
+      "EXP-019",
+      "SEG-005"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Backup, restore, import, export and sharing as a file"
+      },
+      {
+        "phase": 10,
+        "delivers": "Encrypted project files"
+      }
+    ]
+  },
+  {
+    "id": "first-run",
+    "title": "First run",
+    "titlePt": "Primeira execução",
+    "area": "start",
+    "requirements": [
+      "TRS-012",
+      "MOD-002",
+      "MOD-003",
+      "MOD-011",
+      "MOD-018",
+      "MOD-030",
+      "UIX-026",
+      "HAR-001",
+      "HAR-002",
+      "HAR-003",
+      "HAR-004",
+      "HAR-005",
+      "HAR-006",
+      "HAR-008",
+      "HAR-012",
+      "HAR-014",
+      "DIS-011",
+      "DIS-012"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Hardware detection, suggested model, downloads and a sample"
+      },
+      {
+        "phase": 10,
+        "delivers": "The full installation, with models already on disk"
+      }
+    ]
+  },
+  {
+    "id": "import-media",
+    "title": "Import media",
+    "titlePt": "Importar mídia",
+    "area": "media",
+    "requirements": [
+      "ENT-001",
+      "ENT-002",
+      "ENT-003",
+      "ENT-004",
+      "ENT-005",
+      "ENT-006",
+      "ENT-007",
+      "ENT-008",
+      "ENT-009",
+      "ENT-010",
+      "ENT-011",
+      "ENT-012",
+      "ENT-013",
+      "ENT-014",
+      "ENT-015",
+      "ENT-016",
+      "ENT-017",
+      "ENT-018",
+      "ENT-019",
+      "ENT-020",
+      "ENT-021",
+      "ENT-026",
+      "ENT-027",
+      "ENT-028",
+      "ENT-029",
+      "ENT-030",
+      "TRS-019",
+      "VID-021",
+      "VID-023",
+      "PRJ-003",
+      "UIX-005",
+      "UIX-017"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Every format, folders, track choice, checks and clear errors"
+      },
+      {
+        "phase": 3,
+        "delivers": "Long files go on to transcription"
+      },
+      {
+        "phase": 7,
+        "delivers": "Light previews for codecs the system cannot play"
+      }
+    ]
+  },
+  {
+    "id": "record",
+    "title": "Record audio",
+    "titlePt": "Gravar áudio",
+    "area": "media",
+    "requirements": [
+      "ENT-024",
+      "ENT-025",
+      "AUD-004",
+      "AUD-019",
+      "VIV-002"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Input device, levels, marks and safe recording"
+      }
+    ]
+  },
+  {
+    "id": "audio-tools",
+    "title": "Audio tools",
+    "titlePt": "Ferramentas de áudio",
+    "area": "media",
+    "requirements": [
+      "AUD-001",
+      "AUD-002",
+      "AUD-003",
+      "AUD-004",
+      "AUD-005",
+      "AUD-006",
+      "AUD-007",
+      "AUD-008",
+      "AUD-009",
+      "AUD-010",
+      "AUD-011",
+      "AUD-012",
+      "AUD-013",
+      "AUD-014",
+      "AUD-015",
+      "AUD-016",
+      "AUD-017",
+      "AUD-018",
+      "AUD-019",
+      "AUD-020",
+      "AUD-021",
+      "AUD-022",
+      "SEG-011"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "The original is never touched"
+      },
+      {
+        "phase": 3,
+        "delivers": "Speech detection"
+      },
+      {
+        "phase": 5,
+        "delivers": "Waveform of the file"
+      },
+      {
+        "phase": 8,
+        "delivers": "Cleaning, separation, cutting, equaliser and the time map"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "import-subtitles",
+    "title": "Open subtitles",
+    "titlePt": "Abrir legendas existentes",
+    "area": "media",
+    "requirements": [
+      "TRD-012",
+      "LEG-043",
+      "MUL-003"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Subtitles as a source for translation, with their times"
+      },
+      {
+        "phase": 6,
+        "delivers": "SRT, VTT and ASS files opened for review"
+      }
+    ]
+  },
+  {
+    "id": "new-transcription",
+    "title": "New transcription",
+    "titlePt": "Nova transcrição",
+    "area": "transcription",
+    "requirements": [
+      "ENT-022",
+      "TRS-001",
+      "TRS-002",
+      "TRS-003",
+      "TRS-004",
+      "TRS-005",
+      "TRS-006",
+      "TRS-007",
+      "TRS-008",
+      "TRS-009",
+      "TRS-010",
+      "TRS-011",
+      "TRS-012",
+      "TRS-013",
+      "TRS-014",
+      "TRS-015",
+      "TRS-016",
+      "TRS-017",
+      "TRS-018",
+      "TRS-019",
+      "TRS-020",
+      "TRS-021",
+      "TRS-022",
+      "TRS-023",
+      "TRS-029",
+      "TRS-031",
+      "FAL-001",
+      "FAL-006",
+      "LEG-001",
+      "VID-001",
+      "MOD-011",
+      "MOD-030",
+      "MOD-032",
+      "TAR-022",
+      "UIX-004",
+      "SEG-002",
+      "SEG-015",
+      "HAR-007",
+      "HAR-012",
+      "HAR-013"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Nothing leaves the computer unless the user asks"
+      },
+      {
+        "phase": 3,
+        "delivers": "Files, engine, model, language, parameters and estimates"
+      },
+      {
+        "phase": 4,
+        "delivers": "Steps chained into one task"
+      },
+      {
+        "phase": 6,
+        "delivers": "Subtitles as a next step"
+      },
+      {
+        "phase": 7,
+        "delivers": "Video straight to subtitles"
+      },
+      {
+        "phase": 8,
+        "delivers": "Speakers and files with several languages"
+      }
+    ]
+  },
+  {
+    "id": "transcription-progress",
+    "title": "Transcription in progress",
+    "titlePt": "Transcrição em andamento",
+    "area": "transcription",
+    "requirements": [
+      "TRS-026",
+      "TRS-027",
+      "TRS-030",
+      "TAR-005",
+      "TAR-006",
+      "TAR-010",
+      "TAR-011",
+      "TAR-021",
+      "UIX-018",
+      "HAR-013"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Live progress, text as it arrives, warnings, pause and cancel"
+      }
+    ]
+  },
+  {
+    "id": "transcript-editor",
+    "title": "Transcript editor",
+    "titlePt": "Editor de transcrição",
+    "area": "transcription",
+    "requirements": [
+      "TRS-018",
+      "TRS-025",
+      "TRS-028",
+      "EDT-001",
+      "EDT-002",
+      "EDT-003",
+      "EDT-004",
+      "EDT-005",
+      "EDT-006",
+      "EDT-007",
+      "EDT-008",
+      "EDT-009",
+      "EDT-010",
+      "EDT-011",
+      "EDT-012",
+      "EDT-013",
+      "EDT-014",
+      "EDT-016",
+      "EDT-020",
+      "EDT-021",
+      "EDT-022",
+      "EDT-023",
+      "EDT-024",
+      "EDT-025",
+      "EDT-026",
+      "EDT-027",
+      "EDT-028",
+      "EDT-031",
+      "EDT-032",
+      "VID-002",
+      "VID-003",
+      "VID-006",
+      "GEO-017",
+      "UIX-006",
+      "UIX-027"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Read-only transcript with times and confidence by word"
+      },
+      {
+        "phase": 5,
+        "delivers": "The complete editor, synced with audio and waveform"
+      },
+      {
+        "phase": 6,
+        "delivers": "Video beside the text"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "find-replace",
+    "title": "Find, replace and filter",
+    "titlePt": "Buscar, substituir e filtrar",
+    "area": "transcription",
+    "requirements": [
+      "EDT-017",
+      "EDT-018",
+      "EDT-019"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Search, bulk replace and filters in the transcript"
+      }
+    ]
+  },
+  {
+    "id": "edit-history",
+    "title": "Edit history",
+    "titlePt": "Histórico de modificações",
+    "area": "transcription",
+    "requirements": [
+      "EDT-015",
+      "IAP-016"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Every change, compared and restorable"
+      },
+      {
+        "phase": 9,
+        "delivers": "Verbatim and reviewed versions"
+      }
+    ]
+  },
+  {
+    "id": "speakers",
+    "title": "Speakers",
+    "titlePt": "Falantes",
+    "area": "transcription",
+    "requirements": [
+      "FAL-001",
+      "FAL-002",
+      "FAL-003",
+      "FAL-004",
+      "FAL-005",
+      "FAL-006",
+      "FAL-007",
+      "FAL-008",
+      "FAL-009",
+      "FAL-010",
+      "FAL-011",
+      "FAL-012",
+      "FAL-013",
+      "FAL-014",
+      "FAL-015",
+      "FAL-016",
+      "FAL-017",
+      "EDT-007",
+      "EDT-020",
+      "LEG-032"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Names, colours, manual correction, merge and split"
+      },
+      {
+        "phase": 6,
+        "delivers": "Speaker colours in subtitles"
+      },
+      {
+        "phase": 8,
+        "delivers": "Automatic diarization, roles, overlaps and interruptions"
+      },
+      {
+        "phase": 9,
+        "delivers": "The same voice recognised across files"
+      }
+    ]
+  },
+  {
+    "id": "compare-transcripts",
+    "title": "Compare transcripts",
+    "titlePt": "Comparar transcrições",
+    "area": "transcription",
+    "requirements": [
+      "TRS-024",
+      "MOD-013",
+      "DIF-001"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Two or more results side by side, with their disagreements"
+      }
+    ]
+  },
+  {
+    "id": "new-translation",
+    "title": "New translation",
+    "titlePt": "Nova tradução",
+    "area": "translation",
+    "requirements": [
+      "PLT-018",
+      "TRD-001",
+      "TRD-002",
+      "TRD-003",
+      "TRD-004",
+      "TRD-005",
+      "TRD-006",
+      "TRD-007",
+      "TRD-008",
+      "TRD-009",
+      "TRD-010",
+      "TRD-011",
+      "TRD-013",
+      "TRD-014",
+      "TRD-015",
+      "TRD-017",
+      "TRD-018",
+      "TRD-019",
+      "TRD-020",
+      "TRD-024",
+      "TRD-025",
+      "TRD-026",
+      "TRD-032",
+      "MUL-002",
+      "MUL-008"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Languages, engine, tone, literalness, glossaries and what would be sent"
+      }
+    ]
+  },
+  {
+    "id": "translation-editor",
+    "title": "Translation editor",
+    "titlePt": "Editor de tradução",
+    "area": "translation",
+    "requirements": [
+      "TRD-010",
+      "TRD-012",
+      "TRD-014",
+      "TRD-015",
+      "TRD-016",
+      "TRD-017",
+      "TRD-018",
+      "TRD-023",
+      "TRD-024",
+      "TRD-027",
+      "TRD-028",
+      "TRD-030",
+      "TRD-031",
+      "TRD-032",
+      "FAL-013",
+      "EDT-029",
+      "EDT-030",
+      "MUL-003",
+      "UIX-007"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Original and translation, versions, context and outdated passages"
+      },
+      {
+        "phase": 5,
+        "delivers": "Side-by-side editing in sync with the audio"
+      },
+      {
+        "phase": 8,
+        "delivers": "Speakers carried into the translation"
+      },
+      {
+        "phase": 9,
+        "delivers": "Idioms explained and adapted"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "languages",
+    "title": "Languages",
+    "titlePt": "Idiomas do projeto",
+    "area": "translation",
+    "requirements": [
+      "TRD-013",
+      "TRD-028",
+      "LEG-046",
+      "MUL-001",
+      "MUL-002",
+      "MUL-003",
+      "MUL-004",
+      "MUL-005",
+      "MUL-006",
+      "MUL-007",
+      "MUL-008",
+      "MUL-009",
+      "MUL-010",
+      "EXP-013"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "One track per language, sharing times and glossary"
+      },
+      {
+        "phase": 6,
+        "delivers": "Subtitles, comparison and export by language, including right-to-left"
+      }
+    ]
+  },
+  {
+    "id": "compare-translations",
+    "title": "Compare translations",
+    "titlePt": "Comparar traduções e revisão cruzada",
+    "area": "translation",
+    "requirements": [
+      "TRD-021",
+      "TRD-022",
+      "TRD-023",
+      "TRD-029",
+      "MOD-029",
+      "DIF-002"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Original against translation, and an engine for each step"
+      },
+      {
+        "phase": 8,
+        "delivers": "Versions from different models"
+      },
+      {
+        "phase": 9,
+        "delivers": "Cross review, grammar and consistency"
+      }
+    ]
+  },
+  {
+    "id": "glossaries",
+    "title": "Glossaries",
+    "titlePt": "Glossários",
+    "area": "translation",
+    "requirements": [
+      "TRD-017",
+      "TRD-018",
+      "TRD-025",
+      "TRD-026",
+      "GEO-001",
+      "GEO-002",
+      "GEO-003",
+      "GEO-004",
+      "GEO-005",
+      "GEO-006",
+      "GEO-007",
+      "GEO-008",
+      "GEO-009",
+      "GEO-011",
+      "GEO-012",
+      "GEO-016",
+      "GEO-019",
+      "GEO-020",
+      "MUL-008"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Terms, rules and import, shared by every language"
+      },
+      {
+        "phase": 9,
+        "delivers": "Geopolitical glossary, offices with date and source, preferred spellings"
+      }
+    ]
+  },
+  {
+    "id": "subtitle-editor",
+    "title": "Subtitle editor",
+    "titlePt": "Editor de legendas",
+    "area": "subtitles",
+    "requirements": [
+      "FAL-013",
+      "LEG-001",
+      "LEG-002",
+      "LEG-004",
+      "LEG-007",
+      "LEG-008",
+      "LEG-009",
+      "LEG-010",
+      "LEG-011",
+      "LEG-012",
+      "LEG-013",
+      "LEG-014",
+      "LEG-015",
+      "LEG-016",
+      "LEG-045",
+      "VID-002",
+      "VID-003",
+      "VID-004",
+      "VID-005",
+      "VID-006",
+      "VID-007",
+      "MUL-003",
+      "MUL-007",
+      "MUL-009",
+      "UIX-008",
+      "QUA-008"
+    ],
+    "stages": [
+      {
+        "phase": 4,
+        "delivers": "Subtitles that keep the times of the original"
+      },
+      {
+        "phase": 5,
+        "delivers": "Waveform under the subtitles"
+      },
+      {
+        "phase": 6,
+        "delivers": "The complete editor with reading rules and video"
+      },
+      {
+        "phase": 7,
+        "delivers": "Frame-by-frame control and the video export"
+      },
+      {
+        "phase": 8,
+        "delivers": "Speakers carried into the subtitles"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "subtitle-style",
+    "title": "Subtitle style",
+    "titlePt": "Estilo das legendas",
+    "area": "subtitles",
+    "requirements": [
+      "LEG-005",
+      "LEG-006",
+      "LEG-017",
+      "LEG-018",
+      "LEG-019",
+      "LEG-020",
+      "LEG-021",
+      "LEG-022",
+      "LEG-023",
+      "LEG-024",
+      "LEG-025",
+      "LEG-026",
+      "LEG-027",
+      "LEG-028",
+      "LEG-029",
+      "LEG-030",
+      "LEG-031",
+      "LEG-032",
+      "LEG-033",
+      "LEG-034",
+      "VID-019",
+      "VID-022",
+      "DIF-006"
+    ],
+    "stages": [
+      {
+        "phase": 6,
+        "delivers": "Every visual option, presets, word highlight and animations"
+      },
+      {
+        "phase": 7,
+        "delivers": "The same drawing in the preview and in the exported file"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "subtitle-quality",
+    "title": "Quality check",
+    "titlePt": "Verificação de qualidade",
+    "area": "subtitles",
+    "requirements": [
+      "LEG-010",
+      "LEG-011",
+      "LEG-044",
+      "LEG-045",
+      "QUA-008"
+    ],
+    "stages": [
+      {
+        "phase": 6,
+        "delivers": "Reading speed, lines, duration, gaps and overlaps, with a fix for each"
+      }
+    ]
+  },
+  {
+    "id": "video-export",
+    "title": "Video",
+    "titlePt": "Vídeo e renderização",
+    "area": "video",
+    "requirements": [
+      "LEG-003",
+      "VID-001",
+      "VID-002",
+      "VID-005",
+      "VID-007",
+      "VID-008",
+      "VID-009",
+      "VID-010",
+      "VID-011",
+      "VID-012",
+      "VID-013",
+      "VID-014",
+      "VID-016",
+      "VID-017",
+      "VID-018",
+      "VID-019",
+      "VID-020",
+      "VID-022",
+      "VID-024"
+    ],
+    "stages": [
+      {
+        "phase": 6,
+        "delivers": "Preview with the timeline and bilingual subtitles"
+      },
+      {
+        "phase": 7,
+        "delivers": "Burned or selectable subtitles, tracks, codecs, batches and hardware encoding"
+      }
+    ]
+  },
+  {
+    "id": "dubbing",
+    "title": "Dubbing",
+    "titlePt": "Dublagem",
+    "area": "video",
+    "requirements": [
+      "VID-010",
+      "VID-011",
+      "VID-012",
+      "DIF-004",
+      "DIF-005",
+      "DIF-009",
+      "DIF-010"
+    ],
+    "stages": [
+      {
+        "phase": 7,
+        "delivers": "Extra audio tracks and the translated copy"
+      },
+      {
+        "phase": 8,
+        "delivers": "Synthetic voices, timing, consent and marking"
+      }
+    ]
+  },
+  {
+    "id": "export",
+    "title": "Export",
+    "titlePt": "Exportar",
+    "area": "video",
+    "requirements": [
+      "EDT-022",
+      "LEG-035",
+      "LEG-036",
+      "LEG-037",
+      "LEG-038",
+      "LEG-039",
+      "LEG-040",
+      "LEG-041",
+      "LEG-042",
+      "VID-014",
+      "VID-015",
+      "AUD-017",
+      "MUL-004",
+      "MUL-005",
+      "EXP-001",
+      "EXP-002",
+      "EXP-003",
+      "EXP-004",
+      "EXP-005",
+      "EXP-006",
+      "EXP-007",
+      "EXP-008",
+      "EXP-009",
+      "EXP-010",
+      "EXP-011",
+      "EXP-012",
+      "EXP-013",
+      "EXP-014",
+      "EXP-015",
+      "EXP-016",
+      "EXP-017",
+      "EXP-018",
+      "EXP-022"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "TXT, SRT, VTT and the clipboard"
+      },
+      {
+        "phase": 4,
+        "delivers": "Translation alone or beside the original"
+      },
+      {
+        "phase": 5,
+        "delivers": "DOCX, PDF, spreadsheets, data, ranges and selections"
+      },
+      {
+        "phase": 6,
+        "delivers": "Styled subtitles, name patterns and batches by language"
+      },
+      {
+        "phase": 7,
+        "delivers": "Audio and video files"
+      },
+      {
+        "phase": 8,
+        "delivers": "Extracted audio segments"
+      }
+    ]
+  },
+  {
+    "id": "analysis",
+    "title": "Analysis",
+    "titlePt": "Análise: resumo, capítulos e citações",
+    "area": "analysis",
+    "requirements": [
+      "GEO-013",
+      "GEO-014",
+      "IAP-008",
+      "IAP-009",
+      "IAP-010",
+      "IAP-011",
+      "IAP-012",
+      "IAP-013",
+      "IAP-014",
+      "IAP-015",
+      "IAP-020",
+      "IAP-021"
+    ],
+    "stages": [
+      {
+        "phase": 9,
+        "delivers": "Summary, titles, chapters, quotes, questions, minutes and notes, each linked to the audio"
+      }
+    ]
+  },
+  {
+    "id": "ai-review",
+    "title": "AI review",
+    "titlePt": "Revisão do texto com IA",
+    "area": "analysis",
+    "requirements": [
+      "GEO-010",
+      "GEO-018",
+      "IAP-001",
+      "IAP-002",
+      "IAP-003",
+      "IAP-004",
+      "IAP-005",
+      "IAP-006",
+      "IAP-007",
+      "IAP-016",
+      "IAP-017",
+      "IAP-018",
+      "IAP-019",
+      "IAP-020"
+    ],
+    "stages": [
+      {
+        "phase": 9,
+        "delivers": "Suggestions one by one, in a layer that never touches the original"
+      }
+    ]
+  },
+  {
+    "id": "context",
+    "title": "People and context",
+    "titlePt": "Pessoas, organizações e contexto",
+    "area": "analysis",
+    "requirements": [
+      "FAL-008",
+      "GEO-002",
+      "GEO-003",
+      "GEO-004",
+      "GEO-005",
+      "GEO-006",
+      "GEO-009",
+      "GEO-010",
+      "GEO-011",
+      "GEO-013",
+      "GEO-014",
+      "GEO-015",
+      "GEO-016",
+      "GEO-018"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Narrator, guests and participants told apart"
+      },
+      {
+        "phase": 9,
+        "delivers": "Names, offices, organisations, quotes and kinds of speech"
+      }
+    ]
+  },
+  {
+    "id": "library",
+    "title": "Library",
+    "titlePt": "Biblioteca de conhecimento",
+    "area": "analysis",
+    "requirements": [
+      "EDT-017",
+      "PRJ-009",
+      "DIF-003",
+      "DIF-007",
+      "DIF-008"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Exact search in every project, opened at the right moment"
+      },
+      {
+        "phase": 9,
+        "delivers": "Search by meaning and themes of the collection"
+      }
+    ]
+  },
+  {
+    "id": "live-setup",
+    "title": "Live transcription: setup",
+    "titlePt": "Preparar transcrição ao vivo",
+    "area": "live",
+    "requirements": [
+      "ENT-024",
+      "VIV-001",
+      "VIV-002",
+      "VIV-003",
+      "VIV-004",
+      "VIV-006",
+      "VIV-007",
+      "VIV-008",
+      "VIV-014",
+      "VIV-016"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Sources, languages, speed and what happens at the end"
+      }
+    ]
+  },
+  {
+    "id": "live-session",
+    "title": "Live transcription: session",
+    "titlePt": "Transcrição ao vivo em curso",
+    "area": "live",
+    "requirements": [
+      "VIV-004",
+      "VIV-005",
+      "VIV-006",
+      "VIV-007",
+      "VIV-008",
+      "VIV-010",
+      "VIV-011",
+      "VIV-012",
+      "VIV-013",
+      "VIV-015",
+      "VIV-017"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Text and translation as people speak, with safe recording"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "live-captions",
+    "title": "Floating captions",
+    "titlePt": "Janela de legendas sobre outro aplicativo",
+    "area": "live",
+    "requirements": [
+      "VIV-009",
+      "VIV-012",
+      "VIV-015"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Captions over any other app"
+      }
+    ]
+  },
+  {
+    "id": "live-summary",
+    "title": "Live transcription: end",
+    "titlePt": "Sessão encerrada",
+    "area": "live",
+    "requirements": [
+      "IAP-012",
+      "VIV-013",
+      "VIV-016"
+    ],
+    "stages": [
+      {
+        "phase": 8,
+        "delivers": "Second pass with a better model, and the export"
+      },
+      {
+        "phase": 9,
+        "delivers": "Suggested minutes"
+      }
+    ]
+  },
+  {
+    "id": "models",
+    "title": "Models",
+    "titlePt": "Modelos de IA",
+    "area": "system",
+    "requirements": [
+      "PLT-007",
+      "TRS-001",
+      "TRS-002",
+      "TRS-003",
+      "TRS-004",
+      "TRS-005",
+      "TRS-012",
+      "TRD-002",
+      "TRD-003",
+      "TRD-004",
+      "TRD-005",
+      "FAL-014",
+      "MOD-001",
+      "MOD-002",
+      "MOD-003",
+      "MOD-004",
+      "MOD-005",
+      "MOD-006",
+      "MOD-007",
+      "MOD-008",
+      "MOD-009",
+      "MOD-010",
+      "MOD-011",
+      "MOD-014",
+      "MOD-015",
+      "MOD-016",
+      "MOD-017",
+      "MOD-018",
+      "MOD-019",
+      "MOD-031",
+      "UIX-009",
+      "HAR-012",
+      "HAR-013",
+      "HAR-014",
+      "DIS-011"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Catalogue, downloads, integrity, versions, licences and imports"
+      },
+      {
+        "phase": 4,
+        "delivers": "Translation models"
+      },
+      {
+        "phase": 8,
+        "delivers": "Models for speakers and audio"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "model-details",
+    "title": "Model details",
+    "titlePt": "Detalhes de um modelo",
+    "area": "system",
+    "requirements": [
+      "MOD-004",
+      "MOD-006",
+      "MOD-007",
+      "MOD-008",
+      "MOD-009",
+      "MOD-010",
+      "MOD-014",
+      "MOD-031",
+      "HAR-009",
+      "HAR-010",
+      "HAR-011"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Languages, hardware, licence, versions and integrity"
+      }
+    ]
+  },
+  {
+    "id": "benchmark",
+    "title": "Performance",
+    "titlePt": "Desempenho dos modelos",
+    "area": "system",
+    "requirements": [
+      "MOD-012",
+      "MOD-013",
+      "HAR-015",
+      "QUA-016",
+      "QUA-017"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Speed and errors on this computer"
+      },
+      {
+        "phase": 4,
+        "delivers": "Translation quality"
+      },
+      {
+        "phase": 8,
+        "delivers": "Models compared side by side"
+      }
+    ]
+  },
+  {
+    "id": "providers",
+    "title": "Providers",
+    "titlePt": "Provedores externos e chaves",
+    "area": "system",
+    "requirements": [
+      "TRS-006",
+      "TRS-007",
+      "TRS-008",
+      "TRS-009",
+      "TRS-010",
+      "TRD-006",
+      "TRD-007",
+      "TRD-008",
+      "TRD-009",
+      "MOD-020",
+      "MOD-021",
+      "MOD-022",
+      "MOD-023",
+      "MOD-024",
+      "MOD-025",
+      "MOD-026",
+      "MOD-027",
+      "MOD-028",
+      "MOD-029",
+      "MOD-030",
+      "SEG-002",
+      "SEG-003",
+      "SEG-004",
+      "SEG-009",
+      "SEG-015"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "No connection without a request"
+      },
+      {
+        "phase": 3,
+        "delivers": "Keys in the system keychain, connection test and what may be sent"
+      },
+      {
+        "phase": 4,
+        "delivers": "Spending limits, usage and an engine for each step"
+      }
+    ]
+  },
+  {
+    "id": "tasks",
+    "title": "Tasks",
+    "titlePt": "Tarefas",
+    "area": "system",
+    "requirements": [
+      "PLT-010",
+      "PLT-011",
+      "VID-020",
+      "TAR-001",
+      "TAR-002",
+      "TAR-003",
+      "TAR-004",
+      "TAR-005",
+      "TAR-006",
+      "TAR-007",
+      "TAR-010",
+      "TAR-011",
+      "TAR-012",
+      "TAR-013",
+      "TAR-014",
+      "TAR-015",
+      "TAR-016",
+      "TAR-017",
+      "TAR-018",
+      "TAR-021",
+      "TAR-022",
+      "UIX-010",
+      "UIX-018"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Queue, priorities, retries, recovery and resource meters"
+      },
+      {
+        "phase": 4,
+        "delivers": "Chained steps"
+      },
+      {
+        "phase": 7,
+        "delivers": "Videos in batches"
+      }
+    ],
+    "dark": true
+  },
+  {
+    "id": "history",
+    "title": "History",
+    "titlePt": "Histórico",
+    "area": "system",
+    "requirements": [
+      "TAR-009",
+      "PRJ-007",
+      "PRJ-008",
+      "UIX-011",
+      "SEG-008"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Runs and transcripts, with clearing"
+      },
+      {
+        "phase": 4,
+        "delivers": "Translations"
+      }
+    ]
+  },
+  {
+    "id": "plugins",
+    "title": "Plugins",
+    "titlePt": "Plugins",
+    "area": "system",
+    "requirements": [
+      "PLT-007",
+      "PLG-001",
+      "PLG-002",
+      "PLG-003",
+      "PLG-004",
+      "PLG-005",
+      "PLG-006",
+      "PLG-007",
+      "PLG-008",
+      "PLG-009",
+      "PLG-010",
+      "PLG-011",
+      "PLG-012",
+      "PLG-013"
+    ],
+    "stages": [
+      {
+        "phase": 10,
+        "delivers": "Installation, permissions, compatibility and isolation"
+      }
+    ]
+  },
+  {
+    "id": "automation",
+    "title": "Automation",
+    "titlePt": "Linha de comando e API local",
+    "area": "settings",
+    "requirements": [
+      "EXP-020",
+      "EXP-021",
+      "EXP-023",
+      "PLG-009"
+    ],
+    "stages": [
+      {
+        "phase": 10,
+        "delivers": "Command line, local API and the plugin kit"
+      }
+    ]
+  },
+  {
+    "id": "settings-shortcuts",
+    "title": "Settings: shortcuts",
+    "titlePt": "Configurações: atalhos",
+    "area": "settings",
+    "requirements": [
+      "EDT-013",
+      "UIX-015",
+      "UIX-027"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Every shortcut, editable, with conflicts shown"
+      }
+    ]
+  },
+  {
+    "id": "settings-performance",
+    "title": "Settings: performance",
+    "titlePt": "Configurações: desempenho",
+    "area": "settings",
+    "requirements": [
+      "PLT-003",
+      "PLT-004",
+      "PLT-005",
+      "PLT-006",
+      "PLT-008",
+      "TAR-008",
+      "TAR-012",
+      "TAR-013",
+      "TAR-014",
+      "TAR-015",
+      "TAR-016",
+      "TAR-017",
+      "TAR-018",
+      "TAR-019",
+      "TAR-023",
+      "HAR-001",
+      "HAR-002",
+      "HAR-003",
+      "HAR-004",
+      "HAR-005",
+      "HAR-006",
+      "HAR-007",
+      "HAR-008",
+      "HAR-009",
+      "HAR-010",
+      "HAR-011",
+      "HAR-013",
+      "HAR-016",
+      "HAR-017"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Detected hardware, acceleration, limits and fallback"
+      },
+      {
+        "phase": 4,
+        "delivers": "Keeping the computer awake"
+      }
+    ]
+  },
+  {
+    "id": "settings-privacy",
+    "title": "Settings: privacy and storage",
+    "titlePt": "Configurações: privacidade e armazenamento",
+    "area": "settings",
+    "requirements": [
+      "PLT-016",
+      "AUD-021",
+      "SEG-001",
+      "SEG-002",
+      "SEG-003",
+      "SEG-005",
+      "SEG-006",
+      "SEG-007",
+      "SEG-008",
+      "SEG-009",
+      "SEG-010",
+      "SEG-011",
+      "SEG-012",
+      "SEG-013",
+      "SEG-014",
+      "SEG-015"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Folder permissions, no telemetry and protected originals"
+      },
+      {
+        "phase": 3,
+        "delivers": "Offline mode, connections made, temporary files and history"
+      },
+      {
+        "phase": 10,
+        "delivers": "Encryption"
+      }
+    ]
+  },
+  {
+    "id": "settings-updates",
+    "title": "Settings: updates",
+    "titlePt": "Configurações: atualizações",
+    "area": "settings",
+    "requirements": [
+      "PLT-013",
+      "MOD-005",
+      "DIS-008",
+      "DIS-009",
+      "DIS-014"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Updates of models"
+      },
+      {
+        "phase": 10,
+        "delivers": "Signed updates of the app and of its components"
+      }
+    ]
+  },
+  {
+    "id": "settings-diagnostics",
+    "title": "Settings: diagnostics",
+    "titlePt": "Configurações: diagnóstico",
+    "area": "settings",
+    "requirements": [
+      "PLT-009",
+      "PLT-014",
+      "PLT-015",
+      "PLT-019",
+      "SEG-010"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Database, logs without private content and repair"
+      }
+    ]
+  },
+  {
+    "id": "settings-about",
+    "title": "About and licences",
+    "titlePt": "Sobre e licenças",
+    "area": "settings",
+    "requirements": [
+      "PLT-001",
+      "PLT-017",
+      "PLT-018",
+      "MOD-031",
+      "DIS-015"
+    ],
+    "stages": [
+      {
+        "phase": 1,
+        "delivers": "Version, source code and components"
+      },
+      {
+        "phase": 3,
+        "delivers": "Licences of the models"
+      },
+      {
+        "phase": 10,
+        "delivers": "Every licence notice that ships"
+      }
+    ]
+  },
+  {
+    "id": "dialogs",
+    "title": "Warnings and confirmations",
+    "titlePt": "Avisos e confirmações",
+    "area": "feedback",
+    "requirements": [
+      "ENT-029",
+      "ENT-031",
+      "TRD-003",
+      "TRD-005",
+      "MOD-019",
+      "MOD-032",
+      "TAR-016",
+      "TAR-019",
+      "SEG-002",
+      "SEG-003",
+      "SEG-009",
+      "SEG-015",
+      "HAR-013",
+      "HAR-017",
+      "DIF-009"
+    ],
+    "stages": [
+      {
+        "phase": 2,
+        "delivers": "Missing and damaged files"
+      },
+      {
+        "phase": 3,
+        "delivers": "Memory, disk, GPU and what leaves the computer"
+      },
+      {
+        "phase": 4,
+        "delivers": "Non-commercial licences"
+      },
+      {
+        "phase": 8,
+        "delivers": "Consent for a cloned voice"
+      }
+    ]
+  },
+  {
+    "id": "global-search",
+    "title": "Global search",
+    "titlePt": "Pesquisa global e comandos",
+    "area": "feedback",
+    "requirements": [
+      "PRJ-009",
+      "UIX-020",
+      "UIX-021",
+      "DIF-003"
+    ],
+    "stages": [
+      {
+        "phase": 5,
+        "delivers": "Speech, projects, terms and commands in one place"
+      }
+    ]
+  },
+  {
+    "id": "notifications",
+    "title": "Notifications",
+    "titlePt": "Notificações",
+    "area": "feedback",
+    "requirements": [
+      "MOD-026",
+      "TAR-007",
+      "TAR-010",
+      "UIX-019"
+    ],
+    "stages": [
+      {
+        "phase": 3,
+        "delivers": "Finished and failed tasks, with the next step"
+      },
+      {
+        "phase": 4,
+        "delivers": "Spending limits close to the end"
+      }
+    ]
+  },
+  {
+    "id": "install",
+    "title": "Install",
+    "titlePt": "Baixar e instalar",
+    "area": "install",
+    "requirements": [
+      "PLT-003",
+      "PLT-004",
+      "PLT-005",
+      "PLT-006",
+      "DIS-001",
+      "DIS-002",
+      "DIS-003",
+      "DIS-004",
+      "DIS-005",
+      "DIS-006",
+      "DIS-007",
+      "DIS-009",
+      "DIS-010",
+      "DIS-011",
+      "DIS-012",
+      "DIS-014"
+    ],
+    "stages": [
+      {
+        "phase": 1,
+        "delivers": "Test installers for the three systems"
+      },
+      {
+        "phase": 3,
+        "delivers": "Models on demand"
+      },
+      {
+        "phase": 10,
+        "delivers": "Signed installers in every format and the full installation"
+      }
+    ]
+  },
+  {
+    "id": "uninstall",
+    "title": "Uninstall",
+    "titlePt": "Desinstalar",
+    "area": "install",
+    "requirements": [
+      "DIS-013"
+    ],
+    "stages": [
+      {
+        "phase": 10,
+        "delivers": "Choice of what stays on the computer"
+      }
+    ]
+  }
+]
