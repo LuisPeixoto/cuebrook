@@ -83,6 +83,7 @@ impl Library {
         self.change(|store, _| store.remove_project(id))?;
         let dir = self.dir.join("projects").join(id.to_string());
         for (media, path) in children::<MediaId>(&dir) {
+            self.drop_tasks_of(media);
             self.worker.drop_media(media);
             let _ = fs::remove_dir_all(path);
         }
@@ -93,6 +94,7 @@ impl Library {
     pub fn remove_media(&self, id: MediaId) -> Result<()> {
         let project = self.store().one_media(id)?.media.project;
         self.change(|store, now| store.remove_media(id, now))?;
+        self.drop_tasks_of(id);
         self.worker.drop_media(id);
         let _ = fs::remove_dir_all(work_dir(&self.dir, project, id));
         Ok(())

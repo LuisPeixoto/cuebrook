@@ -1,0 +1,368 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+use std::{fs, io};
+
+use cuebrook_core::{MediaId, Passage, TaskId, TaskState};
+use cuebrook_engine::{Engine, EngineError, Heard, Request};
+use cuebrook_media::Tools;
+use cuebrook_storage::{Store, Task};
+use serde::{Deserialize, Serialize};
+
+use crate::{Event, Journal, Library, Note, Problem, Result, Tell, lock, now, work_dir};
+
+/// What a person chooses for a transcription.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Options {
+    pub model: String,
+    /// Without one, the engine finds it.
+    pub language: Option<String>,
+    /// Names and terms to expect.
+    #[serde(default)]
+    pub prompt: String,
+    #[serde(default = "careful")]
+    pub beam: usize,
+}
+
+fn careful() -> usize {
+    5
+}
+
+/// An engine ready for a task, and what it needs beside the sound.
+pub struct Chosen {
+    pub engine: Box<dyn Engine>,
+    pub model: PathBuf,
+    pub voice: Option<PathBuf>,
+}
+
+/// Who knows which engine and which file answer to the choice of a person.
+pub trait Engines: Send + Sync {
+    fn choose(&self, options: &Options) -> Result<Chosen>;
+}
+
+/// After this many problems in a row, a person decides.
+const TRIES: u32 = 2;
+
+/// Runs the tasks of the library. As the preparation does, it keeps nothing here: what is next and where it stopped is read from
+/// the library, so being killed is the same as being paused.
+pub(crate) struct Queue {
+    wake: Vec<Sender<()>>,
+    running: Running,
+    closing: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
+
+struct Runner {
+    dir: PathBuf,
+    store: Arc<Mutex<Store>>,
+    tools: Tools,
+    engines: Arc<dyn Engines>,
+    journal: Arc<Journal>,
+    tell: Tell,
+    running: Running,
+    closing: Arc<AtomicBool>,
+    threads: usize,
+}
+
+/// The cores for each task. More than there are makes all of them slower, by tens of times: the threads wait for each other
+/// awake. Above four, half are taken for the second face of the same core, that adds nothing here.
+fn threads_for(cores: usize, tasks: usize) -> usize {
+    let real = if cores > 4 { (cores / 2).max(4) } else { cores };
+    (real / tasks.max(1)).clamp(1, 16)
+}
+
+impl Queue {
+    pub(crate) fn start(library: &Library, tools: &Tools, engines: Arc<dyn Engines>, tasks: usize) -> Self {
+        let (running, closing) = (Running::default(), Arc::<AtomicBool>::default());
+        let tasks = tasks.clamp(1, 8);
+        let cores = thread::available_parallelism().map_or(1, usize::from);
+        let (wake, threads) = (0..tasks)
+            .map(|_| {
+                let runner = Runner {
+                    dir: library.dir.clone(),
+                    store: Arc::clone(&library.store),
+                    tools: tools.clone(),
+                    engines: Arc::clone(&engines),
+                    journal: Arc::clone(&library.journal),
+                    tell: Arc::clone(&library.tell),
+                    running: Arc::clone(&running),
+                    closing: Arc::clone(&closing),
+                    threads: threads_for(cores, tasks),
+                };
+                let (wake, asleep) = channel();
+                let thread = thread::spawn(move || {
+                    // It also looks by itself: a task can be waiting for a sound whose preparation ends without telling anyone.
+                    while !matches!(asleep.recv_timeout(Duration::from_secs(1)), Err(RecvTimeoutError::Disconnected)) {
+                        while runner.next() {}
+                    }
+                });
+                (wake, thread)
+            })
+            .unzip();
+        Self { wake, running, closing, threads }
+    }
+
+    pub(crate) fn wake(&self) {
+        for wake in &self.wake {
+            let _ = wake.send(());
+        }
+    }
+
+    /// Stops these tasks now. The library already says what became of them.
+    fn stop(&self, which: impl Fn(TaskId, MediaId) -> bool) {
+        for (task, (media, cancel)) in lock(&self.running).iter() {
+            if which(*task, *media) {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+}
+
+impl Drop for Queue {
+    fn drop(&mut self) {
+        self.closing.store(true, Ordering::Relaxed);
+        self.stop(|_, _| true);
+        self.wake.clear();
+        for thread in self.threads.drain(..) {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Runner {
+    fn next(&self) -> bool {
+        if self.closing.load(Ordering::Relaxed) {
+            return false;
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        let task = {
+            // Taken and written as running together, so an order to stop always finds it.
+            let mut running = lock(&self.running);
+            let Ok(Some(task)) = lock(&self.store).take_task(now()) else { return false };
+            running.insert(task.id, (task.media, Arc::clone(&cancel)));
+            task
+        };
+        if self.closing.load(Ordering::Relaxed) {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        (self.tell)(Event::Tasks);
+        let answer = self.run(&task, &cancel);
+        lock(&self.running).remove(&task.id);
+        let _ = fs::remove_file(self.sound(&task));
+        let closing = self.closing.load(Ordering::Relaxed);
+        self.settle(&task, answer, cancel.load(Ordering::Relaxed));
+        (self.tell)(Event::Tasks);
+        !closing
+    }
+
+    fn settle(&self, task: &Task, answer: Result<()>, stopped: bool) {
+        let mut store = lock(&self.store);
+        let mut go = |to| store.move_task(task.id, &[TaskState::Running], to, now());
+        let written = match answer {
+            Ok(()) => go(TaskState::Done),
+            // Paused or cancelled by a person: the state is already there, and nothing is running to change. Closing the app
+            // leaves it as running, and that is what the next opening looks for.
+            Err(_) if stopped => Ok(()),
+            Err(problem) => {
+                let again = task.tries + 1 < TRIES
+                    && matches!(problem, Problem::OutOfMemory | Problem::EngineFailed | Problem::Unexpected(_));
+                let to = if again { TaskState::Waiting } else { TaskState::Failed };
+                let moved = go(to);
+                let noted = store.note_problem(task.id, &problem.code());
+                self.journal.write(Note::NotTranscribed { code: problem.code(), again });
+                moved.and(noted)
+            }
+        };
+        // Its media was removed while it ran. There is nobody left to tell.
+        let _ = written;
+    }
+
+    fn sound(&self, task: &Task) -> PathBuf {
+        self.dir.join("temporary").join(format!("{}.raw", task.id))
+    }
+
+    fn run(&self, task: &Task, cancel: &AtomicBool) -> Result<()> {
+        let entry = lock(&self.store).one_media(task.media)?;
+        let options: Options =
+            serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
+        let chosen = self.engines.choose(&options)?;
+        let audio = self.sound(task);
+        let start = Instant::now();
+        self.tools.raw_sound(&work_dir(&self.dir, entry.media.project, task.media), &audio, cancel)?;
+        let total = fs::metadata(&audio)?.len() / 32;
+        let request = Request {
+            model: chosen.model,
+            audio,
+            voice: chosen.voice,
+            language: options.language,
+            prompt: options.prompt,
+            threads: self.threads,
+            beam: options.beam,
+            // Right after the last passage that is saved. Zero is the start, and everything else is going on.
+            offset: task.saved.min(total),
+        };
+        let mut lost = None;
+        let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
+            Heard::Ready => {}
+            Heard::Progress(percent) => {
+                let done = request.offset + (total - request.offset) * u64::from(percent) / 100;
+                (self.tell)(Event::Transcribing { task: task.id, done, total });
+            }
+            Heard::Passage(passage) => {
+                if lost.is_none() && !cancel.load(Ordering::Relaxed) {
+                    lost = self.save(task, &passage).err();
+                    if lost.is_some() {
+                        // Without a place to write, every minute more is lost work.
+                        cancel.store(true, Ordering::Relaxed);
+                    }
+                }
+            }
+        });
+        if let Some(problem) = lost {
+            cancel.store(false, Ordering::Relaxed);
+            return Err(problem);
+        }
+        if let Some(language) = language? {
+            lock(&self.store).set_language(task.layer, &language)?;
+        }
+        self.journal
+            .write(Note::Transcribed { seconds: (total - request.offset) / 1000, took: start.elapsed().as_secs() });
+        Ok(())
+    }
+
+    fn save(&self, task: &Task, passage: &Passage) -> Result<()> {
+        lock(&self.store).save_passage(task.layer, passage)?;
+        (self.tell)(Event::Passage { task: task.id });
+        Ok(())
+    }
+}
+
+impl From<EngineError> for Problem {
+    fn from(error: EngineError) -> Self {
+        match error {
+            EngineError::ProgramMissing => Self::ToolsMissing,
+            EngineError::Cancelled => Self::Cancelled,
+            EngineError::Model => Self::ModelDamaged,
+            EngineError::Memory => Self::OutOfMemory,
+            EngineError::Crashed => Self::EngineFailed,
+            EngineError::TimedOut => Self::Unexpected("engine: too long".into()),
+            EngineError::Audio => Self::Unexpected("engine: audio".into()),
+            EngineError::Voice => Self::Unexpected("engine: voice".into()),
+            EngineError::Language => Self::Unexpected("engine: language".into()),
+            EngineError::Unexpected(what) => Self::Unexpected(format!("engine: {what}")),
+        }
+    }
+}
+
+impl Library {
+    /// Starts to work on the queue, with this many tasks at the same time. What was cut at the last closing goes on by itself.
+    pub fn start_queue(&mut self, engines: Arc<dyn Engines>, tasks: usize) -> Result<()> {
+        let tools = self.tools.clone().ok_or(Problem::ToolsMissing)?;
+        self.queue = None;
+        // The sound of tasks that were killed. It is made again from the light copy when one of them goes on.
+        match fs::remove_dir_all(self.dir.join("temporary")) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+        fs::create_dir_all(self.dir.join("temporary"))?;
+        let cut = self.store().recover_tasks()?;
+        if cut > 0 {
+            self.journal.write(Note::TasksRecovered { tasks: cut });
+        }
+        let queue = Queue::start(self, &tools, engines, tasks);
+        queue.wake();
+        self.queue = Some(queue);
+        Ok(())
+    }
+
+    fn tasks_changed(&self) {
+        (self.tell)(Event::Tasks);
+        self.wake_queue();
+    }
+
+    pub(crate) fn wake_queue(&self) {
+        if let Some(queue) = &self.queue {
+            queue.wake();
+        }
+    }
+
+    /// Puts files in the queue. All of them enter or none does.
+    pub fn transcribe(&self, media: &[MediaId], options: &Options, priority: i64) -> Result<Vec<TaskId>> {
+        let text = serde_json::to_string(options).map_err(|_| Problem::Unexpected("task: options".into()))?;
+        let ids = self.store().add_tasks(media, &text, priority, now())?;
+        self.tasks_changed();
+        Ok(ids)
+    }
+
+    pub fn pause_task(&self, id: TaskId) -> Result<()> {
+        self.leave(id, &[TaskState::Waiting, TaskState::Running], TaskState::Paused)
+    }
+
+    pub fn cancel_task(&self, id: TaskId) -> Result<()> {
+        self.leave(id, &[TaskState::Waiting, TaskState::Running, TaskState::Paused], TaskState::Cancelled)
+    }
+
+    /// First the library and then the engine: what stops finds its new state already written.
+    fn leave(&self, id: TaskId, from: &[TaskState], to: TaskState) -> Result<()> {
+        self.store().move_task(id, from, to, now())?;
+        if let Some(queue) = &self.queue {
+            queue.stop(|task, _| task == id);
+        }
+        self.tasks_changed();
+        Ok(())
+    }
+
+    pub fn resume_task(&self, id: TaskId) -> Result<()> {
+        self.wait_for(id);
+        self.store().move_task(id, &[TaskState::Paused], TaskState::Waiting, now())?;
+        self.tasks_changed();
+        Ok(())
+    }
+
+    /// Runs a failed or cancelled task again, from where it had stopped.
+    pub fn retry_task(&self, id: TaskId) -> Result<()> {
+        self.wait_for(id);
+        self.store().retry_task(id)?;
+        self.tasks_changed();
+        Ok(())
+    }
+
+    /// An engine that was told to stop takes a moment. Going on before it leaves would have two of them on the same text.
+    fn wait_for(&self, id: TaskId) {
+        let Some(queue) = &self.queue else { return };
+        for _ in 0..500 {
+            if !lock(&queue.running).contains_key(&id) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    pub(crate) fn drop_tasks_of(&self, media: MediaId) {
+        if let Some(queue) = &self.queue {
+            queue.stop(|_, of| of == media);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::threads_for;
+
+    #[test]
+    fn nobody_asks_for_more_cores_than_there_are() {
+        for (cores, tasks, expected) in
+            [(1, 1, 1), (2, 4, 1), (4, 1, 4), (8, 1, 4), (16, 1, 8), (16, 2, 4), (64, 1, 16)]
+        {
+            assert_eq!(threads_for(cores, tasks), expected, "{cores} cores, {tasks} tasks");
+            assert!(threads_for(cores, tasks) * tasks <= cores.max(tasks));
+        }
+    }
+}

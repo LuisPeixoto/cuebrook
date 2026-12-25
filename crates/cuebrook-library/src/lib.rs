@@ -8,6 +8,7 @@ mod import;
 mod journal;
 mod problem;
 mod project;
+mod queue;
 mod worker;
 
 use std::fs::{self, File};
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cuebrook_core::{MediaId, Millis, Moment, ProjectId};
+use cuebrook_core::{MediaId, Millis, Moment, ProjectId, TaskId};
 use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
@@ -25,6 +26,7 @@ pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
+pub use queue::{Chosen, Engines, Options};
 
 /// What the interface is told while it does something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -38,6 +40,18 @@ pub enum Event {
         media: MediaId,
         done: Millis,
     },
+    /// A task entered, left or changed its state.
+    Tasks,
+    /// How far a task is, in milliseconds of sound.
+    Transcribing {
+        task: TaskId,
+        done: u64,
+        total: u64,
+    },
+    /// A passage was saved.
+    Passage {
+        task: TaskId,
+    },
 }
 
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
@@ -49,6 +63,8 @@ pub struct Library {
     tell: Tell,
     import: Arc<import::Desk>,
     worker: worker::Worker,
+    /// Before the store and the lock, so it stops while both are still there.
+    queue: Option<queue::Queue>,
     journal: Arc<Journal>,
     /// Held while the library is open, so two windows of the app never work on the same files.
     _lock: File,
@@ -76,8 +92,17 @@ impl Library {
         let store = Arc::new(Mutex::new(store));
         let tell: Tell = Arc::new(tell);
         let worker = worker::Worker::start(dir, &store, tools.clone(), &journal, &tell);
-        let library =
-            Self { dir: dir.to_owned(), store, tools, tell, import: Arc::default(), worker, journal, _lock: lock };
+        let library = Self {
+            dir: dir.to_owned(),
+            store,
+            tools,
+            tell,
+            import: Arc::default(),
+            worker,
+            queue: None,
+            journal,
+            _lock: lock,
+        };
         library.sweep(now())?;
         library.worker.wake();
         Ok(library)

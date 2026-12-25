@@ -28,6 +28,11 @@ pub enum Problem {
     /// The file chosen in the place of a lost one is not the same.
     DifferentFile,
     ToolsMissing,
+    ModelMissing,
+    ModelDamaged,
+    OutOfMemory,
+    /// The engine ended without an answer.
+    EngineFailed,
     Cancelled,
     /// For the log and the report. It never has a path or a name of the user.
     Unexpected(String),
