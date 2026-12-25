@@ -895,17 +895,19 @@ a.cb-button--primary:hover {
   border: 1px solid var(--c);
   border-radius: var(--radius);
   background: var(--surface);
+  flex-wrap: wrap;
 }
 .cb-notice > .cb-icon {
   color: var(--c);
 }
-.cb-notice > div:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
 .cb-notice p {
   color: var(--text-soft);
   font-size: 14px;
+}
+/* The buttons go below when the text would have no room. */
+.cb-notice > div:not(.cb-row) {
+  flex: 1 1 200px;
+  min-width: min(100%, 160px);
 }
 .cb-notice--positive {
   --c: var(--positive);
