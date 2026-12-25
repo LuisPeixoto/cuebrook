@@ -15,7 +15,8 @@
     "dev": "vite",
     "tokens": "node scripts/tokens.mjs",
     "check": "node scripts/tokens.mjs --check && tsc --noEmit",
-    "build": "vite build"
+    "build": "vite build",
+    "states": "node scripts/states.mjs"
   },
   "peerDependencies": {
     "react": ">=18",

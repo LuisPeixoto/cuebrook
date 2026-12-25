@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "../src/styles.css";
 import { Button, Logo, Segmented } from "../src";
 import { Editor, examples } from "./examples";
+import { States } from "./states";
 
 const q = new URLSearchParams(location.search);
 function Gallery() {
@@ -10,6 +11,7 @@ function Gallery() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  if (q.has("states")) return <States />;
   if (q.has("screen")) return <Editor />;
   return (
     <div className="cb" style={{ maxWidth: 1080, margin: "0 auto", padding: 32, display: "grid", gap: 40 }}>

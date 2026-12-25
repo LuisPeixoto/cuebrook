@@ -8,7 +8,7 @@
 
 - **The reference inside the repository**: every approved screen as a picture and as a page you can click through, in `design/screens/`.
 - **Tokens** in `design-system/tokens.json`, written to CSS, with the contrast of each pair checked in both themes.
-- **The kit**, `@cuebrook/ui`: forty components in React, from the button to the timeline, the transcript row and the subtitle row.
+- **The kit**, `@cuebrook/ui`: forty-one components in React, from the button to the timeline, the transcript row and the subtitle row.
 - **Text catalogues**: `pt-BR` and `en`, with no sentence in the code and a test that both have the same keys.
 - **The app shell** in Tauri: window, menu that collapses, status of privacy, and the settings of appearance, saved safely.
 - **Lints that fail the build**: a colour, size or radius that is not a token; a sentence outside the catalogues; a component without an example.

@@ -82,6 +82,7 @@ export const examples: Example[] = [
       "`strong` is the main action of a panel. `danger` deletes or cancels.",
       'The text says what happens: "Transcribe 3 files", never "OK".',
       "The amount goes in the text when there is one.",
+      "`busy` while the action runs: same place, same words, and no second start.",
     ],
     '<Button variant="primary" icon="plus">Nova transcrição</Button>',
     () => (
@@ -102,6 +103,9 @@ export const examples: Example[] = [
             Transcrever
           </U.Button>
           <U.Button disabled>Unir</U.Button>
+          <U.Button variant="strong" busy>
+            Gravando
+          </U.Button>
         </Row>
       </Stack>
     ),
@@ -704,6 +708,23 @@ export const examples: Example[] = [
       >
         Solte vídeos, áudios ou uma pasta inteira.
       </U.EmptyState>
+    ),
+  ),
+  e(
+    "Loading",
+    "Feedback",
+    130,
+    "Keeps the place of content that is still being read.",
+    [
+      "Only when it takes longer than half a second.",
+      "`label` says what is being read, and `lines` keeps the height the content will have.",
+      "For work with an end in sight, use `Progress`.",
+    ],
+    '<Loading label="Lendo o projeto" lines={4} />',
+    () => (
+      <Stack w={460}>
+        <U.Loading label="Lendo o projeto" />
+      </Stack>
     ),
   ),
   e(

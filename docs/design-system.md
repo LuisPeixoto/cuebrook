@@ -74,6 +74,22 @@ Contrast is checked in both themes each time the tokens are written: 4.5 to 1 fo
 - **Editors**: tools at the top, no title, and the `Timeline` fixed to the foot.
 - **Narrow window**, under 1000 px: the menu collapses and panels stack. Editors turn their panels into tabs.
 
+## States
+
+The approved screens show everything at rest. The other states are in `design/states/`, [light](../design/states/components-light.webp) and
+[dark](../design/states/components-dark.webp), and the kit draws them: a screen never invents its own.
+
+| State | How it looks |
+|---|---|
+| Under the pointer | A darker border or a stronger fill; rows take `surface-sunken` |
+| Keyboard focus | The outline of 3 px, always |
+| Pressed | `surface-selected`, or a stronger fill |
+| Disabled | Half as strong, and it says why nearby when that is not obvious |
+| Busy | `busy` on the button: same place and words, a line moving at its foot, no second start |
+| Loading | `Loading` after half a second, with the height of what is coming |
+| Empty | `EmptyState` for a screen, one sentence for a list |
+| Failed | `Notice` with what happened, what is saved and a way out; `error` in a field |
+
 ## Motion
 
 - Buttons and switches 140 ms, progress bars 240 ms, curve `cubic-bezier(0.23, 1, 0.32, 1)`.

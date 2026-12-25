@@ -204,6 +204,36 @@ a.cb-button--primary:hover {
   border-color: var(--text);
   color: var(--surface);
 }
+.cb-button--strong:hover:enabled,
+.cb-icon-button--filled:hover:enabled {
+  background: color-mix(in srgb, var(--text) 82%, var(--surface));
+}
+.cb-button:active:enabled,
+.cb-icon-button:active:enabled {
+  background: var(--surface-selected);
+}
+.cb-button--primary:active:enabled {
+  background: var(--accent-hover);
+}
+.cb-button--strong:active:enabled,
+.cb-icon-button--filled:active:enabled {
+  background: var(--text-soft);
+}
+.cb-button.is-busy {
+  opacity: 0.85;
+  position: relative;
+  overflow: hidden;
+  cursor: progress;
+}
+.cb-button.is-busy::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 30%;
+  height: 3px;
+  background: currentColor;
+  animation: cb-work 1.4s linear infinite;
+}
 .cb-icon-button__count {
   position: absolute;
   top: -6px;
@@ -369,6 +399,11 @@ a.cb-button--primary:hover {
   border: 1px solid var(--line-control);
   border-radius: var(--radius);
   background: var(--surface);
+}
+.cb-input:hover:enabled,
+.cb-card:not(.is-on, .is-off):hover,
+.cb-segmented > div:hover {
+  border-color: var(--text);
 }
 .cb-input--area {
   height: auto;
@@ -921,6 +956,24 @@ a.cb-button--primary:hover {
   color: var(--text-soft);
   font-size: 17px;
 }
+.cb-loading {
+  display: grid;
+  gap: var(--space-3);
+  color: var(--text-soft);
+}
+.cb-loading i {
+  height: 14px;
+  background: var(--line);
+  animation: cb-wait 1.6s ease-in-out infinite alternate;
+}
+.cb-loading i:last-child {
+  width: 60%;
+}
+@keyframes cb-wait {
+  to {
+    opacity: 0.45;
+  }
+}
 .cb-drop {
   display: flex;
   flex-direction: column;
@@ -1072,6 +1125,10 @@ a.cb-button--primary:hover {
   gap: 14px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
+}
+.cb-segment:not(.is-selected):hover,
+.cb .cb-cue:not(.is-selected):hover {
+  background: var(--surface-sunken);
 }
 .cb-segment--two {
   grid-template-columns: 72px 74px minmax(0, 1fr) minmax(0, 1fr) 108px;
@@ -1332,6 +1389,7 @@ a.cb-button--primary:hover {
     transition: none !important;
     animation: none !important;
   }
+  .cb-button.is-busy::after,
   .cb-progress__bar.is-working > div {
     width: 100%;
     opacity: 0.4;
