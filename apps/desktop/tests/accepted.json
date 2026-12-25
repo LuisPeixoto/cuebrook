@@ -1,0 +1,7 @@
+[
+  {
+    "part": "field",
+    "property": "border-top-color",
+    "reason": "The border of a control needs 3 to 1 against its ground (WCAG 2.2, 1.4.11). The one in the pictures has 1.5."
+  }
+]
