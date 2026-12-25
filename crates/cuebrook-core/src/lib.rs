@@ -1,0 +1,15 @@
+//! The domain and the rules of Cuebrook. Nothing here opens a file, a connection or a window.
+
+mod error;
+mod format;
+mod id;
+mod library;
+mod media;
+mod time;
+
+pub use error::Refusal;
+pub use format::{Format, Kind};
+pub use id::{FolderId, LayerId, MediaId, ProjectId, TagId, TrackId};
+pub use library::{Folder, Name, Project, Shelf, Tag, TagColor, check_move};
+pub use media::{AudioTrack, Check, Layer, LayerKind, Media, Preparation, Probe, Signature, VideoTrack};
+pub use time::{BIN_DAYS, Millis, Moment};
