@@ -15,7 +15,11 @@ async function until<T>(what: string, find: () => T | null | undefined | false):
     if (found) return found;
     await pause(50);
   }
-  throw new Error(`${what} did not appear: ${document.querySelector("main")?.innerText.slice(0, 600)}`);
+  const rows = [...document.querySelectorAll("main tbody tr")].map((row) =>
+    (row as HTMLElement).innerText.replace(/\s+/g, " "),
+  );
+  const seen = rows.length ? rows.join(" | ") : document.querySelector("main")?.innerText.slice(0, 600);
+  throw new Error(`${what} did not appear: ${counted()} ${seen}`);
 }
 const chips = (kind: string) => document.querySelectorAll(`main table .cb-chip--${kind}`).length;
 

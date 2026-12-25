@@ -98,5 +98,6 @@ mkdirSync(home);
 const straight = await open("import");
 say(straight.status === 0 && straight.text === `listed=23 ${whole}`, `imported without a stop: ${straight.text}`);
 say(sums() === before, "no original changed");
+if (failed) console.log(existsSync(log) ? readFileSync(log, "utf8").slice(-1500) : "no log");
 rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 process.exit(failed ? 1 : 0);

@@ -208,6 +208,18 @@ const paths = {
     await page.getByText("12 mídias").waitFor();
     return null;
   },
+  async "speech becomes text with the keyboard alone"() {
+    const page = await open(browser, address, `/transcribe?project=${project}&theme=light`);
+    await page.getByRole("checkbox", { name: "Entrevista 04, Tomás Reis" }).focus();
+    await page.keyboard.press("Space");
+    await page.getByRole("radio", { name: /large-v3-turbo, compact/ }).focus();
+    await page.keyboard.press("ArrowLeft");
+    if (!(await page.getByRole("radio", { name: /Whisper base/ }).isChecked())) return "the arrow chose no other model";
+    await page.getByRole("button", { name: "Transcrever 7 arquivos" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Tarefas" }).waitFor();
+    return (await page.getByRole("heading", { name: "Agora" }).count()) ? null : "the queue is not there";
+  },
   async "a project is dragged to a folder"() {
     const page = await open(browser, address, "/projects?theme=light");
     const from = await page.getByRole("link", { name: "Podcast Margem" }).boundingBox();
