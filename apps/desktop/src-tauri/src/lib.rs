@@ -1,9 +1,10 @@
 //! The shell of the app: it opens the window and answers the few commands the interface may call.
 
+mod commands;
 mod self_check;
 mod settings;
 
-use tauri::{AppHandle, Theme, WebviewWindow};
+use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
 
 #[tauri::command]
 fn load_settings() -> Result<Option<String>, String> {
@@ -40,14 +41,59 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 /// Opens the app and returns when its window closes.
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
             set_window_theme,
             self_check_task,
-            finish_self_check
+            finish_self_check,
+            commands::library_state,
+            commands::restore_backup,
+            commands::read_library,
+            commands::create_project,
+            commands::edit_project,
+            commands::duplicate_project,
+            commands::move_project,
+            commands::mark_favorite,
+            commands::archive_project,
+            commands::bin_project,
+            commands::unbin_project,
+            commands::remove_project,
+            commands::create_folder,
+            commands::rename_folder,
+            commands::move_folder,
+            commands::remove_folder,
+            commands::create_tag,
+            commands::remove_tag,
+            commands::read_project,
+            commands::choose_media,
+            commands::read_import,
+            commands::cancel_import,
+            commands::accept_import,
+            commands::remove_media,
+            commands::choose_track,
+            commands::prepare_again,
+            commands::find_media,
+            commands::read_waveform,
+            commands::read_picture,
+            commands::read_cover
         ])
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(event) = event {
+                match event {
+                    DragDropEvent::Enter { .. } => commands::dragging(window.app_handle(), true),
+                    DragDropEvent::Drop { paths, .. } => {
+                        commands::dragging(window.app_handle(), false);
+                        commands::dropped(window.app_handle(), paths.clone());
+                    }
+                    DragDropEvent::Leave => commands::dragging(window.app_handle(), false),
+                    _ => {}
+                }
+            }
+        })
         .setup(|app| {
+            commands::open_library(app.handle());
             self_check::watch(app.handle());
             Ok(())
         })

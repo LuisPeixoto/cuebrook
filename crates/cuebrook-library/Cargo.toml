@@ -1,0 +1,23 @@
+[package]
+name = "cuebrook-library"
+description = "What the app does with projects and files: import, preparation, bin and lost files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cuebrook-core.workspace = true
+cuebrook-media.workspace = true
+cuebrook-storage.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

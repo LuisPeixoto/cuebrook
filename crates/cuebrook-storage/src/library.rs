@@ -8,12 +8,16 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{Result, StorageError, Store};
 
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NewProject {
     pub name: Name,
     pub folder: Option<FolderId>,
 }
 
 /// What the project settings can change. `tags` is the whole new list.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectEdit {
     pub name: Name,
     pub folder: Option<FolderId>,
@@ -23,8 +27,10 @@ pub struct ProjectEdit {
 }
 
 /// A line of the list of projects.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectSummary {
+    #[serde(flatten)]
     pub project: Project,
     pub media: u32,
     pub duration: Millis,

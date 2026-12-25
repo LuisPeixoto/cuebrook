@@ -1,0 +1,129 @@
+//! What the app does with projects and files, with no window: the desktop app calls it today, the command line in phase 10.
+//!
+//! Paths stay on this side. The interface chooses files by their number in an import and never names a path, so nothing that
+//! runs in the webview can point the core at another file.
+
+mod import;
+mod problem;
+mod project;
+mod worker;
+
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use cuebrook_core::{MediaId, Millis, Moment, ProjectId};
+use cuebrook_media::Tools;
+use cuebrook_storage::Store;
+use serde::Serialize;
+
+pub use import::{ImportFile, ImportView, Pick};
+pub use problem::{Problem, Result};
+pub use project::{MediaView, ProjectView, Source};
+
+/// What the interface is told while it does something else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case", tag = "kind")]
+pub enum Event {
+    /// Projects, folders, tags or media changed: read again what is on screen.
+    Library,
+    /// The import found or examined something more.
+    Import,
+    Preparing {
+        media: MediaId,
+        done: Millis,
+    },
+}
+
+type Tell = Arc<dyn Fn(Event) + Send + Sync>;
+
+pub struct Library {
+    dir: PathBuf,
+    store: Arc<Mutex<Store>>,
+    tools: Option<Tools>,
+    tell: Tell,
+    import: Arc<import::Desk>,
+    worker: worker::Worker,
+    /// Held while the library is open, so two windows of the app never work on the same files.
+    _lock: File,
+}
+
+impl Library {
+    /// Opens the library, empties what is due in the bin and goes back to what an interrupted import left to prepare.
+    pub fn open(dir: &Path, tools: Option<Tools>, tell: impl Fn(Event) + Send + Sync + 'static) -> Result<Self> {
+        fs::create_dir_all(dir)?;
+        let lock = File::options().create(true).truncate(false).write(true).open(dir.join("library.lock"))?;
+        lock.try_lock().map_err(|error| match error {
+            fs::TryLockError::WouldBlock => Problem::AlreadyOpen,
+            fs::TryLockError::Error(error) => error.into(),
+        })?;
+        let store = Arc::new(Mutex::new(Store::open(dir)?));
+        let tell: Tell = Arc::new(tell);
+        let worker = worker::Worker::start(dir, &store, tools.clone(), &tell);
+        let library = Self { dir: dir.to_owned(), store, tools, tell, import: Arc::default(), worker, _lock: lock };
+        library.sweep(now())?;
+        library.worker.wake();
+        Ok(library)
+    }
+
+    pub fn has_tools(&self) -> bool {
+        self.tools.is_some()
+    }
+
+    /// Simple reads and changes go straight to the store.
+    pub fn store(&self) -> MutexGuard<'_, Store> {
+        lock(&self.store)
+    }
+
+    /// Runs a change and tells the interface to read again.
+    pub fn change<T>(&self, work: impl FnOnce(&mut Store, Moment) -> cuebrook_storage::Result<T>) -> Result<T> {
+        let answer = work(&mut lock(&self.store), now())?;
+        (self.tell)(Event::Library);
+        Ok(answer)
+    }
+
+    fn sweep(&self, now: Moment) -> Result<()> {
+        let expired = self.store().expired(now)?;
+        for project in expired {
+            self.store().remove_project(project)?;
+        }
+        // Folders that belong to nobody: what was removed above, or just before the app was closed by force.
+        let known = self.store().media_ids()?;
+        for (project, path) in children::<ProjectId>(&self.dir.join("projects")) {
+            for (media, path) in children::<MediaId>(&path) {
+                if !known.contains(&(project, media)) {
+                    let _ = fs::remove_dir_all(path);
+                }
+            }
+            if !known.iter().any(|(owner, _)| *owner == project) {
+                // Only an empty folder goes: something else in it was not put there by the app.
+                let _ = fs::remove_dir(path);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The folders whose names are ids. Any other is not ours to touch.
+fn children<T: std::str::FromStr>(dir: &Path) -> Vec<(T, PathBuf)> {
+    let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+    entries
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| Some((entry.file_name().to_str()?.parse().ok()?, entry.path())))
+        .collect()
+}
+
+pub(crate) fn work_dir(dir: &Path, project: ProjectId, media: MediaId) -> PathBuf {
+    dir.join("projects").join(project.to_string()).join(media.to_string())
+}
+
+/// A panic in one command does not take the library away from the others: the store undoes its own transactions.
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub(crate) fn now() -> Moment {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    Moment(i64::try_from(since.as_millis()).unwrap_or(i64::MAX))
+}

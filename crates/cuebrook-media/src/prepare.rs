@@ -9,10 +9,11 @@ use std::time::Duration;
 
 use cuebrook_core::Millis;
 
-use crate::tools::{Limits, Result, Tools, arguments, input};
+use crate::tools::{Limits, MediaError, Result, Tools, arguments, input};
 
 const AUDIO: &str = "audio.flac";
 const PEAKS: &str = "peaks.bin";
+const PICTURE: &str = "picture.jpg";
 /// What every speech engine takes: 16 kHz, one channel.
 const RATE: usize = 16_000;
 const PER_SECOND: usize = 100;
@@ -83,6 +84,69 @@ impl Tools {
             let _ = fs::remove_file(&fresh);
         }
         done
+    }
+}
+
+/// The small picture of a video, when it has one.
+pub fn picture(dir: &Path) -> io::Result<Vec<u8>> {
+    fs::read(dir.join(PICTURE))
+}
+
+impl Tools {
+    /// Takes one picture of a video for the lists. The files of phones and cameras start in the dark, so it is taken a little later.
+    pub fn take_picture(
+        &self,
+        source: &Path,
+        stream: u32,
+        duration: Option<Millis>,
+        dir: &Path,
+        cancel: &AtomicBool,
+    ) -> Result<()> {
+        let later = duration.map_or(0, |Millis(all)| (all / 10).min(60_000));
+        let mut bytes = self.picture_at(source, stream, later, cancel)?;
+        if bytes.is_empty() {
+            bytes = self.picture_at(source, stream, 0, cancel)?;
+        }
+        if !bytes.starts_with(&[0xFF, 0xD8]) {
+            return Err(MediaError::Failed("no picture".into()));
+        }
+        fs::create_dir_all(dir)?;
+        Ok(write_whole(dir, PICTURE, &bytes)?)
+    }
+
+    /// Only frames that are whole by themselves are read: the others, right after a jump, come out grey.
+    fn picture_at(&self, source: &Path, stream: u32, at: u64, cancel: &AtomicBool) -> Result<Vec<u8>> {
+        let at = format!("{}.{:03}", at / 1000, at % 1000);
+        let map = format!("0:{stream}");
+        let list = arguments([
+            &"-nostdin",
+            &"-v",
+            &"error",
+            &"-skip_frame",
+            &"nokey",
+            &"-ss",
+            &at,
+            &"-i",
+            &input(source),
+            &"-map",
+            &map,
+            &"-frames:v",
+            &"1",
+            &"-vf",
+            &"scale=w='min(480,iw)':h=-2,format=yuvj420p",
+            &"-c:v",
+            &"mjpeg",
+            &"-q:v",
+            &"5",
+            &"-f",
+            &"image2pipe",
+            &"pipe:1",
+        ]);
+        let limits = Limits { time: Duration::from_secs(60), output: 4 << 20 };
+        match Self::read(&self.ffmpeg, &list, limits, cancel) {
+            Err(MediaError::Failed(_)) => Ok(Vec::new()),
+            other => other,
+        }
     }
 }
 
@@ -203,7 +267,6 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::MediaError;
     use crate::tools::built;
 
     fn fixture(name: &str) -> PathBuf {
@@ -230,6 +293,17 @@ mod tests {
         let loudest = Peaks::read(dir.path()).unwrap().loudest().unwrap();
         // The volumedetect filter of the full FFmpeg says -12.3 dB for this track.
         assert!((loudest + 12.3).abs() < 0.3, "{loudest}");
+    }
+
+    #[test]
+    fn a_video_gives_a_small_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let never = AtomicBool::new(false);
+        for name in ["clip.mp4", "clip.mkv", "clip.mov", "clip.avi", "clip.webm", "clip.mpg", "clip.m4v", "clip.ts"] {
+            built().take_picture(&fixture(name), 0, Some(Millis(2_000)), dir.path(), &never).unwrap();
+            assert!(picture(dir.path()).unwrap().len() > 500, "{name}");
+        }
+        assert!(built().take_picture(&fixture("tone.mp3"), 0, None, dir.path(), &never).is_err());
     }
 
     #[test]
