@@ -61,7 +61,7 @@ fn media(library: &Library, file: &Path) -> MediaId {
 }
 
 fn options() -> Options {
-    Options { model: "tiny".into(), language: Some("en".into()), prompt: String::new(), beam: 1 }
+    Options { model: "tiny".into(), service: None, language: Some("en".into()), prompt: String::new(), beam: 1 }
 }
 
 /// Sound with this many seconds, as a WAV file.
@@ -121,6 +121,8 @@ impl Engine for Shared {
                 }
                 let (from, to) = (second * 1000, second * 1000 + 1000);
                 hear(Heard::Passage(Passage { from, to, text: format!(" {second}"), silence: 0.0, words: Vec::new() }));
+                let percent = (to - request.offset) * 100 / (total * 1000 - request.offset);
+                hear(Heard::Progress(u8::try_from(percent).unwrap()));
             }
             Ok(Some("en".into()))
         })();
@@ -130,12 +132,18 @@ impl Engine for Shared {
 }
 
 struct Counting(Arc<Counter>);
+/// The sound a service may get in the tests: ten seconds.
+const ALLOWED: u64 = 10_000;
 impl Engines for Counting {
     fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
         if options.model == "absent" {
             return Err(Problem::ModelMissing);
         }
         Ok(Chosen { engine: Box::new(Shared(Arc::clone(&self.0))), model: PathBuf::new(), voice: None })
+    }
+
+    fn allow(&self, _: &str, sent: u64, more: u64) -> Result<(), Problem> {
+        if sent + more > ALLOWED { Err(Problem::LimitReached) } else { Ok(()) }
     }
 }
 
@@ -233,6 +241,24 @@ fn only_so_many_run_at_once_and_removing_a_file_stops_its_task() {
     library.remove_media(one).unwrap();
     wait("the engines to leave", 30, || (counter.at_once.load(Ordering::SeqCst) == 0).then_some(()));
     assert!(library.store().tasks().unwrap().is_empty());
+}
+
+#[test]
+fn a_service_stops_at_the_limit_before_anything_is_sent() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (counter, library) = counting(&home, 1);
+    let one = media(&library, &sound(files.path(), &vec![0; 6 * 32_000]));
+    let outside = Options { service: Some("openai".into()), ..options() };
+    let first = library.transcribe(&[one], &outside, 0).unwrap()[0];
+    until(&library, first, TaskState::Done);
+    assert_eq!(library.store().task(first).unwrap().sent, 6_000);
+    // Six more would make twelve.
+    let second = library.transcribe(&[one], &outside, 0).unwrap()[0];
+    let stopped = until(&library, second, TaskState::Failed);
+    assert_eq!((stopped.problem.as_deref(), stopped.sent, stopped.tries), (Some("limit-reached"), 0, 1));
+    assert_eq!(counter.runs.load(Ordering::SeqCst), 1, "the engine was not even called");
+    let here = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    until(&library, here, TaskState::Done);
 }
 
 struct Whisper;

@@ -126,3 +126,18 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
     assert!(store.tasks().unwrap().is_empty());
     assert_eq!(Store::backups(dir.path()).unwrap().len(), 1);
 }
+
+#[test]
+fn what_a_service_got_is_counted_and_removing_the_project_does_not_give_it_back() {
+    let (_dir, mut store, _, media) = library();
+    let (month, next) = (Moment(1_000), Moment(2_000));
+    let task = store.add_tasks(&[media], "{}", Some("openai"), 0, Moment(1)).unwrap()[0];
+    store.set_sent(task, "openai", month, 30_000).unwrap();
+    store.set_sent(task, "openai", month, 30_000).unwrap();
+    store.set_sent(task, "openai", month, 10_000).unwrap();
+    store.set_sent(task, "openai", next, 45_000).unwrap();
+    assert_eq!((store.sent("openai", month).unwrap(), store.sent("openai", next).unwrap()), (30_000, 15_000));
+    assert_eq!((store.task(task).unwrap().sent, store.sent("deepgram", month).unwrap()), (45_000, 0));
+    store.remove_media(media, Moment(3)).unwrap();
+    assert_eq!(store.sent("openai", month).unwrap(), 30_000);
+}

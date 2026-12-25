@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
-use cuebrook_core::{MediaId, Passage, TaskId, TaskState};
+use cuebrook_core::{MediaId, Moment, Passage, TaskId, TaskState};
 use cuebrook_engine::{Engine, EngineError, Heard, Request};
 use cuebrook_media::Tools;
 use cuebrook_storage::{Store, Task};
@@ -20,6 +20,9 @@ use crate::{Event, Journal, Library, Note, Problem, Result, Tell, lock, now, wor
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     pub model: String,
+    /// An outside service, by its id. Without one, everything stays in this computer.
+    #[serde(default)]
+    pub service: Option<String>,
     /// Without one, the engine finds it.
     pub language: Option<String>,
     /// Names and terms to expect.
@@ -43,6 +46,15 @@ pub struct Chosen {
 /// Who knows which engine and which file answer to the choice of a person.
 pub trait Engines: Send + Sync {
     fn choose(&self, options: &Options) -> Result<Chosen>;
+
+    /// Whether a service can still get this much sound, in milliseconds, after what it got since the start of the month.
+    fn allow(&self, _service: &str, _sent: u64, _more: u64) -> Result<()> {
+        Ok(())
+    }
+
+    fn month_start(&self) -> Moment {
+        Moment(0)
+    }
 }
 
 /// After this many problems in a row, a person decides.
@@ -172,7 +184,14 @@ impl Runner {
             Err(_) if stopped => Ok(()),
             Err(problem) => {
                 let again = task.tries + 1 < TRIES
-                    && matches!(problem, Problem::OutOfMemory | Problem::EngineFailed | Problem::Unexpected(_));
+                    && matches!(
+                        problem,
+                        Problem::OutOfMemory
+                            | Problem::EngineFailed
+                            | Problem::ServiceBusy
+                            | Problem::Network
+                            | Problem::Unexpected(_)
+                    );
                 let to = if again { TaskState::Waiting } else { TaskState::Failed };
                 let moved = go(to);
                 let noted = store.note_problem(task.id, &problem.code());
@@ -208,11 +227,21 @@ impl Runner {
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
             offset: task.saved.min(total),
         };
+        if let Some(service) = &options.service {
+            let sent = lock(&self.store).sent(service, self.engines.month_start())?;
+            self.engines.allow(service, sent, total - request.offset)?;
+        }
         let mut lost = None;
         let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
             Heard::Ready => {}
             Heard::Progress(percent) => {
                 let done = request.offset + (total - request.offset) * u64::from(percent) / 100;
+                if let (Some(service), None) = (&options.service, &lost) {
+                    // Written as it goes: what was sent was sent, also when the rest fails.
+                    let sent = task.sent + done - request.offset;
+                    let month = self.engines.month_start();
+                    lost = lock(&self.store).set_sent(task.id, service, month, sent).err().map(Problem::from);
+                }
                 (self.tell)(Event::Transcribing { task: task.id, done, total });
             }
             Heard::Passage(passage) => {
@@ -302,7 +331,7 @@ impl Library {
     /// Puts files in the queue. All of them enter or none does.
     pub fn transcribe(&self, media: &[MediaId], options: &Options, priority: i64) -> Result<Vec<TaskId>> {
         let text = serde_json::to_string(options).map_err(|_| Problem::Unexpected("task: options".into()))?;
-        let ids = self.store().add_tasks(media, &text, priority, now())?;
+        let ids = self.store().add_tasks(media, &text, options.service.as_deref(), priority, now())?;
         self.tasks_changed();
         Ok(ids)
     }

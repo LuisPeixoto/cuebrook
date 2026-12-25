@@ -15,6 +15,8 @@ pub struct Task {
     /// What was asked, as who asked wrote it. The storage does not look inside.
     #[serde(skip)]
     pub options: String,
+    /// Sound that left this computer, in milliseconds.
+    pub sent: u64,
     pub tries: u32,
     /// The code of the last problem.
     pub problem: Option<String>,
@@ -40,6 +42,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Task> {
         state: from_word(row, "state")?,
         priority: row.get("priority")?,
         options: row.get("options")?,
+        sent: row.get::<_, i64>("sent")?.unsigned_abs(),
         tries: row.get("tries")?,
         problem: row.get("problem")?,
         interrupted: row.get("interrupted")?,
@@ -57,11 +60,18 @@ fn signed(value: u64) -> Result<i64> {
 
 impl Store {
     pub fn add_task(&mut self, media: MediaId, options: &str, priority: i64, now: Moment) -> Result<TaskId> {
-        Ok(self.add_tasks(&[media], options, priority, now)?[0])
+        Ok(self.add_tasks(&[media], options, None, priority, now)?[0])
     }
 
     /// Puts transcriptions in the queue, each with an empty transcript of its own. All of them enter or none does.
-    pub fn add_tasks(&mut self, media: &[MediaId], options: &str, priority: i64, now: Moment) -> Result<Vec<TaskId>> {
+    pub fn add_tasks(
+        &mut self,
+        media: &[MediaId],
+        options: &str,
+        service: Option<&str>,
+        priority: i64,
+        now: Moment,
+    ) -> Result<Vec<TaskId>> {
         let transaction = self.connection.transaction()?;
         let mut ids = Vec::new();
         for media in media {
@@ -75,8 +85,8 @@ impl Store {
                 params![layer.to_string(), media.to_string(), now.0],
             )?;
             transaction.execute(
-                "INSERT INTO tasks (id, media, layer, priority, options, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![task.to_string(), media.to_string(), layer.to_string(), priority, options, now.0],
+                "INSERT INTO tasks (id, media, layer, priority, options, created, service) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![task.to_string(), media.to_string(), layer.to_string(), priority, options, now.0, service],
             )?;
             ids.push(task);
         }
@@ -122,6 +132,32 @@ impl Store {
             "UPDATE tasks SET state = ?2, finished = ?3 WHERE id = ?1 AND state = ?4",
             params![id.to_string(), word(&to)?, finished, word(&state)?],
         )?)
+    }
+
+    /// Writes how much sound of a task left this computer, and adds what is new to the month of its service.
+    pub fn set_sent(&mut self, id: TaskId, service: &str, month: Moment, milliseconds: u64) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        let sql = "SELECT sent FROM tasks WHERE id = ?1";
+        let before: i64 = transaction.query_row(sql, [id.to_string()], |row| row.get(0))?;
+        let more = signed(milliseconds)? - before;
+        if more > 0 {
+            let sql = "UPDATE tasks SET sent = sent + ?2 WHERE id = ?1";
+            transaction.execute(sql, params![id.to_string(), more])?;
+            transaction.execute(
+                "INSERT INTO usage (service, month, sent) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (service, month) DO UPDATE SET sent = sent + excluded.sent",
+                params![service, month.0, more],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// The sound a service got in a month, in milliseconds.
+    pub fn sent(&self, service: &str, month: Moment) -> Result<u64> {
+        let sql = "SELECT coalesce(sum(sent), 0) FROM usage WHERE service = ?1 AND month = ?2";
+        let sum: i64 = self.connection.query_row(sql, params![service, month.0], |row| row.get(0))?;
+        Ok(sum.unsigned_abs())
     }
 
     /// Writes why it did not work, and counts one more try.

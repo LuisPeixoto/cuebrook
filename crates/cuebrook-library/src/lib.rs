@@ -10,6 +10,7 @@ mod journal;
 mod models;
 mod problem;
 mod project;
+mod providers;
 mod queue;
 mod transcript;
 mod worker;
@@ -24,6 +25,8 @@ use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
 
+pub use cuebrook_network::Connection;
+pub use cuebrook_providers::Vault;
 pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
@@ -31,6 +34,7 @@ pub use journal::{Journal, Level, Line, Module, Note};
 pub use models::{Local, ModelView, Models, ModelsView, Trial};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
+pub use providers::{Motors, ProviderView, Providers};
 pub use queue::{Chosen, Engines, Options};
 pub use transcript::{Doubt, Format, Heard, TaskView, Transcript, write};
 
