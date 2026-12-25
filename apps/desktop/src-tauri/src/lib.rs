@@ -3,7 +3,7 @@
 mod self_check;
 mod settings;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Theme, WebviewWindow};
 
 #[tauri::command]
 fn load_settings() -> Result<Option<String>, String> {
@@ -13,6 +13,18 @@ fn load_settings() -> Result<Option<String>, String> {
 #[tauri::command]
 fn save_settings(text: String) -> Result<(), String> {
     settings::save(&settings::data_dir().ok_or("The system did not say where to keep the settings.")?, &text)
+}
+
+/// The title bar belongs to the system, so it is told which theme the app shows. "system" gives the choice back to it.
+#[tauri::command]
+fn set_window_theme(window: WebviewWindow, theme: &str) -> Result<(), String> {
+    let theme = match theme {
+        "light" => Some(Theme::Light),
+        "dark" => Some(Theme::Dark),
+        "system" => None,
+        _ => return Err("This theme does not exist.".into()),
+    };
+    window.set_theme(theme).map_err(|error| format!("The window did not change its theme: {error}."))
 }
 
 #[tauri::command]
@@ -28,7 +40,13 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 /// Opens the app and returns when its window closes.
 pub fn run() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_settings, save_settings, self_check_task, finish_self_check])
+        .invoke_handler(tauri::generate_handler![
+            load_settings,
+            save_settings,
+            set_window_theme,
+            self_check_task,
+            finish_self_check
+        ])
         .setup(|app| {
             self_check::watch(app.handle());
             Ok(())

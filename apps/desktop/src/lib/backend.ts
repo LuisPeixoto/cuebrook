@@ -4,6 +4,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 export interface Backend {
   loadSettings(): Promise<unknown>;
   saveSettings(settings: unknown): Promise<void>;
+  /** The title bar follows the theme of the app. */
+  setWindowTheme(theme: string): Promise<void>;
   selfCheckTask(): Promise<string | null>;
   finishSelfCheck(passed: boolean, report: string): Promise<void>;
 }
@@ -14,6 +16,7 @@ const core: Backend = {
     return text === null ? null : JSON.parse(text);
   },
   saveSettings: (settings) => invoke("save_settings", { text: JSON.stringify(settings) }),
+  setWindowTheme: (theme) => invoke("set_window_theme", { theme }),
   selfCheckTask: () => invoke("self_check_task"),
   finishSelfCheck: (passed, report) => invoke("finish_self_check", { passed, report }),
 };
@@ -21,6 +24,7 @@ const core: Backend = {
 const memory: Backend = {
   loadSettings: async () => null,
   saveSettings: async () => {},
+  setWindowTheme: async () => {},
   selfCheckTask: async () => null,
   finishSelfCheck: async () => {},
 };
