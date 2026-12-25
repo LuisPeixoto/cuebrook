@@ -1,3 +1,4 @@
+import type { IconName } from "./icons";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { cx, Icon, IconButton, speakerVar, type SpeakerTone } from "./core";
 import { fill, useUiText } from "./text";
@@ -333,5 +334,47 @@ export function LevelMeter({ label, value }: LevelMeterProps) {
       </div>
       <span>{hot ? text.tooLoud : t}</span>
     </div>
+  );
+}
+
+export interface PictureProps {
+  /** A frame of the video. Without it, the icon says what the file is. */ src?: string | null;
+  icon?: IconName;
+}
+/** The small picture of a media or of a project. It says nothing by itself: the name is always beside it. */
+export function Picture({ src, icon = "wave" }: PictureProps) {
+  return (
+    <span className="cb-picture" aria-hidden="true">
+      {src ? <img src={src} alt="" /> : <Icon name={icon} size={22} />}
+    </span>
+  );
+}
+
+export interface ActionCardProps {
+  icon: IconName;
+  title: string;
+  hint: string;
+  href?: string;
+  onClick?: () => void;
+}
+/** One of the few ways to begin, on the start screen. */
+export function ActionCard({ icon, title, hint, href, onClick }: ActionCardProps) {
+  const inside = (
+    <>
+      <Icon name={icon} size={24} />
+      <span>
+        <strong>{title}</strong>
+        <small>{hint}</small>
+      </span>
+    </>
+  );
+  return href ? (
+    <a className="cb-action" href={href}>
+      {inside}
+    </a>
+  ) : (
+    <button type="button" className="cb-action" onClick={onClick}>
+      {inside}
+    </button>
   );
 }

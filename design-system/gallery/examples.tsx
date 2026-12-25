@@ -767,6 +767,47 @@ export const examples: Example[] = [
   ),
 
   e(
+    "MenuButton",
+    "Feedback",
+    60,
+    "Three dots that open the actions of a row.",
+    ["Last cell of the row.", "The arrows move, Escape closes and the focus goes back to the dots."],
+    '<MenuButton name="Documentário do rio" items={items} onPick={run} />',
+    () => (
+      <U.MenuButton
+        name="Documentário do rio"
+        onPick={() => {}}
+        items={[
+          { id: "a", label: "Abrir", icon: "folder" },
+          { id: "t", label: "Mover para a lixeira", icon: "trash", danger: true },
+        ]}
+      />
+    ),
+  ),
+  e(
+    "ActionCard",
+    "Feedback",
+    100,
+    "One of the ways to begin, on the start screen.",
+    ["At most four, side by side.", "The hint says what goes in, not how it works."],
+    '<ActionCard icon="down" title="Importar mídia" hint="Vídeo ou áudio, um ou vários" href="#/import" />',
+    () => <U.ActionCard icon="film" title="Transcrever e legendar" hint="Vídeo ou áudio, um ou vários" />,
+  ),
+  e(
+    "Picture",
+    "Feedback",
+    100,
+    "A frame of the video, or an icon that says what the file is.",
+    ["Always beside the name, which is what a screen reader says.", "In lists it is 72 px wide."],
+    '<Picture src={picture} icon="film" />',
+    () => (
+      <div style={{ width: 144 }}>
+        <U.Picture icon="wave" />
+      </div>
+    ),
+  ),
+
+  e(
     "Waveform",
     "Speech and subtitles",
     90,

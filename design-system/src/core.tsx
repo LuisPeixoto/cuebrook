@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { icons, type IconName } from "./icons";
 import { fill, useUiText } from "./text";
 
-export type Tone = "neutral" | "accent" | "positive" | "warning" | "negative" | "info";
+export type Tone = "neutral" | "accent" | "positive" | "warning" | "negative" | "info" | "violet";
 /** Number of the speaker in the project, from 1. The colours start again after the sixth. */
 export type SpeakerTone = number;
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
