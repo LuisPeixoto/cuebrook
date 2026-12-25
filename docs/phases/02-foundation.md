@@ -1,5 +1,7 @@
 # Phase 2: Foundation (v0.2.0)
 
+**Finished on 2026-12-25.**
+
 **Goal.** A person creates a project, brings in any audio or video, closes the app and finds everything in place. There is no AI yet: this phase is judged by never losing or touching a file.
 
 **Depends on.** Phase 1.
