@@ -16,15 +16,19 @@ cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-engine = { path = "crates/cuebrook-engine" }
 cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
+cuebrook-models = { path = "crates/cuebrook-models" }
 cuebrook-process = { path = "crates/cuebrook-process" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
 base64 = "0.22"
 dirs = "6"
+fs4 = "1"
 rusqlite = { version = "0.44", features = ["backup", "bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 uuid = { version = "1", features = ["serde", "v7"] }
 
 [workspace.lints.rust]
