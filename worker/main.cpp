@@ -208,6 +208,8 @@ static int run(const std::vector<std::string> &list) {
     params.beam_search.beam_size = std::min(8, std::max(1, beam));
     params.language = language.c_str();
     params.initial_prompt = prompt.empty() ? nullptr : prompt.c_str();
+    // Without this, the model forgets it after the first thirty seconds.
+    params.carry_initial_prompt = !prompt.empty();
     params.token_timestamps = true;
     params.print_progress = params.print_realtime = params.print_timestamps = params.print_special = false;
     params.new_segment_callback = on_passage;
