@@ -54,6 +54,8 @@ function open(task, until) {
   return new Promise((done) => {
     const app = spawn(program, {
       stdio: "inherit",
+      // A group of its own, because an AppImage is a launcher with the app inside: killing only the first leaves the second alive.
+      detached: process.platform !== "win32",
       env: {
         ...process.env,
         CUEBROOK_HOME: home,
@@ -62,14 +64,15 @@ function open(task, until) {
         CUEBROOK_SELF_CHECK_FILES: files,
       },
     });
+    const kill = () => (process.platform === "win32" ? app.kill("SIGKILL") : process.kill(-app.pid, "SIGKILL"));
     let killed = false;
     const watch = setInterval(() => {
       if (until && existsSync(log) && readFileSync(log, "utf8").includes(until)) {
-        killed = app.kill("SIGKILL");
+        killed = kill();
         clearInterval(watch);
       }
     }, 5);
-    const late = setTimeout(() => app.kill("SIGKILL"), 100_000);
+    const late = setTimeout(kill, 100_000);
     app.on("exit", (status, signal) => {
       clearInterval(watch);
       clearTimeout(late);
