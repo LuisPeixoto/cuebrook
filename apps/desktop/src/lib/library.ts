@@ -174,6 +174,21 @@ export interface Transcript {
   task: Task;
   passages: Passage[];
 }
+export interface Proof {
+  device: string;
+  model: string;
+  right: boolean;
+  /** Milliseconds for the sample. Null when the card did not finish. */ card: number | null;
+  processor: number;
+}
+export interface Acceleration {
+  allowed: boolean;
+  /** Null follows the computer. */ cores: number | null;
+  automaticCores: number;
+  mostCores: number;
+  device: { name: string; memory: number } | null;
+  proofs: Proof[];
+}
 export interface Trial {
   text: string;
   sound: number;
@@ -279,6 +294,10 @@ export interface Library {
   importModel(title: string): Promise<boolean>;
   setOffline(offline: boolean): Promise<void>;
   readHardware(): Promise<Hardware>;
+  readAcceleration(): Promise<Acceleration>;
+  setAcceleration(allowed: boolean, cores: number | null): Promise<void>;
+  /** The next task tries the card again. */
+  forgetProofs(): Promise<void>;
   readProviders(): Promise<Provider[]>;
   saveKey(id: string, key: string): Promise<void>;
   removeKey(id: string): Promise<void>;
@@ -346,6 +365,9 @@ const core: Omit<Library, "listen"> = {
   importModel: (title) => invoke("import_model", { title }),
   setOffline: (offline) => invoke("set_offline", { offline }),
   readHardware: () => invoke("read_hardware"),
+  readAcceleration: () => invoke("read_acceleration"),
+  setAcceleration: (allowed, cores) => invoke("set_acceleration", { allowed, cores }),
+  forgetProofs: () => invoke("forget_proofs"),
   readProviders: () => invoke("read_providers"),
   saveKey: (id, key) => invoke("save_key", { id, key }),
   removeKey: (id) => invoke("remove_key", { id }),

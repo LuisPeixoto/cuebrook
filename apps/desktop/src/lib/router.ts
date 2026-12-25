@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export const sections = ["general", "privacy", "diagnostics", "components", "about"] as const;
+export const sections = ["general", "performance", "privacy", "diagnostics", "components", "about"] as const;
 export type Section = (typeof sections)[number];
 
 export type Place =

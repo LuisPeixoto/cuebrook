@@ -62,8 +62,8 @@ pub fn read_acceleration(acceleration: State<'_, Arc<Acceleration>>) -> Accelera
 }
 
 #[tauri::command(async)]
-pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool) -> Result<()> {
-    acceleration.set_allowed(allowed)
+pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool, cores: Option<usize>) -> Result<()> {
+    acceleration.set(allowed, cores)
 }
 
 /// The next task tries the card again.

@@ -8,6 +8,7 @@ import { useDesk } from "../lib/use-library.tsx";
 import { About } from "./About.tsx";
 import { Diagnostics, ReportButton } from "./Diagnostics.tsx";
 import { General } from "./General.tsx";
+import { Performance } from "./Performance.tsx";
 import { Privacy } from "./Privacy.tsx";
 
 export function SettingsPages(props: {
@@ -21,6 +22,7 @@ export function SettingsPages(props: {
   const { library, run } = useDesk();
   const description = {
     general: undefined,
+    performance: text.performance.description,
     privacy: text.privacy.description,
     diagnostics: text.diagnostics.description,
     components: undefined,
@@ -55,6 +57,7 @@ export function SettingsPages(props: {
         </nav>
         <div className="settings-body">
           {section === "general" && <General settings={settings} onChange={onChange} />}
+          {section === "performance" && <Performance />}
           {section === "privacy" && <Privacy />}
           {section === "diagnostics" && <Diagnostics />}
           {section === "components" && props.children}

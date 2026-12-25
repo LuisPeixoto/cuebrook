@@ -1,4 +1,5 @@
 import type {
+  Acceleration,
   Folder,
   ImportView,
   Library,
@@ -238,6 +239,20 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     findsLanguage: id !== "google",
     ...more,
   });
+  let acceleration: Acceleration = {
+    allowed: true,
+    cores: null,
+    automaticCores: 6,
+    mostCores: 12,
+    device: empty ? null : { name: "Apple M3 Pro", memory: 24 * 2 ** 30 },
+    proofs: empty
+      ? []
+      : [
+          { device: "Apple M3 Pro", model: "whisper-large-v3-turbo-q5", right: true, card: 900, processor: 4200 },
+          { device: "Apple M3 Pro", model: "whisper-tiny", right: true, card: 420, processor: 310 },
+          { device: "Apple M3 Pro", model: "whisper-base", right: false, card: 510, processor: 560 },
+        ],
+  };
   let providers: Provider[] = [
     provider("openai", "OpenAI", "gpt-transcribe", 4500, empty ? {} : { hasKey: true, spent: 3.42e6 }),
     provider("deepgram", "Deepgram", "nova-3", 5200, empty ? {} : { hasKey: true, spent: 0.86e6, limit: 5e6 }),
@@ -499,6 +514,13 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       freeMemory: 20.7e9,
       busy: 34,
     }),
+    readAcceleration: async () => acceleration,
+    setAcceleration: async (allowed, cores) => {
+      acceleration = { ...acceleration, allowed, cores };
+    },
+    forgetProofs: async () => {
+      acceleration = { ...acceleration, proofs: [] };
+    },
     readProviders: async () => providers,
     saveKey: (key) => setProvider(key, { hasKey: true }),
     removeKey: (key) => setProvider(key, { hasKey: false }),

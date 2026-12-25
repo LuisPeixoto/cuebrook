@@ -36,6 +36,7 @@ export const pages = [
   "/models?empty=1",
   "/providers",
   "/providers?empty=1",
+  "/settings/performance?empty=1",
   "/tasks",
   "/tasks?empty=1",
   `/transcribe?project=${sampleProject}`,
