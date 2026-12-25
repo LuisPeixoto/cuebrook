@@ -9,8 +9,9 @@ crates/cuebrook-core      domain and rules, with no file, network or window     
 crates/cuebrook-storage   SQLite, migrations, backup                                   exists
 crates/cuebrook-media     FFmpeg, properties of files, light audio, peaks, pictures    exists
 crates/cuebrook-library   what the app does with projects and files, and the log       exists
-crates/cuebrook-engine    the contract of engines, and the queue of tasks              phase 3
-crates/cuebrook-worker    the process that runs a model                                phase 3
+crates/cuebrook-process   runs the programs beside the app, with limits                   exists
+crates/cuebrook-engine    the contract of engines, and the local one                    exists
+worker                    the program that runs a Whisper model, over whisper.cpp       exists
 crates/cuebrook-models    catalogue, downloads, integrity, licences                    phase 3
 crates/cuebrook-providers external services, one module each                           phase 3
 crates/cuebrook-subtitles segmentation, reading rules, formats                         phase 6

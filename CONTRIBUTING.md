@@ -16,6 +16,7 @@ You need [Node.js](https://nodejs.org) 22 or newer, [Rust](https://rustup.rs) st
 git clone https://github.com/LuisPeixoto/cuebrook.git
 cd cuebrook
 npm ci
+tools/build-worker.sh   # once, a minute: the program that runs Whisper models (needs CMake)
 tools/build-ffmpeg.sh   # once, some minutes: the FFmpeg that ships with the app (needs a C compiler and nasm)
 npm run tauri dev                  # opens the app and reloads as you change it
 npm run dev -w @cuebrook/ui        # the kit alone, in a browser

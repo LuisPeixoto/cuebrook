@@ -10,7 +10,9 @@ runs:
     - id: cache
       uses: actions/cache@v4
       with:
-        path: apps/desktop/src-tauri/binaries
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-ff*
+          apps/desktop/src-tauri/binaries/FFMPEG-LICENCE.txt
         key: ffmpeg-${{ inputs.target }}-${{ hashFiles('tools/build-ffmpeg.sh') }}
     - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
       shell: bash

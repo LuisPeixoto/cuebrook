@@ -1,0 +1,214 @@
+// The program that runs a Whisper model (docs/adr/0006-engine-process.md). It takes everything by arguments, reads raw sound from a
+// file (16 kHz, one channel, 16 bits) and answers with one JSON object by line. It opens no connection and writes no file.
+#include "whisper.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+// Without this, the names min and max of the system hide the ones of C++.
+#define NOMINMAX
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#endif
+
+static void put(const std::string &line) {
+    std::fwrite(line.data(), 1, line.size(), stdout);
+    std::fputc('\n', stdout);
+    std::fflush(stdout);
+}
+
+static std::string quoted(const std::string &text) {
+    std::string out = "\"";
+    for (unsigned char c : text) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += char(c);
+        } else if (c < 0x20) {
+            char code[8];
+            std::snprintf(code, sizeof code, "\\u%04x", c);
+            out += code;
+        } else {
+            out += char(c);
+        }
+    }
+    return out + '"';
+}
+
+static int fail(const char *code) {
+    put(std::string("{\"kind\":\"problem\",\"code\":\"") + code + "\"}");
+    return 1;
+}
+
+struct Word {
+    std::string text;
+    int64_t from, to;
+    float sum;
+    int count;
+};
+
+struct Job {
+    int64_t offset;
+    int said = -1;
+};
+
+static std::string number(float value) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.3f", std::isfinite(value) ? value : 0.0f);
+    // A computer in Portuguese could write a comma, and that is not JSON.
+    for (char *c = text; *c; c++) if (*c == ',') *c = '.';
+    return text;
+}
+
+static void on_passage(whisper_context *ctx, whisper_state *state, int fresh, void *data) {
+    const Job &job = *static_cast<Job *>(data);
+    const int total = whisper_full_n_segments_from_state(state);
+    for (int i = std::max(0, total - fresh); i < total; i++) {
+        // A word is made of pieces, and a letter can be cut between two of them. A word starts where a piece starts with a space.
+        std::vector<Word> words;
+        const int tokens = whisper_full_n_tokens_from_state(state, i);
+        for (int j = 0; j < tokens; j++) {
+            const whisper_token_data piece = whisper_full_get_token_data_from_state(state, i, j);
+            if (piece.id >= whisper_token_eot(ctx)) continue;
+            const std::string text = whisper_full_get_token_text_from_state(ctx, state, i, j);
+            if (words.empty() || (!text.empty() && text[0] == ' ')) words.push_back({"", piece.t0, piece.t1, 0, 0});
+            Word &word = words.back();
+            word.text += text;
+            word.to = std::max(word.to, piece.t1);
+            word.sum += piece.p;
+            word.count++;
+        }
+        // The library counts in hundredths of a second.
+        const auto at = [&](int64_t t) { return std::to_string(job.offset + std::max<int64_t>(0, t) * 10); };
+        std::string line = "{\"kind\":\"passage\",\"from\":" + at(whisper_full_get_segment_t0_from_state(state, i)) +
+            ",\"to\":" + at(whisper_full_get_segment_t1_from_state(state, i)) +
+            ",\"silence\":" + number(whisper_full_get_segment_no_speech_prob_from_state(state, i)) +
+            ",\"text\":" + quoted(whisper_full_get_segment_text_from_state(state, i)) + ",\"words\":[";
+        for (size_t k = 0; k < words.size(); k++) {
+            line += std::string(k ? "," : "") + "{\"text\":" + quoted(words[k].text) + ",\"from\":" + at(words[k].from) +
+                ",\"to\":" + at(words[k].to) + ",\"confidence\":" + number(words[k].sum / float(words[k].count)) + "}";
+        }
+        put(line + "]}");
+    }
+}
+
+static void on_progress(whisper_context *, whisper_state *, int percent, void *data) {
+    Job &job = *static_cast<Job *>(data);
+    if (percent == job.said) return;
+    job.said = percent;
+    put("{\"kind\":\"progress\",\"percent\":" + std::to_string(std::min(100, std::max(0, percent))) + "}");
+}
+
+static FILE *open_file(const std::string &path) {
+#ifdef _WIN32
+    const int size = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+    std::wstring wide(size_t(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), size);
+    return _wfopen(wide.c_str(), L"rb");
+#else
+    return std::fopen(path.c_str(), "rb");
+#endif
+}
+
+static int run(const std::vector<std::string> &list) {
+    std::string model, audio, language = "auto", prompt;
+    int threads = 4, beam = 5;
+    int64_t offset = 0;
+    bool gpu = false;
+    for (size_t i = 1; i < list.size(); i++) {
+        const std::string &name = list[i];
+        if (name == "--gpu") { gpu = true; continue; }
+        if (i + 1 >= list.size()) return fail("arguments");
+        const std::string &value = list[++i];
+        if (name == "--model") model = value;
+        else if (name == "--audio") audio = value;
+        else if (name == "--language") language = value;
+        else if (name == "--prompt") prompt = value;
+        else if (name == "--threads") threads = std::atoi(value.c_str());
+        else if (name == "--beam") beam = std::atoi(value.c_str());
+        else if (name == "--offset") offset = std::atoll(value.c_str());
+        else return fail("arguments");
+    }
+    if (model.empty() || audio.empty() || offset < 0) return fail("arguments");
+    if (language != "auto" && whisper_lang_id(language.c_str()) < 0) return fail("language");
+
+    FILE *file = open_file(audio);
+    if (!file) return fail("audio");
+    std::vector<float> samples;
+    std::vector<int16_t> piece(1 << 16);
+    int64_t skip = offset * 16;
+    while (const size_t read = std::fread(piece.data(), 2, piece.size(), file)) {
+        for (size_t i = 0; i < read; i++) {
+            if (skip > 0) skip--;
+            else samples.push_back(float(piece[i]) / 32768.0f);
+        }
+    }
+    const bool broken = std::ferror(file);
+    std::fclose(file);
+    if (broken) return fail("audio");
+
+    whisper_context_params how = whisper_context_default_params();
+    how.use_gpu = gpu;
+    whisper_context *ctx = whisper_init_from_file_with_params(model.c_str(), how);
+    if (!ctx) return fail("model");
+    put("{\"kind\":\"ready\"}");
+    // Less than a tenth of a second has no word in it.
+    if (samples.size() < 1600) {
+        put("{\"kind\":\"end\",\"language\":null}");
+        whisper_free(ctx);
+        return 0;
+    }
+
+    Job job{offset};
+    whisper_full_params params = whisper_full_default_params(beam > 1 ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
+    params.n_threads = std::min(64, std::max(1, threads));
+    params.beam_search.beam_size = std::min(8, std::max(1, beam));
+    params.language = language.c_str();
+    params.initial_prompt = prompt.empty() ? nullptr : prompt.c_str();
+    params.token_timestamps = true;
+    params.print_progress = params.print_realtime = params.print_timestamps = params.print_special = false;
+    params.new_segment_callback = on_passage;
+    params.new_segment_callback_user_data = &job;
+    params.progress_callback = on_progress;
+    params.progress_callback_user_data = &job;
+    const int answer = whisper_full(ctx, params, samples.data(), int(samples.size()));
+    const std::string found = answer == 0 ? whisper_lang_str(whisper_full_lang_id(ctx)) : "";
+    whisper_free(ctx);
+    if (answer != 0) return fail("inference");
+    put("{\"kind\":\"end\",\"language\":" + quoted(found) + "}");
+    return 0;
+}
+
+int main(int count, char **values) {
+    std::vector<std::string> list(values, values + count);
+#ifdef _WIN32
+    // The arguments of main lose the accents, so they are taken again from the system.
+    _setmode(_fileno(stdout), _O_BINARY);
+    int wide_count = 0;
+    wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
+    list.clear();
+    for (int i = 0; i < wide_count; i++) {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, nullptr, 0, nullptr, nullptr);
+        std::string text(size_t(size), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text.data(), size, nullptr, nullptr);
+        text.resize(size_t(size) - 1);
+        list.push_back(text);
+    }
+    LocalFree(wide);
+#endif
+    try {
+        return run(list);
+    } catch (const std::bad_alloc &) {
+        return fail("memory");
+    } catch (...) {
+        return fail("unexpected");
+    }
+}

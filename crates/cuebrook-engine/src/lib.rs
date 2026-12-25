@@ -1,0 +1,101 @@
+//! The contract of transcription (docs/adr/0006-engine-process.md). The app asks an engine for passages and never knows which model,
+//! program or service gave them.
+
+mod accuracy;
+mod worker;
+
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+use serde::Deserialize;
+
+pub use accuracy::{proves, word_errors};
+pub use worker::Worker;
+
+pub type Result<T> = std::result::Result<T, EngineError>;
+
+/// What an engine can do. The interface offers only this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Abilities {
+    pub word_times: bool,
+    pub word_confidence: bool,
+    pub finds_language: bool,
+    /// It can start in the middle, so a task that stopped goes on.
+    pub resumes: bool,
+    /// The sound leaves this computer.
+    pub external: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Request {
+    pub model: PathBuf,
+    /// Raw sound: 16 kHz, one channel, 16 bits.
+    pub audio: PathBuf,
+    /// A language of Whisper, such as `pt`. Without one, the engine finds it.
+    pub language: Option<String>,
+    /// Names and terms to expect.
+    pub prompt: String,
+    pub threads: usize,
+    pub beam: usize,
+    /// Where to start, in milliseconds.
+    pub offset: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Word {
+    pub text: String,
+    pub from: u64,
+    pub to: u64,
+    pub confidence: f32,
+}
+
+/// Times count from the start of the file, whatever the offset.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Passage {
+    pub from: u64,
+    pub to: u64,
+    pub text: String,
+    /// How likely it is that nobody speaks here, from 0 to 1.
+    pub silence: f32,
+    pub words: Vec<Word>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Heard {
+    /// The model is in memory.
+    Ready,
+    Progress(u8),
+    Passage(Passage),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineError {
+    ProgramMissing,
+    Cancelled,
+    TimedOut,
+    /// The model could not be read: damaged, or not a model.
+    Model,
+    Audio,
+    Language,
+    Memory,
+    /// It ended without the last word: most of the time, the system ended it for lack of memory.
+    Crashed,
+    Unexpected(&'static str),
+}
+
+impl fmt::Display for EngineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for EngineError {}
+
+pub trait Engine {
+    fn abilities(&self) -> Abilities;
+
+    /// Hands over each passage as it is ready, and gives back the language when it ends.
+    fn transcribe(&self, request: &Request, cancel: &AtomicBool, hear: &mut dyn FnMut(Heard))
+    -> Result<Option<String>>;
+}

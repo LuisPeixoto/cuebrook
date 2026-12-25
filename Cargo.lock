@@ -552,6 +552,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cuebrook-engine"
+version = "0.2.0"
+dependencies = [
+ "cuebrook-process",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cuebrook-library"
 version = "0.2.0"
 dependencies = [
@@ -568,11 +577,16 @@ name = "cuebrook-media"
 version = "0.2.0"
 dependencies = [
  "cuebrook-core",
+ "cuebrook-process",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
 ]
+
+[[package]]
+name = "cuebrook-process"
+version = "0.2.0"
 
 [[package]]
 name = "cuebrook-storage"

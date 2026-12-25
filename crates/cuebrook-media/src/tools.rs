@@ -2,13 +2,12 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{RecvTimeoutError, channel, sync_channel};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::sync::atomic::AtomicBool;
+
+pub use cuebrook_process::Limits;
+use cuebrook_process::ProcessError;
 
 pub type Result<T> = std::result::Result<T, MediaError>;
 
@@ -51,17 +50,6 @@ impl From<io::Error> for MediaError {
     }
 }
 
-/// How far a run can go before it is stopped.
-#[derive(Debug, Clone, Copy)]
-pub struct Limits {
-    pub time: Duration,
-    pub output: u64,
-}
-
-const CHUNK: usize = 64 * 1024;
-/// What is kept of the messages of FFmpeg: the end, where the reason is.
-const MESSAGES: usize = 4 * 1024;
-
 #[derive(Debug, Clone)]
 pub struct Tools {
     pub(crate) ffmpeg: PathBuf,
@@ -90,89 +78,16 @@ impl Tools {
         arguments: &[OsString],
         limits: Limits,
         cancel: &AtomicBool,
-        mut take: impl FnMut(&[u8]),
+        take: impl FnMut(&[u8]),
     ) -> Result<()> {
-        let mut command = Command::new(program);
-        command.args(arguments).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            // Without this a black window would blink at every file.
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        let mut child = Running(command.spawn()?);
-        let mut output = child.0.stdout.take().expect("it was asked for");
-        let messages = child.0.stderr.take().expect("it was asked for");
-        let messages = thread::spawn(move || tail(messages));
-
-        // Two pieces wait at most: when the app is slower than FFmpeg, FFmpeg waits.
-        let (send, receive) = sync_channel::<io::Result<Vec<u8>>>(2);
-        // The same pieces go round and round, instead of a new one for each reading of a file that can have hours.
-        let (give_back, returned) = channel::<Vec<u8>>();
-        thread::spawn(move || {
-            loop {
-                let mut piece = returned.try_recv().unwrap_or_default();
-                piece.resize(CHUNK, 0);
-                let answer = match output.read(&mut piece) {
-                    Ok(0) => break,
-                    Ok(size) => {
-                        piece.truncate(size);
-                        Ok(piece)
-                    }
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(error) => Err(error),
-                };
-                let last = answer.is_err();
-                if send.send(answer).is_err() || last {
-                    break;
-                }
-            }
-        });
-
-        let deadline = Instant::now() + limits.time;
-        let mut total = 0;
-        // Leaving this function on any path stops the program: see `Running`.
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(MediaError::Cancelled);
-            }
-            if Instant::now() > deadline {
-                return Err(MediaError::TimedOut);
-            }
-            match receive.recv_timeout(Duration::from_millis(50)) {
-                Ok(piece) => {
-                    let piece = piece?;
-                    total += piece.len() as u64;
-                    if total > limits.output {
-                        return Err(MediaError::TooMuchOutput);
-                    }
-                    take(&piece);
-                    let _ = give_back.send(piece);
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => break,
-            }
-        }
-        // The output closed, so the program is leaving; the limits still hold until it does.
-        let status = loop {
-            if let Some(status) = child.0.try_wait()? {
-                break status;
-            }
-            if Instant::now() > deadline {
-                return Err(MediaError::TimedOut);
-            }
-            thread::sleep(Duration::from_millis(5));
-        };
-        if status.success() {
-            return Ok(());
-        }
-        let messages = messages.join().unwrap_or_default();
-        // FFmpeg only says this in words, and on every system with the same ones.
-        Err(if messages.contains("No space left on device") {
-            MediaError::DiskFull
-        } else {
-            MediaError::Failed(messages)
+        cuebrook_process::stream(program, arguments, limits, cancel, take).map_err(|error| match error {
+            // FFmpeg only says this in words, and on every system with the same ones.
+            ProcessError::Failed(why) if why.contains("No space left on device") => MediaError::DiskFull,
+            ProcessError::Failed(why) => MediaError::Failed(why),
+            ProcessError::Cancelled => MediaError::Cancelled,
+            ProcessError::TimedOut => MediaError::TimedOut,
+            ProcessError::TooMuchOutput => MediaError::TooMuchOutput,
+            ProcessError::Io(error) => error.into(),
         })
     }
 
@@ -194,28 +109,6 @@ pub(crate) fn arguments<const N: usize>(list: [&dyn AsRef<OsStr>; N]) -> Vec<OsS
     list.iter().map(|item| item.as_ref().to_owned()).collect()
 }
 
-fn tail(mut from: impl Read) -> String {
-    let mut kept = Vec::new();
-    let mut piece = [0; 1024];
-    while let Ok(size @ 1..) = from.read(&mut piece) {
-        kept.extend_from_slice(&piece[..size]);
-        if kept.len() > 2 * MESSAGES {
-            kept.drain(..kept.len() - MESSAGES);
-        }
-    }
-    String::from_utf8_lossy(&kept).trim().to_owned()
-}
-
-/// A program that never outlives who started it.
-struct Running(Child);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
 /// The programs the build script left in the project, for the tests.
 #[cfg(test)]
 pub(crate) fn built() -> Tools {
@@ -232,6 +125,8 @@ pub(crate) fn built() -> Tools {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::*;
 
     const GENEROUS: Limits = Limits { time: Duration::from_secs(20), output: 1 << 20 };
