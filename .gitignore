@@ -8,3 +8,4 @@ node_modules/
 .vscode
 
 apps/desktop/src-tauri/binaries/
+ggml-*.bin
