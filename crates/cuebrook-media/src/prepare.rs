@@ -59,47 +59,10 @@ impl Tools {
     ) -> Result<Prepared> {
         fs::create_dir_all(dir)?;
         let fresh = dir.join(format!("{AUDIO}.new"));
-        let map = format!("0:{stream}");
-        // Sound that starts after the picture, or has holes, is filled with silence: the times of the text must fit the video.
-        let steady: [&str; 6] = ["-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "16000"];
-        let mut list = arguments([&"-nostdin", &"-v", &"error", &"-y", &"-i", &input(source), &"-map", &map]);
-        list.extend(arguments(steady.each_ref().map(|item| item as &dyn AsRef<std::ffi::OsStr>)));
-        list.extend(arguments([
-            &"-c:a",
-            &"flac",
-            &"-sample_fmt",
-            &"s16",
-            // By itself it writes tiny blocks: twelve times slower and six times larger.
-            &"-frame_size",
-            &"4096",
-            &"-f",
-            &"flac",
-            &input(&fresh),
-            &"-map",
-            &map,
-        ]));
-        list.extend(arguments(steady.each_ref().map(|item| item as &dyn AsRef<std::ffi::OsStr>)));
-        list.extend(arguments([&"-f", &"s16le", &"pipe:1"]));
-
         let fresh_peaks = dir.join(format!("{PEAKS}.new"));
-        let mut file = BufWriter::new(File::create(&fresh_peaks)?);
-        // The count goes in its place at the end. Until then the file says zero, and nobody trusts it.
-        file.write_all(MARK)?;
-        file.write_all(&[0; 8])?;
-        let mut meter = Meter::new(file);
-        let limits = Limits { time: PATIENCE, output: LONGEST };
-        let ran = Self::stream(&self.ffmpeg, &list, limits, cancel, |piece| {
-            meter.take(piece);
-            progress(meter.duration());
-        });
-        let done = ran.and_then(|()| {
-            let duration = meter.duration();
-            let (count, file) = meter.finish()?;
-            let mut file = file.into_inner().map_err(io::IntoInnerError::into_error)?;
-            file.seek(SeekFrom::Start(MARK.len() as u64))?;
-            file.write_all(&count.to_le_bytes())?;
-            file.sync_all()?;
-            drop(file);
+        let done = self.light_copy(source, stream, &fresh, cancel, &mut progress).and_then(|()| {
+            let duration = self.measure(&fresh, &fresh_peaks, cancel)?;
+            progress(duration);
             fs::rename(&fresh_peaks, dir.join(PEAKS))?;
             File::options().write(true).open(&fresh)?.sync_all()?;
             fs::rename(&fresh, dir.join(AUDIO))?;
@@ -110,6 +73,74 @@ impl Tools {
             let _ = fs::remove_file(&fresh_peaks);
         }
         done
+    }
+
+    /// One output and never two. With two, the threads of FFmpeg 9.0.3 sometimes end up all waiting for each other: twice in a
+    /// thousand short files, and for ever.
+    fn light_copy(
+        &self,
+        source: &Path,
+        stream: u32,
+        out: &Path,
+        cancel: &AtomicBool,
+        progress: &mut impl FnMut(Millis),
+    ) -> Result<()> {
+        let map = format!("0:{stream}");
+        let list = arguments([
+            &"-nostdin",
+            &"-v",
+            &"error",
+            &"-y",
+            &"-progress",
+            &"pipe:1",
+            &"-stats_period",
+            &"0.25",
+            &"-i",
+            &input(source),
+            &"-map",
+            &map,
+            // Sound that starts after the picture, or has holes, is filled with silence: the times of the text must fit the video.
+            &"-af",
+            &"aresample=async=1:first_pts=0",
+            &"-ac",
+            &"1",
+            &"-ar",
+            &"16000",
+            &"-c:a",
+            &"flac",
+            // Without this, a source with decimals becomes 24 bits: larger than the sound with no compression at all.
+            &"-sample_fmt",
+            &"s16",
+            // By itself it writes tiny blocks: twelve times slower and six times larger.
+            &"-frame_size",
+            &"4096",
+            &"-f",
+            &"flac",
+            &input(out),
+        ]);
+        let mut said = Progress::default();
+        // It says some lines four times in a second. The limit only stops a program that lost its mind.
+        let limits = Limits { time: PATIENCE, output: 1 << 30 };
+        Self::stream(&self.ffmpeg, &list, limits, cancel, |piece| said.take(piece, progress))
+    }
+
+    /// Reads the light copy once more, which takes a moment, and writes the peaks.
+    fn measure(&self, audio: &Path, out: &Path, cancel: &AtomicBool) -> Result<Millis> {
+        let list = arguments([&"-nostdin", &"-v", &"error", &"-i", &input(audio), &"-f", &"s16le", &"pipe:1"]);
+        let mut file = BufWriter::new(File::create(out)?);
+        // The count goes in its place at the end. Until then the file says zero, and nobody trusts it.
+        file.write_all(MARK)?;
+        file.write_all(&[0; 8])?;
+        let mut meter = Meter::new(file);
+        let limits = Limits { time: PATIENCE, output: LONGEST };
+        Self::stream(&self.ffmpeg, &list, limits, cancel, |piece| meter.take(piece))?;
+        let duration = meter.duration();
+        let (count, file) = meter.finish()?;
+        let mut file = file.into_inner().map_err(io::IntoInnerError::into_error)?;
+        file.seek(SeekFrom::Start(MARK.len() as u64))?;
+        file.write_all(&count.to_le_bytes())?;
+        file.sync_all()?;
+        Ok(duration)
     }
 }
 
@@ -212,6 +243,29 @@ fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     file.sync_all()?;
     drop(file);
     fs::rename(fresh, dir.join(name))
+}
+
+/// Reads how far FFmpeg is, from the lines it writes about itself.
+#[derive(Default)]
+struct Progress {
+    rest: Vec<u8>,
+    last: u64,
+}
+
+impl Progress {
+    fn take(&mut self, piece: &[u8], progress: &mut impl FnMut(Millis)) {
+        self.rest.extend_from_slice(piece);
+        while let Some(at) = self.rest.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = self.rest.drain(..=at).collect();
+            let time =
+                String::from_utf8_lossy(&line).trim().strip_prefix("out_time_us=").and_then(|value| value.parse().ok());
+            // It says "N/A" at the start, and can go back a little at the end.
+            if let Some(time) = time.map(|time: u64| time / 1000).filter(|time| *time > self.last) {
+                self.last = time;
+                progress(Millis(time));
+            }
+        }
+    }
 }
 
 /// Turns samples into peaks and writes them as they arrive, so four hours take the same memory as ten minutes.
@@ -349,7 +403,8 @@ mod tests {
         let never = AtomicBool::new(false);
         let done = built().prepare(&source, 2, dir.path(), &never, |at| seen.push(at)).unwrap();
         assert!((1_950..=2_100).contains(&done.duration.0), "{:?}", done.duration);
-        assert!(seen.is_sorted() && seen.last() == Some(&done.duration));
+        assert_eq!(seen.last(), Some(&done.duration));
+        assert!(seen.iter().all(|at| at.0 <= done.duration.0 + 100), "{seen:?}");
         assert!(prepared(dir.path()));
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "no temporary file stays");
         assert_eq!(fs::read(source).unwrap(), before);
