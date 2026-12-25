@@ -109,6 +109,15 @@ jobs:
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: cargo test -p cuebrook-library --test queue killed -- --ignored --nocapture
+      - name: The keychain of the system keeps and forgets a key, on Linux
+        if: runner.os == 'Linux'
+        # A server has no session of a person, so one is opened with an empty keychain.
+        run: |
+          sudo apt-get install -y gnome-keyring dbus-x11
+          dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored'
+      - name: The keychain of the system keeps and forgets a key
+        if: runner.os != 'Linux'
+        run: cargo test -p cuebrook-providers --lib the_system_keeps -- --ignored
       - name: A model arrives from the real server
         run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux

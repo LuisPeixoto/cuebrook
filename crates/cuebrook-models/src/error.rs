@@ -1,6 +1,8 @@
 use std::fmt;
 use std::io;
 
+use cuebrook_network::NetworkError;
+
 pub type Result<T> = std::result::Result<T, ModelError>;
 
 #[derive(Debug)]
@@ -31,6 +33,16 @@ impl fmt::Display for ModelError {
 }
 
 impl std::error::Error for ModelError {}
+
+impl From<NetworkError> for ModelError {
+    fn from(error: NetworkError) -> Self {
+        match error {
+            NetworkError::Offline => Self::Offline,
+            NetworkError::NoAnswer => Self::Network,
+            NetworkError::Refused(code) => Self::Refused(code),
+        }
+    }
+}
 
 impl From<io::Error> for ModelError {
     fn from(error: io::Error) -> Self {

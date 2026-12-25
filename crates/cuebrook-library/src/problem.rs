@@ -35,6 +35,10 @@ pub enum Problem {
     Offline,
     /// The internet did not answer.
     Network,
+    KeyRefused,
+    NoCredit,
+    ServiceBusy,
+    ServiceRefused,
     ModelDamaged,
     OutOfMemory,
     /// The engine ended without an answer.

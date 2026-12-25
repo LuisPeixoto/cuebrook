@@ -17,11 +17,15 @@ cuebrook-engine = { path = "crates/cuebrook-engine" }
 cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
 cuebrook-models = { path = "crates/cuebrook-models" }
+cuebrook-network = { path = "crates/cuebrook-network" }
 cuebrook-process = { path = "crates/cuebrook-process" }
+cuebrook-providers = { path = "crates/cuebrook-providers" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
 base64 = "0.22"
 dirs = "6"
 fs4 = "1"
+# The keychain of each system. On Linux, the Secret Service by libdbus: the other way brings crates without a maintainer.
+keyring = { version = "3", features = ["apple-native", "crypto-rust", "sync-secret-service", "vendored", "windows-native"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }

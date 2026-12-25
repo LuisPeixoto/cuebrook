@@ -13,7 +13,8 @@ crates/cuebrook-process   runs the programs beside the app, with limits         
 crates/cuebrook-engine    the contract of engines, and the local one                    exists
 worker                    the program that runs a Whisper model, over whisper.cpp       exists
 crates/cuebrook-models    catalogue, downloads, integrity, licences                    exists
-crates/cuebrook-providers external services, one module each                           phase 3
+crates/cuebrook-network   the only door to the internet, that offline mode closes          exists
+crates/cuebrook-providers external services, and the keys in the keychain of the system   exists
 crates/cuebrook-subtitles segmentation, reading rules, formats                         phase 6
 crates/cuebrook-cli       the command line                                             phase 10
 ```

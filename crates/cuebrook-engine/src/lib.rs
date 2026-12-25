@@ -38,7 +38,7 @@ pub struct Request {
     pub voice: Option<PathBuf>,
     /// A language of Whisper, such as `pt`. Without one, the engine finds it.
     pub language: Option<String>,
-    /// What came before, as the model would have written it: see `context`.
+    /// Names and terms to expect, with commas between them.
     pub prompt: String,
     pub threads: usize,
     pub beam: usize,
@@ -68,6 +68,17 @@ pub enum EngineError {
     Memory,
     /// It ended without the last word: most of the time, the system ended it for lack of memory.
     Crashed,
+    /// Strict offline mode is on, and this engine is a service.
+    Offline,
+    /// The service did not answer, after insisting.
+    NoAnswer,
+    /// The service does not know the key, or the key cannot do this.
+    Key,
+    NoCredit,
+    /// Too many requests, or the service is not well. It is tried again.
+    Busy,
+    /// The service did not accept what was asked.
+    Refused,
     Unexpected(&'static str),
 }
 

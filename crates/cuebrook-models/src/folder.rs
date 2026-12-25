@@ -329,7 +329,7 @@ mod tests {
         let server = serve(body(), 90_000, true);
         let model = model(&server.url, &body());
         let mut seen = Vec::new();
-        folder.download(&model, &Network::for_tests(), &GO, |bytes| seen.push(bytes)).unwrap();
+        folder.download(&model, &Network::default(), &GO, |bytes| seen.push(bytes)).unwrap();
         assert_eq!(fs::read(folder.path(&model)).unwrap(), body());
         assert!(seen.is_sorted() && seen.last() == Some(&model.size));
         assert_eq!(folder.state(&model), State::Installed);
@@ -344,11 +344,11 @@ mod tests {
         let server = serve(body(), usize::MAX, true);
         let model = model(&server.url, &body());
         let stop = AtomicBool::new(false);
-        let stopped = folder.download(&model, &Network::for_tests(), &stop, |_| stop.store(true, Ordering::Relaxed));
+        let stopped = folder.download(&model, &Network::default(), &stop, |_| stop.store(true, Ordering::Relaxed));
         assert!(matches!(stopped, Err(ModelError::Cancelled)));
         let State::Partial { bytes } = folder.state(&model) else { panic!("{:?}", folder.state(&model)) };
         assert!(bytes > 0 && bytes < model.size);
-        folder.download(&model, &Network::for_tests(), &GO, |_| {}).unwrap();
+        folder.download(&model, &Network::default(), &GO, |_| {}).unwrap();
         assert!(server.asked.lock().unwrap()[1].starts_with(&format!("{bytes}-")));
         folder.remove(&model).unwrap();
         assert_eq!(folder.state(&model), State::Absent);
@@ -362,7 +362,7 @@ mod tests {
         let model = model(&server.url, &body());
         fs::create_dir_all(&folder.dir).unwrap();
         fs::write(folder.partial(&model), &body()[..1_000]).unwrap();
-        folder.download(&model, &Network::for_tests(), &GO, |_| {}).unwrap();
+        folder.download(&model, &Network::default(), &GO, |_| {}).unwrap();
         assert_eq!(fs::read(folder.path(&model)).unwrap(), body());
     }
 
@@ -373,7 +373,7 @@ mod tests {
         other[5_000] ^= 1;
         let server = serve(other, usize::MAX, true);
         let model = model(&server.url, &body());
-        let answer = folder.download(&model, &Network::for_tests(), &GO, |_| {});
+        let answer = folder.download(&model, &Network::default(), &GO, |_| {});
         assert!(matches!(answer, Err(ModelError::Corrupted)));
         assert_eq!(folder.state(&model), State::Absent);
     }
@@ -383,9 +383,10 @@ mod tests {
         let (_dir, folder) = folder();
         let server = serve(body(), usize::MAX, true);
         let mut model = model(&server.url, &body());
-        let network = Network::for_tests();
+        let network = Network::default();
         network.set_offline(true);
-        assert!(matches!(folder.download(&model, &network, &GO, |_| {}), Err(ModelError::Offline)));
+        let away = self::model("https://models.example.com/x", &body());
+        assert!(matches!(folder.download(&away, &network, &GO, |_| {}), Err(ModelError::Offline)));
         network.set_offline(false);
         model.size = u64::MAX / 4;
         assert!(matches!(folder.download(&model, &network, &GO, |_| {}), Err(ModelError::DiskFull { .. })));
@@ -394,9 +395,6 @@ mod tests {
             folder.download(&self::model("http://127.0.0.1:1/x", &body()), &network, &GO, |_| {}),
             Err(ModelError::Network)
         ));
-        // In the app, an address without encryption is refused.
-        assert!(Network::default().piece(&server.url, 0, 9).is_err());
-        assert!(server.asked.lock().unwrap().is_empty());
     }
 
     #[test]
