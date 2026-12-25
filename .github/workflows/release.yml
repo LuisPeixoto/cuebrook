@@ -54,6 +54,10 @@ jobs:
         uses: ./.github/actions/ffmpeg
         with:
           target: ${{ matrix.target }}
+      - name: Worker
+        uses: ./.github/actions/worker
+        with:
+          target: ${{ matrix.target }}
       - name: Install the packages of the interface
         run: npm ci
       - name: Build

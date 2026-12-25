@@ -1,0 +1,19 @@
+name: Worker
+description: Builds the program that runs Whisper models, or takes it from the cache when its recipe did not change
+inputs:
+  target:
+    description: The target triple
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-worker-*
+          apps/desktop/src-tauri/binaries/WHISPER-LICENCE.txt
+        key: worker-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'worker/**') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: tools/build-worker.sh ${{ inputs.target }}

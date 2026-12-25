@@ -64,6 +64,10 @@ jobs:
         uses: ./.github/actions/ffmpeg
         with:
           target: ${{ matrix.target }}
+      - name: Worker
+        uses: ./.github/actions/worker
+        with:
+          target: ${{ matrix.target }}
       - name: Install the packages of the interface
         run: npm ci
       - name: Format
@@ -84,6 +88,23 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests of the core and of the shell
         run: cargo test --workspace
+      - id: model
+        name: The smallest model, for the tests of transcription
+        uses: actions/cache@v4
+        with:
+          path: ggml-tiny.bin
+          key: ggml-tiny-be07e048
+          enableCrossOsArchive: true
+      - if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 -o ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          echo "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  ggml-tiny.bin" > model.sum
+          if command -v sha256sum; then sha256sum -c model.sum; else shasum -a 256 -c model.sum; fi
+      - name: Speech becomes text
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
+        run: cargo test -p cuebrook-engine --test worker -- --ignored
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
