@@ -39,7 +39,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        include:
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -57,6 +60,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xvfb
+      - name: FFmpeg
+        uses: ./.github/actions/ffmpeg
+        with:
+          target: ${{ matrix.target }}
       - name: Install the packages of the interface
         run: npm ci
       - name: Format
@@ -75,7 +82,7 @@ jobs:
         run: npm run tauri -- build --debug --no-bundle
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Tests of the shell
+      - name: Tests of the core and of the shell
         run: cargo test --workspace
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'

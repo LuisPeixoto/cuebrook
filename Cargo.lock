@@ -540,6 +540,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cuebrook-media"
+version = "0.1.0"
+dependencies = [
+ "cuebrook-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
 name = "cuebrook-storage"
 version = "0.1.0"
 dependencies = [

@@ -59,6 +59,7 @@ You need [Node.js](https://nodejs.org) 22 or newer, [Rust](https://rustup.rs) st
 git clone https://github.com/LuisPeixoto/cuebrook.git
 cd cuebrook
 npm ci
+tools/build-ffmpeg.sh   # once, some minutes
 npm run tauri dev
 ```
 
