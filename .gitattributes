@@ -7,3 +7,4 @@
 *.ico binary
 crates/cuebrook-media/tests/fixtures/* binary
 design/screens/*.html linguist-documentation
+crates/cuebrook-engine/tests/fixtures/* binary

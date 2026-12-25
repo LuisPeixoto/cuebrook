@@ -13,8 +13,10 @@ publish = false
 
 [workspace.dependencies]
 cuebrook-core = { path = "crates/cuebrook-core" }
+cuebrook-engine = { path = "crates/cuebrook-engine" }
 cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
+cuebrook-process = { path = "crates/cuebrook-process" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
 base64 = "0.22"
 dirs = "6"

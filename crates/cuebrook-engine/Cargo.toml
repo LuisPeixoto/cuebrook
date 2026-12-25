@@ -1,0 +1,18 @@
+[package]
+name = "cuebrook-engine"
+description = "The contract every transcription engine meets, and the local one"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cuebrook-process.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
