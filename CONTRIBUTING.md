@@ -1,0 +1,38 @@
+# Contributing to Cuebrook
+
+Thank you for helping. By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Before you start
+
+Read [AGENTS.md](AGENTS.md): it has the rules, the order of reading and the gates. The [roadmap](docs/roadmap.md) says what is being built now. Open an
+issue before anything bigger than a small correction.
+
+## Setup
+
+You need [Node.js](https://nodejs.org) 22 or newer, [Rust](https://rustup.rs) stable and, on Linux, the
+[system packages of Tauri](https://tauri.app/start/prerequisites/#linux).
+
+```bash
+git clone https://github.com/LuisPeixoto/cuebrook.git
+cd cuebrook
+npm ci
+npm run tauri dev                  # opens the app and reloads as you change it
+npm run dev -w @cuebrook/ui        # the kit alone, in a browser
+```
+
+Set `CUEBROOK_HOME` to a temporary folder to keep your own settings out of the way. To see the design, open `design/screens/home.html` in a browser.
+
+## Workflow
+
+1. Create a branch from `main`: `feat/…`, `fix/…`, `docs/…`, `test/…`, `ci/…` or `chore/…`.
+2. Make small commits with [Conventional Commits](https://www.conventionalcommits.org).
+3. Run the [gates](AGENTS.md#the-gates), then open a pull request and fill in the template.
+
+## Changing the plan
+
+Phases, requirements and screens are data. Edit `docs/plan/*.json` or `design/screens.json`, then run `node tools/plan.mjs` to write the tables again.
+
+## Changes in the interface
+
+Follow the [design system contract](docs/design-system.md). Put the picture of the app beside the picture of the reference in the pull request, and say on
+which systems you tried it.
