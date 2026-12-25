@@ -224,6 +224,10 @@ impl Engines for Motors {
         if price(service).is_some() && cost(service, sent + more) > limit { Err(Problem::LimitReached) } else { Ok(()) }
     }
 
+    fn threads(&self, automatic: usize) -> usize {
+        self.local.acceleration.threads(automatic)
+    }
+
     fn month_start(&self) -> Moment {
         month_start(now())
     }

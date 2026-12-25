@@ -52,6 +52,11 @@ pub trait Engines: Send + Sync {
         Ok(())
     }
 
+    /// The cores of a task, from what is best in this computer.
+    fn threads(&self, automatic: usize) -> usize {
+        automatic
+    }
+
     fn month_start(&self) -> Moment {
         Moment(0)
     }
@@ -222,7 +227,7 @@ impl Runner {
             voice: chosen.voice,
             language: options.language,
             prompt: options.prompt,
-            threads: self.threads,
+            threads: self.engines.threads(self.threads),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
             offset: task.saved.min(total),
