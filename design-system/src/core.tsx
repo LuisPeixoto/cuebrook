@@ -1,0 +1,184 @@
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { icons, type IconName } from "./icons";
+import { fill, useUiText } from "./text";
+
+export type Tone = "neutral" | "accent" | "positive" | "warning" | "negative" | "info";
+/** Number of the speaker in the project, from 1. The colours start again after the sixth. */
+export type SpeakerTone = number;
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+export const speakerVar = (n: SpeakerTone) => `var(--speaker-${((n - 1) % 6) + 1})`;
+
+export interface IconProps {
+  name: IconName;
+  size?: number;
+  /** Only when the icon stands without text and outside a button. */ label?: string;
+}
+export function Icon({ name, size = 18, label }: IconProps) {
+  return (
+    <svg
+      className="cb-icon"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+export interface LogoProps {
+  size?: number;
+  wordmark?: boolean;
+  /** On `brand-signal`, use "signal". */ on?: "surface" | "signal";
+}
+export function Logo({ size = 28, wordmark = true, on = "surface" }: LogoProps) {
+  const q = (x: number) => `M${x} 18h36v28c0 19-13 32-32 34v-15c9-2 14-7 15-15h-19z`;
+  return (
+    <span
+      className={cx("cb-logo", on === "signal" && "cb-logo--signal")}
+      role="img"
+      aria-label="Cuebrook"
+      style={{ fontSize: size * 0.72 }}
+    >
+      <svg viewBox="8 18 80 62" width={size} height={size * 0.775} aria-hidden="true">
+        <path d={q(8)} />
+        <path d={q(52)} />
+      </svg>
+      {wordmark && <span aria-hidden="true">Cuebrook</span>}
+    </span>
+  );
+}
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** primary: the next step, one per screen. strong: the main action of a panel. */
+  variant?: "primary" | "strong" | "secondary" | "quiet" | "danger";
+  icon?: IconName;
+  full?: boolean;
+  /** Becomes a link to another screen. */ href?: string;
+}
+export function Button({ variant = "secondary", icon, full, href, className, children, ...rest }: ButtonProps) {
+  const c = cx("cb-button", `cb-button--${variant}`, full && "cb-button--full", className);
+  const body = (
+    <>
+      {icon && <Icon name={icon} size={16} />}
+      {children}
+    </>
+  );
+  return href ? (
+    <a className={c} href={href}>
+      {body}
+    </a>
+  ) : (
+    <button type="button" className={c} {...rest}>
+      {body}
+    </button>
+  );
+}
+
+export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+  icon: IconName;
+  /** What the button does. It is the tooltip too. */ label: string;
+  /** Solid black: play, pause or a mode that is on. */ filled?: boolean;
+  pressed?: boolean;
+  count?: number;
+}
+export function IconButton({ icon, label, filled, pressed, count, className, ...rest }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      className={cx("cb-icon-button", (filled || pressed) && "cb-icon-button--filled", className)}
+      aria-label={count ? `${label}, ${count}` : label}
+      title={label}
+      aria-pressed={pressed}
+      {...rest}
+    >
+      <Icon name={icon} size={17} />
+      {!!count && (
+        <span className="cb-icon-button__count" aria-hidden="true">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export interface ChipProps {
+  tone?: Tone;
+  icon?: IconName;
+  /** A chip the user can remove. */ onRemove?: () => void;
+  children: string;
+}
+export function Chip({ tone = "neutral", icon, onRemove, children }: ChipProps) {
+  const text = useUiText();
+  return (
+    <span className={cx("cb-chip", `cb-chip--${tone}`)}>
+      {icon && <Icon name={icon} size={13} />}
+      {children}
+      {onRemove && (
+        <button type="button" aria-label={fill(text.remove, { name: children })} onClick={onRemove}>
+          <Icon name="close" size={13} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+export interface KbdProps {
+  keys: string[];
+}
+export function Kbd({ keys }: KbdProps) {
+  return (
+    <span className="cb-kbd">
+      {keys.map((k) => (
+        <kbd key={k}>{k}</kbd>
+      ))}
+    </span>
+  );
+}
+
+export interface ProgressProps {
+  /** From 0 to 100. Without it, shows work with no known end. */ value?: number;
+  label: string;
+  /** Right of the name: time left, size, step. */ detail?: ReactNode;
+  /** Below the bar. */ hint?: ReactNode;
+  tone?: "accent" | "info" | "warning";
+  size?: "sm" | "md" | "lg";
+  hideLabel?: boolean;
+}
+export function Progress({ value, label, detail, hint, tone = "accent", size = "md", hideLabel }: ProgressProps) {
+  return (
+    <div className={cx("cb-progress", `cb-progress--${tone}`, `cb-progress--${size}`)}>
+      {!hideLabel && (
+        <div className="cb-progress__head">
+          <span>{label}</span>
+          <span>{detail ?? (value !== undefined && `${Math.round(value)}%`)}</span>
+        </div>
+      )}
+      <div
+        className={cx("cb-progress__bar", value === undefined && "is-working")}
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={value}
+      >
+        <div style={{ width: value === undefined ? undefined : `${value}%` }} />
+      </div>
+      {hint && <div className="cb-progress__hint">{hint}</div>}
+    </div>
+  );
+}
+
+export interface PrivacyBadgeProps {
+  /** Name of the service that receives data. Empty: nothing leaves the computer. */ external?: string;
+}
+export function PrivacyBadge({ external }: PrivacyBadgeProps) {
+  const text = useUiText();
+  return (
+    <span className={cx("cb-privacy", external && "cb-privacy--external")} role="status">
+      <Icon name={external ? "cloud" : "lock"} size={15} />
+      <span className="cb-privacy__text">{external ? fill(text.sendingTo, { name: external }) : text.allLocal}</span>
+    </span>
+  );
+}
