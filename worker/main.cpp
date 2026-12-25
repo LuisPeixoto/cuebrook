@@ -1,5 +1,6 @@
 // The program that runs a Whisper model (docs/adr/0006-engine-process.md). It takes everything by arguments, reads raw sound from a
 // file (16 kHz, one channel, 16 bits) and answers with one JSON object by line. It opens no connection and writes no file.
+#include "ggml-backend.h"
 #include "whisper.h"
 
 #include <algorithm>
@@ -153,7 +154,22 @@ static FILE *open_file(const std::string &path) {
 #endif
 }
 
+/// The video cards this program can use, one by line.
+static int devices() {
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t device = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(device);
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) continue;
+        size_t free = 0, total = 0;
+        ggml_backend_dev_memory(device, &free, &total);
+        put("{\"kind\":\"device\",\"name\":" + quoted(ggml_backend_dev_description(device)) + ",\"memory\":" + std::to_string(total) + "}");
+    }
+    put("{\"kind\":\"end\",\"language\":null}");
+    return 0;
+}
+
 static int run(const std::vector<std::string> &list) {
+    if (list.size() == 2 && list[1] == "--devices") return devices();
     std::string model, audio, voice, language = "auto", prompt;
     int threads = 4, beam = 5;
     int64_t offset = 0;
@@ -264,6 +280,10 @@ int main(int count, char **values) {
         text.resize(size_t(size) - 1);
         list.push_back(text);
     }
+#ifdef CUEBROOK_VULKAN
+    // A computer without a driver for it. The app goes on with the processor.
+    if (!LoadLibraryW(L"vulkan-1.dll")) return 3;
+#endif
     LocalFree(wide);
 #endif
     try {

@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use cuebrook_process::{Limits, ProcessError, stream};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::names::context;
 use crate::{Abilities, Engine, EngineError, Heard, Passage, Request, Result};
@@ -21,10 +21,19 @@ pub struct Worker {
     pub gpu: bool,
 }
 
+/// A video card.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: String,
+    /// In bytes. What it shares with the processor counts too.
+    pub memory: u64,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase", tag = "kind")]
 enum Line {
     Ready,
+    Device(Device),
     Progress { percent: u8 },
     Passage(Passage),
     End { language: Option<String> },
@@ -61,6 +70,17 @@ impl Engine for Worker {
 }
 
 impl Worker {
+    /// The video cards this program sees. A driver that hangs is as if there were none.
+    pub fn devices(&self) -> Result<Vec<Device>> {
+        let limits = Limits { time: Duration::from_secs(30), output: 1 << 20 };
+        let mut reader = Reader::default();
+        stream(&self.program, &["--devices".into()], limits, &AtomicBool::new(false), |piece| {
+            reader.take(piece, &mut |_| {});
+        })
+        .map_err(|_| EngineError::Crashed)?;
+        Ok(reader.devices)
+    }
+
     fn arguments(&self, request: &Request) -> Vec<OsString> {
         let mut list: Vec<OsString> =
             vec!["--model".into(), request.model.clone().into(), "--audio".into(), request.audio.clone().into()];
@@ -89,6 +109,7 @@ impl Worker {
 #[derive(Default)]
 struct Reader {
     rest: Vec<u8>,
+    devices: Vec<Device>,
     end: Option<Option<String>>,
     problem: Option<EngineError>,
 }
@@ -113,6 +134,7 @@ impl Reader {
         // A letter can be cut between two pieces of the model; it is shown as unknown instead of losing the passage.
         match serde_json::from_str(&String::from_utf8_lossy(line)) {
             Ok(Line::Ready) => hear(Heard::Ready),
+            Ok(Line::Device(device)) => self.devices.push(device),
             Ok(Line::Progress { percent }) => hear(Heard::Progress(percent.min(100))),
             Ok(Line::Passage(passage)) => hear(Heard::Passage(passage)),
             Ok(Line::End { language }) => self.end = Some(language),
