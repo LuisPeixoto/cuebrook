@@ -1,12 +1,12 @@
 //! What the interface may ask about models, tasks and transcripts. As in `commands`, the rules are in `cuebrook-library`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Connection, Event, Format, Hardware, Journal, Local, Models, ModelsView, Motors, Options, Problem, ProviderView,
-    Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
+    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, Models, ModelsView, Motors,
+    Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
 };
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -42,19 +42,34 @@ fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
 }
 
 /// The programs and the files that ship with the app.
-pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>) -> Arc<Local> {
+pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>, journal: &Arc<Journal>) -> Arc<Local> {
     let beside = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.to_owned())).unwrap_or_default();
     let program = beside.join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
     let voice = shipped(app, "voice.bin");
-    Arc::new(Local { models, program, voice })
+    let acceleration = acceleration_of(app, &program, &voice, journal);
+    Arc::new(Local { models, program, voice, acceleration })
 }
 
 /// Transcribes the sample that ships with the app, to see that a model works here and how fast.
 #[tauri::command(async)]
-pub fn try_sample<R: Runtime>(app: AppHandle<R>, models: Rack, id: &str) -> Result<Trial> {
-    let sample = shipped(&app, "address.wav");
-    let scratch = settings::data_dir().ok_or(Problem::NoPermission)?.join("temporary");
-    engines(&app, Arc::clone(&models)).try_sample(&sample, id, &scratch)
+pub fn try_sample<R: Runtime>(app: AppHandle<R>, shelf: Desk, models: Rack, id: &str) -> Result<Trial> {
+    engines(&app, Arc::clone(&models), &shelf.journal()).try_sample(id)
+}
+
+#[tauri::command(async)]
+pub fn read_acceleration(acceleration: State<'_, Arc<Acceleration>>) -> AccelerationView {
+    acceleration.view()
+}
+
+#[tauri::command(async)]
+pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool) -> Result<()> {
+    acceleration.set_allowed(allowed)
+}
+
+/// The next task tries the card again.
+#[tauri::command(async)]
+pub fn forget_proofs(acceleration: State<'_, Arc<Acceleration>>) -> Result<()> {
+    acceleration.forget()
 }
 
 #[tauri::command(async)]
@@ -215,12 +230,45 @@ pub fn export_text<R: Runtime>(
 }
 
 /// Gives the library an engine. Without one, tasks wait, and everything else works.
-pub fn start_queue<R: Runtime>(app: &AppHandle<R>, library: &mut cuebrook_library::Library, models: Arc<Models>) {
-    let motors = Arc::new(Motors { local: engines(app, Arc::clone(&models)), providers: providers_of(app, &models) });
+pub fn start_queue<R: Runtime>(
+    app: &AppHandle<R>,
+    library: &mut cuebrook_library::Library,
+    models: Arc<Models>,
+    journal: &Arc<Journal>,
+) {
+    let motors =
+        Arc::new(Motors { local: engines(app, Arc::clone(&models), journal), providers: providers_of(app, &models) });
     match library.start_queue(motors, TASKS) {
         Ok(()) | Err(Problem::ToolsMissing) => {}
         Err(problem) => eprintln!("The queue did not start: {problem}"),
     }
+}
+
+/// The program that can use a video card. On Apple silicon it is the same one. On Windows and Linux it is another, because one that
+/// needs Vulkan does not even start where there is none. On a Mac with Intel, no card gave the right text.
+fn accelerated(program: &Path) -> Option<PathBuf> {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return Some(program.to_owned());
+    }
+    let name = format!("cuebrook-worker-vulkan{}", std::env::consts::EXE_SUFFIX);
+    Some(program.with_file_name(name)).filter(|other| other.is_file())
+}
+
+fn acceleration_of<R: Runtime>(
+    app: &AppHandle<R>,
+    program: &Path,
+    voice: &Path,
+    journal: &Arc<Journal>,
+) -> Arc<Acceleration> {
+    if let Some(acceleration) = app.try_state::<Arc<Acceleration>>() {
+        return Arc::clone(&acceleration);
+    }
+    let dir = settings::data_dir().unwrap_or_else(std::env::temp_dir);
+    let journal = Arc::clone(journal);
+    let sample = shipped(app, "address.wav");
+    let acceleration = Arc::new(Acceleration::new(&dir, accelerated(program), sample, voice.to_owned(), journal));
+    app.manage(Arc::clone(&acceleration));
+    acceleration
 }
 
 /// As the models, the same for the whole life of the app. Both go out by the same door.

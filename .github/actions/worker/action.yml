@@ -11,10 +11,28 @@ runs:
       uses: actions/cache@v4
       with:
         path: |
-          apps/desktop/src-tauri/binaries/cuebrook-worker-*
+          apps/desktop/src-tauri/binaries/cuebrook-worker-${{ inputs.target }}*
           apps/desktop/src-tauri/binaries/voice.bin
           apps/desktop/src-tauri/binaries/WHISPER-LICENCE.txt
         key: worker-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'worker/**') }}
     - if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: tools/build-worker.sh ${{ inputs.target }}
+    # The same program for video cards. Only Windows and Linux need it: on Apple silicon the first one already uses the card.
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get install -y libvulkan-dev
+    - id: vulkan
+      if: runner.os != 'macOS'
+      uses: actions/cache@v4
+      with:
+        path: apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-*
+        key: worker-vulkan-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'tools/get-vulkan.sh', 'worker/**') }}
+    - if: runner.os != 'macOS' && steps.vulkan.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        VULKAN_SDK="$(tools/get-vulkan.sh)"
+        export VULKAN_SDK CMAKE_PREFIX_PATH="$VULKAN_SDK"
+        if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WORKER_WORK=/d/w; fi
+        tools/build-worker.sh ${{ inputs.target }} vulkan
+        ls -l apps/desktop/src-tauri/binaries

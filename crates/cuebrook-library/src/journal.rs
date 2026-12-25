@@ -79,6 +79,14 @@ pub enum Note {
         model: Code,
         code: Code,
     },
+    /// A card transcribed the sample: whether it was right, and the milliseconds of each one.
+    CardTried {
+        right: bool,
+        card: u64,
+        processor: u64,
+    },
+    /// A card gave up in the middle of a task, that went on without it.
+    CardFell,
     Transcribed {
         seconds: u64,
         took: u64,
@@ -105,6 +113,7 @@ impl Note {
             | Self::NotPrepared { .. }
             | Self::NotTranscribed { .. }
             | Self::ModelNotArrived { .. }
+            | Self::CardFell
             | Self::CommandFailed { .. } => Level::Warning,
             _ => Level::Info,
         }
@@ -119,6 +128,7 @@ impl Note {
             | Self::BinEmptied { .. }
             | Self::CheckedLibrary { .. } => Module::Library,
             Self::ModelArrived { .. } | Self::ModelNotArrived { .. } => Module::Models,
+            Self::CardTried { .. } | Self::CardFell => Module::Models,
             Self::Transcribed { .. } | Self::NotTranscribed { .. } | Self::TasksRecovered { .. } => Module::Tasks,
             Self::Imported { .. } => Module::Import,
             Self::NoTools | Self::Prepared { .. } | Self::NotPrepared { .. } => Module::Media,

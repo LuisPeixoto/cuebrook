@@ -2,6 +2,7 @@
 //! program or service gave them.
 
 mod accuracy;
+mod careful;
 mod names;
 mod worker;
 
@@ -12,8 +13,9 @@ use std::sync::atomic::AtomicBool;
 pub use cuebrook_core::{Passage, Word};
 
 pub use accuracy::{proves, word_errors};
+pub use careful::Careful;
 pub use names::context;
-pub use worker::Worker;
+pub use worker::{Device, Worker};
 
 pub type Result<T> = std::result::Result<T, EngineError>;
 

@@ -3,6 +3,7 @@
 //! Paths stay on this side. The interface chooses files by their number in an import and never names a path, so nothing that
 //! runs in the webview can point the core at another file.
 
+mod acceleration;
 mod hardware;
 mod health;
 mod import;
@@ -25,13 +26,14 @@ use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
 
+pub use acceleration::{Acceleration, AccelerationView, Proof, Trial};
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
-pub use models::{Local, ModelView, Models, ModelsView, Trial};
+pub use models::{Local, ModelView, Models, ModelsView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};

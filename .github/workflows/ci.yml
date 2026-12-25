@@ -105,6 +105,14 @@ jobs:
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: cargo test -p cuebrook-engine --test worker -- --ignored --test-threads=1
+      - name: Whatever the video card does, the text is right
+        shell: bash
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
+        run: |
+          card="$(ls -d "$PWD"/apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-* 2>/dev/null || ls -d "$PWD"/apps/desktop/src-tauri/binaries/cuebrook-worker-*)"
+          if command -v cygpath >/dev/null; then card="$(cygpath -w "$card")"; fi
+          CUEBROOK_TEST_CARD="$card" cargo test -p cuebrook-library --lib whatever_the_card -- --ignored --nocapture
       - name: Killed in the middle, a transcription goes on
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin

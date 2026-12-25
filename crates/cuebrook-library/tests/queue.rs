@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
-    Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers, Vault,
+    Acceleration, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers, Vault,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, Task};
@@ -291,7 +291,9 @@ fn a_key_is_nowhere_but_in_the_keychain() {
     let providers = Arc::new(Providers::new(home.path(), models.network(), vault));
     providers.set("compatible", "", &address, 0).unwrap();
     providers.save_key("compatible", SECRET).unwrap();
-    let local = Arc::new(Local { models, program: PathBuf::new(), voice: PathBuf::new() });
+    let none = PathBuf::new;
+    let acceleration = Arc::new(Acceleration::new(home.path(), None, none(), none(), Arc::clone(&journal)));
+    let local = Arc::new(Local { models, program: none(), voice: none(), acceleration });
     let mut library = Library::open(home.path(), Some(tools()), journal, |_| {}).unwrap();
     library.start_queue(Arc::new(Motors { local, providers: Arc::clone(&providers) }), 1).unwrap();
     // Something to hear, or nothing would be sent.

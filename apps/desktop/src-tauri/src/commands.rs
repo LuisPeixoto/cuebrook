@@ -29,6 +29,12 @@ impl Shelf {
     }
 }
 
+impl Shelf {
+    pub fn journal(&self) -> Arc<Journal> {
+        Arc::clone(&self.journal)
+    }
+}
+
 pub type Desk<'a> = State<'a, Shelf>;
 
 pub fn open_library<R: Runtime>(app: &AppHandle<R>) {
@@ -51,7 +57,7 @@ fn open<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Result<Arc<Li
     let tell = move |event: Event| drop(handle.emit("cuebrook", event));
     let models = crate::speech::models_of(app, journal);
     let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(|mut library| {
-        crate::speech::start_queue(app, &mut library, models);
+        crate::speech::start_queue(app, &mut library, models, journal);
         Arc::new(library)
     });
     if let Err(problem) = &library {
