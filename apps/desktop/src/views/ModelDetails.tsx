@@ -43,7 +43,7 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
   const installed = model.state === "installed";
   const isDefault = (settings.model ?? value.suggested) === id;
   const proof = acceleration.proofs.find((one) => one.model === id && one.device === acceleration.device?.name);
-  const faster = !!proof?.right && proof.card !== null && proof.card < proof.processor;
+  const faster = !!proof?.right && !proof.fell && proof.card !== null && proof.card < proof.processor;
   const card = !acceleration.device
     ? { label: t.works.none, tone: "neutral" }
     : !acceleration.allowed
@@ -52,9 +52,11 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
         ? { label: t.works.untried, tone: "neutral" }
         : faster
           ? { label: t.works.using, tone: "positive" }
-          : proof.right
-            ? { label: text.performance.results.slow, tone: "neutral" }
-            : { label: text.performance.results.wrong, tone: "warning" };
+          : proof.fell
+            ? { label: text.performance.results.fell, tone: "warning" }
+            : proof.right
+              ? { label: text.performance.results.slow, tone: "neutral" }
+              : { label: text.performance.results.wrong, tone: "warning" };
   const usesCard = faster && acceleration.allowed;
   const places = [
     { where: text.performance.card, what: acceleration.device?.name ?? t.noCard, ...card },

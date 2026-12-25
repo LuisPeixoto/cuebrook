@@ -184,6 +184,7 @@ export interface Proof {
   device: string;
   model: string;
   right: boolean;
+  /** When it gave up in the middle of a task. */ fell: number | null;
   /** Milliseconds for the sample. Null when the card did not finish. */ card: number | null;
   processor: number;
 }
@@ -192,6 +193,8 @@ export interface Acceleration {
   /** Null follows the computer. */ cores: number | null;
   automaticCores: number;
   mostCores: number;
+  /** Transcriptions at once. */ tasks: number;
+  mostTasks: number;
   device: { name: string; memory: number } | null;
   proofs: Proof[];
   measures: Measure[];
@@ -313,6 +316,7 @@ export interface Library {
   setOffline(offline: boolean): Promise<void>;
   readHardware(): Promise<Hardware>;
   readAcceleration(): Promise<Acceleration>;
+  setTasks(tasks: number): Promise<void>;
   setAcceleration(allowed: boolean, cores: number | null): Promise<void>;
   /** The next task tries the card again. */
   forgetProofs(): Promise<void>;
@@ -390,6 +394,7 @@ const core: Omit<Library, "listen"> = {
   setOffline: (offline) => invoke("set_offline", { offline }),
   readHardware: () => invoke("read_hardware"),
   readAcceleration: () => invoke("read_acceleration"),
+  setTasks: (tasks) => invoke("set_tasks", { tasks }),
   setAcceleration: (allowed, cores) => invoke("set_acceleration", { allowed, cores }),
   forgetProofs: () => invoke("forget_proofs"),
   readProviders: () => invoke("read_providers"),

@@ -257,13 +257,22 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     cores: null,
     automaticCores: 6,
     mostCores: 12,
+    tasks: 1,
+    mostTasks: 4,
     device: empty ? null : { name: "Apple M3 Pro", memory: 24 * 2 ** 30 },
     proofs: empty
       ? []
       : [
-          { device: "Apple M3 Pro", model: "whisper-large-v3-turbo-q5", right: true, card: 900, processor: 4200 },
-          { device: "Apple M3 Pro", model: "whisper-tiny", right: true, card: 420, processor: 310 },
-          { device: "Apple M3 Pro", model: "whisper-base", right: false, card: 510, processor: 560 },
+          {
+            device: "Apple M3 Pro",
+            model: "whisper-large-v3-turbo-q5",
+            right: true,
+            fell: start - 3 * HOUR,
+            card: 900,
+            processor: 4200,
+          },
+          { device: "Apple M3 Pro", model: "whisper-tiny", right: true, fell: null, card: 420, processor: 310 },
+          { device: "Apple M3 Pro", model: "whisper-base", right: false, fell: null, card: 510, processor: 560 },
         ],
   };
   let providers: Provider[] = [
@@ -538,6 +547,9 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       busy: 34,
     }),
     readAcceleration: async () => acceleration,
+    setTasks: async (count) => {
+      acceleration = { ...acceleration, tasks: count };
+    },
     setAcceleration: async (allowed, cores) => {
       acceleration = { ...acceleration, allowed, cores };
     },
