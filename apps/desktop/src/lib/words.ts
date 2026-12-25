@@ -39,6 +39,9 @@ export function makeWords(language: Language, text: Messages, now = () => Date.n
       if (ms === null) return text.media.unknown;
       const seconds = Math.round(ms / 1000);
       if (seconds < 60) return `${seconds}\u00a0s`;
+      if (seconds < 600 && seconds % 60) {
+        return `${Math.floor(seconds / 60)}\u00a0min\u00a0${String(seconds % 60).padStart(2, "0")}\u00a0s`;
+      }
       const minutes = Math.round(seconds / 60);
       if (minutes < 60) return `${minutes}\u00a0min`;
       return `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}\u00a0min`;

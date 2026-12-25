@@ -20,8 +20,9 @@ describe("words", () => {
       "2,1 GB",
       "41 GB",
     ]);
-    expect([38_000, 24 * 60_000, 72 * 60_000, 125 * 60_000].map((ms) => plain(pt.duration(ms)))).toEqual([
+    expect([38_000, 95_000, 24 * 60_000, 72 * 60_000, 125 * 60_000].map((ms) => plain(pt.duration(ms)))).toEqual([
       "38 s",
+      "1 min 35 s",
       "24 min",
       "1 h 12 min",
       "2 h 05 min",
