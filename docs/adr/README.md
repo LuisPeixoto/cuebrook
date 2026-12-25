@@ -7,12 +7,13 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0001](0001-interface-stack.md) | React and TypeScript, with plain CSS and values only from tokens | 1 |
 | [0002](0002-kit-as-a-package.md) | The kit is a package of its own, and the only way to draw | 1 |
 | [0003](0003-the-app-measures-itself.md) | The app measures itself inside the real webview | 1 |
+| [0004](0004-ffmpeg.md) | FFmpeg is built by this project, as a separate LGPL program with no network | 2 |
+| [0005](0005-storage.md) | One SQLite database, working files beside it, originals only read | 2 |
 
 ## Still open
 
 | Question | Decided in |
 |---|---|
-| How FFmpeg ships, and under which licence options | Phase 2, first branch |
 | How the engine processes talk, and which builds of whisper.cpp ship | Phase 3, first branch |
 | Which local model translates with context | Phase 4, first branch, by measurement |
 | Which model finds speakers without asking for an account | Phase 8, first branch, by measurement |

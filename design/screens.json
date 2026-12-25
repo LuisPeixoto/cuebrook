@@ -387,15 +387,9 @@
       "AUD-018",
       "AUD-019",
       "AUD-020",
-      "AUD-021",
-      "AUD-022",
-      "SEG-011"
+      "AUD-022"
     ],
     "stages": [
-      {
-        "phase": 2,
-        "delivers": "The original is never touched"
-      },
       {
         "phase": 3,
         "delivers": "Speech detection"
@@ -473,17 +467,12 @@
       "MOD-032",
       "TAR-022",
       "UIX-004",
-      "SEG-002",
       "SEG-015",
       "HAR-007",
       "HAR-012",
       "HAR-013"
     ],
     "stages": [
-      {
-        "phase": 2,
-        "delivers": "Nothing leaves the computer unless the user asks"
-      },
       {
         "phase": 3,
         "delivers": "Files, engine, model, language, parameters and estimates"
@@ -1450,17 +1439,11 @@
       "MOD-028",
       "MOD-029",
       "MOD-030",
-      "SEG-002",
-      "SEG-003",
       "SEG-004",
       "SEG-009",
       "SEG-015"
     ],
     "stages": [
-      {
-        "phase": 2,
-        "delivers": "No connection without a request"
-      },
       {
         "phase": 3,
         "delivers": "Keys in the system keychain, connection test and what may be sent"

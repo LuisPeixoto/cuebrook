@@ -144,5 +144,5 @@
 
 | Risk | Answer |
 |---|---|
-| Certificates cost money and take time | Asked for at the start of phase 9; without them, 1.0 says plainly that it is not signed |
+| Certificates cost money and take time | Signing is the last piece of work before 1.0; without certificates, 1.0 says plainly that it is not signed |
 | Plugins as a way in | No permission by default, isolation by process, and hostile plugins in the tests |

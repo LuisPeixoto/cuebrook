@@ -19,7 +19,7 @@
 <!-- plan:start -->
 ## Screens
 
-12 new, 11 that grow. Each one follows its picture in `design/screens/`.
+15 new, 8 that grow. Each one follows its picture in `design/screens/`.
 
 | Screen |  | Delivers in this phase | Requirements |
 |---|---|---|---|
@@ -28,15 +28,15 @@
 | [Project](../../design/screens/project.webp) | Grows | Transcripts grouped by media | ENT-023, PRJ-004 |
 | [First run](../../design/screens/first-run.webp) | New | Hardware detection, suggested model, downloads and a sample | TRS-012, MOD-002, MOD-003, MOD-011, MOD-018, MOD-030, UIX-026, HAR-001, HAR-002, HAR-003, HAR-004, HAR-005, HAR-006, HAR-008, HAR-012, HAR-014, DIS-011 |
 | [Import media](../../design/screens/import-media.webp) | Grows | Long files go on to transcription | TRS-019 |
-| [Audio tools](../../design/screens/audio-tools.webp) | Grows | Speech detection | AUD-009 |
-| [New transcription](../../design/screens/new-transcription.webp) | Grows | Files, engine, model, language, parameters and estimates | ENT-022, TRS-001, TRS-002, TRS-003, TRS-004, TRS-005, TRS-006, TRS-007, TRS-008, TRS-009, TRS-010, TRS-011, TRS-012, TRS-013, TRS-014, TRS-015, TRS-016, TRS-017, TRS-018, TRS-019, TRS-020, TRS-021, TRS-022, TRS-023, TRS-029, MOD-011, MOD-030, MOD-032, UIX-004, SEG-015, HAR-007, HAR-012, HAR-013 |
+| [Audio tools](../../design/screens/audio-tools.webp) | New | Speech detection | AUD-009 |
+| [New transcription](../../design/screens/new-transcription.webp) | New | Files, engine, model, language, parameters and estimates | ENT-022, TRS-001, TRS-002, TRS-003, TRS-004, TRS-005, TRS-006, TRS-007, TRS-008, TRS-009, TRS-010, TRS-011, TRS-012, TRS-013, TRS-014, TRS-015, TRS-016, TRS-017, TRS-018, TRS-019, TRS-020, TRS-021, TRS-022, TRS-023, TRS-029, MOD-011, MOD-030, MOD-032, UIX-004, SEG-015, HAR-007, HAR-012, HAR-013 |
 | [Transcription in progress](../../design/screens/transcription-progress.webp) | New | Live progress, text as it arrives, warnings, pause and cancel | TRS-026, TRS-027, TRS-030, TAR-005, TAR-006, TAR-010, TAR-011, TAR-021, UIX-018, HAR-013 |
 | [Transcript editor](../../design/screens/transcript-editor.webp) | New | Read-only transcript with times and confidence by word | TRS-018, TRS-028, GEO-017 |
 | [Export](../../design/screens/export.webp) | New | TXT, SRT, VTT and the clipboard | LEG-035, LEG-036, LEG-039, EXP-001, EXP-004, EXP-005, EXP-012, EXP-016, EXP-018 |
 | [Models](../../design/screens/models.webp) | New | Catalogue, downloads, integrity, versions, licences and imports | TRS-001, TRS-002, TRS-003, TRS-004, TRS-005, TRS-012, MOD-001, MOD-002, MOD-003, MOD-004, MOD-005, MOD-006, MOD-007, MOD-008, MOD-009, MOD-010, MOD-011, MOD-014, MOD-015, MOD-016, MOD-017, MOD-018, MOD-019, MOD-031, UIX-009, HAR-012, HAR-013, HAR-014, DIS-011 |
 | [Model details](../../design/screens/model-details.webp) | New | Languages, hardware, licence, versions and integrity | MOD-004, MOD-006, MOD-007, MOD-008, MOD-009, MOD-010, MOD-014, MOD-031, HAR-009, HAR-010, HAR-011 |
 | [Performance](../../design/screens/benchmark.webp) | New | Speed and errors on this computer | MOD-012, HAR-015, QUA-016 |
-| [Providers](../../design/screens/providers.webp) | Grows | Keys in the system keychain, connection test and what may be sent | TRS-006, TRS-007, TRS-008, TRS-009, TRS-010, MOD-020, MOD-021, MOD-022, MOD-023, MOD-024, MOD-025, MOD-030, SEG-004, SEG-009, SEG-015 |
+| [Providers](../../design/screens/providers.webp) | New | Keys in the system keychain, connection test and what may be sent | TRS-006, TRS-007, TRS-008, TRS-009, TRS-010, MOD-020, MOD-021, MOD-022, MOD-023, MOD-024, MOD-025, MOD-030, SEG-004, SEG-009, SEG-015 |
 | [Tasks](../../design/screens/tasks.webp) | New | Queue, priorities, retries, recovery and resource meters | PLT-010, PLT-011, TAR-001, TAR-002, TAR-003, TAR-004, TAR-005, TAR-006, TAR-007, TAR-010, TAR-011, TAR-012, TAR-013, TAR-014, TAR-015, TAR-016, TAR-017, TAR-018, TAR-021, UIX-010, UIX-018 |
 | [History](../../design/screens/history.webp) | New | Runs and transcripts, with clearing | TAR-009, PRJ-007, UIX-011, SEG-008 |
 | [Settings: performance](../../design/screens/settings-performance.webp) | New | Detected hardware, acceleration, limits and fallback | TAR-008, TAR-012, TAR-013, TAR-014, TAR-015, TAR-016, TAR-017, TAR-018, TAR-019, HAR-001, HAR-002, HAR-003, HAR-004, HAR-005, HAR-006, HAR-007, HAR-008, HAR-009, HAR-010, HAR-011, HAR-013, HAR-016, HAR-017 |

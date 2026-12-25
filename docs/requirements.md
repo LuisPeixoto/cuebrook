@@ -385,7 +385,7 @@ These are first targets. Phase 3 confirms them on a reference computer, and a ch
 | AUD-018 | Show the waveform | Must | [5](phases/05-editor.md) | [Audio tools](../design/screens/audio-tools.webp) |
 | AUD-019 | Measure volume and peaks | Should | [8](phases/08-advanced.md) | [Record audio](../design/screens/record.webp), [Audio tools](../design/screens/audio-tools.webp) |
 | AUD-020 | Choose whether the treatment is applied before the transcription | Must | [8](phases/08-advanced.md) | [Audio tools](../design/screens/audio-tools.webp) |
-| AUD-021 | Always keep the original file | Must | [2](phases/02-foundation.md) | [Audio tools](../design/screens/audio-tools.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
+| AUD-021 | Always keep the original file | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | AUD-022 | Keep a time map between treated and original audio, so subtitles stay in sync after cuts | Must | [8](phases/08-advanced.md) | [Audio tools](../design/screens/audio-tools.webp) |
 
 ## Geopolitics, politics and journalism
@@ -565,8 +565,8 @@ These are first targets. Phase 3 confirms them on a reference computer, and a ch
 | ID | Requirement | Priority | Phase | Screens |
 |---|---|---|---|---|
 | SEG-001 | Process locally by default | Must | [3](phases/03-transcription.md) | [Start](../design/screens/home.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
-| SEG-002 | Never send audio to external servers automatically | Must | [2](phases/02-foundation.md) | [New transcription](../design/screens/new-transcription.webp), [Providers](../design/screens/providers.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Warnings and confirmations](../design/screens/dialogs.webp) |
-| SEG-003 | Open external connections only when asked or configured | Must | [2](phases/02-foundation.md) | [Providers](../design/screens/providers.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Warnings and confirmations](../design/screens/dialogs.webp) |
+| SEG-002 | Never send audio to external servers automatically | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Warnings and confirmations](../design/screens/dialogs.webp) |
+| SEG-003 | Open external connections only when asked or configured | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Warnings and confirmations](../design/screens/dialogs.webp) |
 | SEG-004 | Protect API keys in the secure storage of the operating system | Must | [3](phases/03-transcription.md) | [Providers](../design/screens/providers.webp) |
 | SEG-005 | Offer optional encryption of projects | Could | [10](phases/10-ecosystem.md) | [Project settings](../design/screens/project-settings.webp), [Backup and sharing](../design/screens/backup.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | SEG-006 | Control the permissions to access files | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
@@ -574,7 +574,7 @@ These are first targets. Phase 3 confirms them on a reference computer, and a ch
 | SEG-008 | Let the user clear the history | Should | [3](phases/03-transcription.md) | [History](../design/screens/history.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | SEG-009 | Control which data is sent to the APIs | Must | [3](phases/03-transcription.md) | [Providers](../design/screens/providers.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Warnings and confirmations](../design/screens/dialogs.webp) |
 | SEG-010 | Keep logs free of keys and private content | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp), [Settings: diagnostics](../design/screens/settings-diagnostics.webp) |
-| SEG-011 | Keep the original files | Must | [2](phases/02-foundation.md) | [Project](../design/screens/project.webp), [Audio tools](../design/screens/audio-tools.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
+| SEG-011 | Keep the original files | Must | [2](phases/02-foundation.md) | [Project](../design/screens/project.webp), [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | SEG-012 | Work offline after the models are installed | Must | [3](phases/03-transcription.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | SEG-013 | Collect no telemetry without explicit consent | Must | [2](phases/02-foundation.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
 | SEG-014 | Offer a strict offline mode that blocks every network connection | Must | [3](phases/03-transcription.md) | [Settings: privacy and storage](../design/screens/settings-privacy.webp) |
