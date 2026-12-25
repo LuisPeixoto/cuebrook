@@ -6,6 +6,7 @@ use std::time::Duration;
 use cuebrook_process::{Limits, ProcessError, stream};
 use serde::Deserialize;
 
+use crate::names::context;
 use crate::{Abilities, Engine, EngineError, Heard, Passage, Request, Result};
 
 /// Two days: a slow computer with a large model and a long file is slow, and not broken.
@@ -70,8 +71,9 @@ impl Worker {
         if let Some(language) = &request.language {
             add("--language", language.clone());
         }
-        if !request.prompt.is_empty() {
-            add("--prompt", request.prompt.clone());
+        let context = context(&request.prompt, request.language.as_deref());
+        if !context.is_empty() {
+            add("--prompt", context);
         }
         if let Some(voice) = &request.voice {
             list.extend(["--voice".into(), voice.clone().into()]);
