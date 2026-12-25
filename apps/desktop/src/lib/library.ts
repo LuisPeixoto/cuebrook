@@ -152,7 +152,9 @@ export interface Task {
   problem: string | null;
   interrupted: boolean;
   hidden: boolean;
+  forgotten: boolean;
   created: number;
+  started: number | null;
   finished: number | null;
   /** Up to where the text is saved, in milliseconds. */ saved: number;
   name: string;
@@ -313,6 +315,11 @@ export interface Library {
   retryTask(id: string): Promise<void>;
   prioritizeTask(id: string, priority: number): Promise<void>;
   hideFinished(): Promise<void>;
+  /** Clears the history. The transcripts stay. */
+  forgetFinished(): Promise<void>;
+  /** Says whether a place was chosen. */
+  saveTable(name: string, text: string): Promise<boolean>;
+  notify(title: string, body: string): Promise<void>;
   readTranscript(id: string): Promise<Transcript>;
   readText(id: string, format: TextFormat, times: boolean): Promise<string>;
   exportText(id: string, format: TextFormat, times: boolean, title: string): Promise<boolean>;
@@ -382,6 +389,9 @@ const core: Omit<Library, "listen"> = {
   retryTask: (id) => invoke("retry_task", { id }),
   prioritizeTask: (id, priority) => invoke("prioritize_task", { id, priority }),
   hideFinished: () => invoke("hide_finished"),
+  forgetFinished: () => invoke("forget_finished"),
+  saveTable: (name, text) => invoke("save_table", { name, text }),
+  notify: (title, body) => invoke("notify", { title, body }),
   readTranscript: (id) => invoke("read_transcript", { id }),
   readText: (id, format, times) => invoke("read_text", { id, format, times }),
   exportText: (id, format, times, title) => invoke("export_text", { id, format, times, title }),

@@ -7,6 +7,9 @@ export const choices = {
   language: ["pt-BR", "en"],
   startup: ["home", "last"],
   offline: ["no", "yes"],
+  /** Notices of the system, when the window is not in front. */
+  notifyDone: ["yes", "no"],
+  notifyFailed: ["yes", "no"],
   /** Whether the first run was seen, to the end or not. */
   welcomed: ["no", "yes"],
 } as const;
@@ -16,6 +19,8 @@ export type Settings = { [K in keyof typeof choices]: (typeof choices)[K][number
   lastProject?: string;
   /** The model of every new transcription. Without one, the suggestion for this computer. */
   model?: string;
+  /** When the notices were last marked as read. */
+  seen?: number;
 };
 export type Language = Settings["language"];
 
@@ -27,6 +32,8 @@ export const defaults: Settings = {
   language: "pt-BR",
   startup: "home",
   offline: "no",
+  notifyDone: "yes",
+  notifyFailed: "yes",
   welcomed: "no",
 };
 
@@ -42,6 +49,7 @@ export function readSettings(data: unknown): Settings {
     settings.lastProject = source.lastProject;
   }
   if (typeof source.model === "string" && source.model.length <= 200) settings.model = source.model;
+  if (typeof source.seen === "number" && Number.isFinite(source.seen)) settings.seen = source.seen;
   return settings;
 }
 

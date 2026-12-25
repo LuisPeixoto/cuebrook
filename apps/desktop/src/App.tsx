@@ -1,4 +1,4 @@
-import { AppShell, Button, Loading, Notice, useUiText } from "@cuebrook/ui";
+import { AppShell, Button, Loading, Notice, useUiText, IconButton } from "@cuebrook/ui";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { backend } from "./lib/backend.ts";
 import { TextProvider, useText } from "./lib/i18n/index.tsx";
@@ -6,6 +6,7 @@ import { problemOf, type Library, type LibraryState, type Problem as LibraryProb
 import { go, hrefOf, parseRoute, useAddress, type Route } from "./lib/router.ts";
 import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
 import { LibraryProvider, useDesk, useLibraryEvent, useRead } from "./lib/use-library.tsx";
+import { History } from "./views/History.tsx";
 import { Home } from "./views/Home.tsx";
 import { Models } from "./views/Models.tsx";
 import { NewTranscription } from "./views/NewTranscription.tsx";
@@ -14,6 +15,7 @@ import { Welcome } from "./views/Welcome.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
 import { Project } from "./views/Project.tsx";
+import { Notices, useNotices } from "./views/Notices.tsx";
 import { Providers } from "./views/Providers.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { ProjectSettings } from "./views/ProjectSettings.tsx";
@@ -73,7 +75,7 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
         {route.page === "welcome" ? (
           <Welcome settings={settings} onChange={change} />
         ) : (
-          <Frame route={route}>
+          <Frame route={route} settings={settings}>
             {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
             <Failure />
             <Page route={route} settings={settings} onChange={change} />
@@ -105,6 +107,8 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "home" && <Home />}
       {route.page === "models" && <Models settings={settings} onChange={onChange} />}
       {route.page === "providers" && <Providers />}
+      {route.page === "history" && <History />}
+      {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
       {route.page === "tasks" && <Tasks />}
       {route.page === "transcribe" && <NewTranscription query={route.query} settings={settings} />}
       {route.page === "task" && <Transcript key={route.task} id={route.task} />}
@@ -190,7 +194,7 @@ function SettingsTrouble({ trouble, onClose }: { trouble: Problem; onClose: () =
   );
 }
 
-function Frame({ route, children }: { route: Route; children: ReactNode }) {
+function Frame({ route, settings, children }: { route: Route; settings: Settings; children: ReactNode }) {
   const text = useText();
   const kit = useUiText();
   const [over, setOver] = useState(false);
@@ -200,6 +204,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const services = useRead((library) => library.readProviders(), "providers").value;
   const outside = tasks?.find((task) => task.state === "running" && task.service)?.service;
   const sending = outside && (services?.find((one) => one.id === outside)?.name || text.providers.compatible);
+  const fresh = useNotices(tasks, settings);
   const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
   const active = {
     home: "home",
@@ -207,6 +212,8 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
     providers: "providers",
     tasks: "tasks",
     task: "tasks",
+    history: "history",
+    notices: "home",
     settings: "settings",
   }[route.page as string];
   const project = "project" in route ? route.project : undefined;
@@ -225,6 +232,8 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
     welcome: () => text.nav.home,
     models: () => text.nav.models,
     providers: () => text.nav.providers,
+    history: () => text.nav.history,
+    notices: () => text.notices.title,
     tasks: () => text.nav.tasks,
     transcribe: () => text.transcribe.title,
     task: () => text.nav.tasks,
@@ -241,6 +250,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
         { id: "models", label: text.nav.models, icon: "cube", href: hrefOf({ page: "models" }) },
         { id: "providers", label: text.nav.providers, icon: "key", href: hrefOf({ page: "providers" }) },
         { id: "tasks", label: text.nav.tasks, icon: "list", href: hrefOf({ page: "tasks" }), badge: busy },
+        { id: "history", label: text.nav.history, icon: "clock", href: hrefOf({ page: "history" }) },
         {
           id: "settings",
           label: text.nav.settings,
@@ -249,6 +259,14 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
         },
       ]}
       active={active ?? "projects"}
+      tools={
+        <IconButton
+          icon="bell"
+          label={text.notices.title}
+          count={fresh || undefined}
+          onClick={() => go({ page: "notices" })}
+        />
+      }
       external={sending || undefined}
       connected={Object.keys(live.models).length ? text.models.connected : undefined}
       compact={project !== undefined}

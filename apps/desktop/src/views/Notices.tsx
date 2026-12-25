@@ -1,0 +1,152 @@
+import { Button, EmptyState, fill, Notice, PageHeader, Panel, Toggle } from "@cuebrook/ui";
+import { useEffect, useRef } from "react";
+import { Reading, Ready, sentenceOf } from "../App.tsx";
+import { useText } from "../lib/i18n/index.tsx";
+import type { Task } from "../lib/library.ts";
+import { hrefOf } from "../lib/router.ts";
+import type { Settings } from "../lib/settings.ts";
+import { useDesk, useRead } from "../lib/use-library.tsx";
+import { useWords } from "../lib/words.ts";
+
+type Choice = { settings: Settings; onChange: (part: Partial<Settings>) => void };
+
+/** What ended and the user did not ask to end. */
+const noticesOf = (tasks: Task[]) =>
+  tasks
+    .filter((task) => !task.forgotten && task.finished && (task.state === "done" || task.state === "failed"))
+    .sort((a, b) => b.finished! - a.finished!);
+
+function useSentence() {
+  const text = useText();
+  const t = text.notices;
+  const words = useWords();
+  return (task: Task) =>
+    task.state === "done"
+      ? { title: t.done, body: fill(t.doneBody, { name: task.name, duration: words.duration(task.duration) }) }
+      : {
+          title: t.failed,
+          body: fill(t.failedBody, {
+            name: task.name,
+            problem: sentenceOf({ code: task.problem ?? "unexpected" }, text.failures),
+          }),
+        };
+}
+
+/** Tells the system about what ends while the window is not in front. Returns how many were not read. */
+export function useNotices(tasks: Task[] | undefined, settings: Settings): number {
+  const { library } = useDesk();
+  const sentence = useSentence();
+  const before = useRef<Map<string, Task["state"]>>(undefined);
+  useEffect(() => {
+    if (!tasks) return;
+    // The first reading is what was already there, and not news.
+    const known = before.current;
+    before.current = new Map(tasks.map((task) => [task.id, task.state]));
+    if (!known || document.hasFocus()) return;
+    for (const task of noticesOf(tasks)) {
+      const wanted = task.state === "done" ? settings.notifyDone : settings.notifyFailed;
+      if (known.get(task.id) === task.state || wanted === "no") continue;
+      const { title, body } = sentence(task);
+      library.notify(title, body).catch(() => {});
+    }
+  });
+  return noticesOf(tasks ?? []).filter((task) => task.finished! > (settings.seen ?? 0)).length;
+}
+
+export function Notices({ settings, onChange }: Choice) {
+  const text = useText();
+  const t = text.notices;
+  const words = useWords();
+  const sentence = useSentence();
+  const { library, run } = useDesk();
+  const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
+  if (!value) return <Reading problem={problem} />;
+  const all = noticesOf(value);
+  const fresh = all.filter((task) => task.finished! > (settings.seen ?? 0)).length;
+  const today = new Date().setHours(0, 0, 0, 0);
+  const groups = [
+    { title: t.today, tasks: all.filter((task) => task.finished! >= today) },
+    // The history has the rest.
+    { title: t.before, tasks: all.filter((task) => task.finished! < today).slice(0, 30) },
+  ];
+  return (
+    <>
+      <PageHeader
+        title={t.title}
+        description={fresh ? fill(t.news, { count: fresh }) : t.noNews}
+        actions={
+          fresh > 0 && (
+            <Button onClick={() => onChange({ seen: Math.max(all[0].finished!, Date.now()) })}>{t.read}</Button>
+          )
+        }
+      />
+      <div className="with-side">
+        <div className="stack">
+          {!all.length && (
+            <EmptyState
+              title={t.empty}
+              actions={
+                <Button variant="primary" icon="plus" href={hrefOf({ page: "transcribe" })}>
+                  {text.transcribe.title}
+                </Button>
+              }
+            >
+              {t.emptyBody}
+            </EmptyState>
+          )}
+          {groups.map(
+            ({ title, tasks }) =>
+              tasks.length > 0 && (
+                <Panel key={title} title={title}>
+                  {tasks.map((task) => {
+                    const { title, body } = sentence(task);
+                    const page = hrefOf({ page: "task", task: task.id });
+                    return (
+                      <Notice
+                        key={task.id}
+                        tone={task.state === "done" ? "positive" : "negative"}
+                        title={title}
+                        actions={
+                          task.state === "done" ? (
+                            <Button href={page}>{t.open}</Button>
+                          ) : (
+                            <>
+                              <Button onClick={() => run(() => library.retryTask(task.id))}>{text.task.retry}</Button>
+                              <Button href={page}>{t.details}</Button>
+                            </>
+                          )
+                        }
+                      >
+                        {body} {task.state === "failed" && task.saved > 0 && t.saved} {words.when(task.finished!)}
+                      </Notice>
+                    );
+                  })}
+                </Panel>
+              ),
+          )}
+        </div>
+        <NoticeChoice settings={settings} onChange={onChange} />
+      </div>
+      <Ready />
+    </>
+  );
+}
+
+export function NoticeChoice({ settings, onChange }: Choice) {
+  const t = useText().notices;
+  return (
+    <Panel title={t.system}>
+      <Toggle
+        label={t.onDone}
+        checked={settings.notifyDone === "yes"}
+        onChange={(on) => onChange({ notifyDone: on ? "yes" : "no" })}
+      />
+      <Toggle
+        label={t.onFailed}
+        checked={settings.notifyFailed === "yes"}
+        onChange={(on) => onChange({ notifyFailed: on ? "yes" : "no" })}
+      />
+      <p className="quiet text-small">{t.systemHint}</p>
+    </Panel>
+  );
+}
