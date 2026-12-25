@@ -90,18 +90,27 @@ jobs:
       - name: It remembers what was chosen, on Linux
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
+      - name: It imports every format and survives being killed, on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on macOS
         if: runner.os == 'macOS'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
       - name: It remembers what was chosen, on macOS
         if: runner.os == 'macOS'
         run: node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
+      - name: It imports every format and survives being killed, on macOS
+        if: runner.os == 'macOS'
+        run: node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on Windows
         if: runner.os == 'Windows'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook.exe
       - name: It remembers what was chosen, on Windows
         if: runner.os == 'Windows'
         run: node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook.exe
+      - name: It imports every format and survives being killed, on Windows
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/import-check.mjs target/debug/cuebrook.exe
 
   browser:
     name: Access and likeness

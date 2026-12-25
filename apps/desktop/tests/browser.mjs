@@ -1,5 +1,5 @@
 // What the browser tests share: the built interface served locally, and one Chrome to open it.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -7,7 +7,23 @@ import { preview } from "vite";
 
 export const here = dirname(fileURLToPath(import.meta.url));
 export const root = resolve(here, "../../..");
-export const sections = ["general", "components", "about"];
+const sample = readFileSync(resolve(here, "../src/lib/sample-ids.ts"), "utf8").match(/[0-9a-f]{8}-[0-9a-f-]{27}/g);
+export const [project, emptyProject] = sample;
+/** The same pages the app measures in itself (src/lib/checked-views.ts). */
+export const pages = [
+  "/home",
+  "/home?empty=1",
+  "/projects",
+  "/projects?shelf=bin",
+  `/project/${project}`,
+  `/project/${emptyProject}`,
+  `/project/${project}/settings`,
+  `/project/${project}/import`,
+  "/import",
+  "/import?empty=1",
+  ...["general", "privacy", "diagnostics", "components", "about"].map((section) => `/settings/${section}`),
+];
+export const withQuery = (page, query) => `${page}${page.includes("?") ? "&" : "?"}${query}`;
 
 export async function start() {
   if (!existsSync(resolve(here, "../dist/index.html"))) throw new Error("Build the interface first: npm run build");
