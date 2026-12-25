@@ -9,3 +9,4 @@ package-lock.json
 apps/desktop/src-tauri
 design-system/src/tokens.css
 .github
+crates/cuebrook-media/tests/fixtures/

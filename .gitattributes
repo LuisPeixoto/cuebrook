@@ -5,4 +5,5 @@
 *.woff2 binary
 *.icns binary
 *.ico binary
+crates/cuebrook-media/tests/fixtures/* binary
 design/screens/*.html linguist-documentation
