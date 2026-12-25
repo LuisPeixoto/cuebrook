@@ -3,6 +3,7 @@
 mod commands;
 mod self_check;
 mod settings;
+mod speech;
 
 use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
 
@@ -83,7 +84,26 @@ pub fn run() {
             commands::check_library,
             commands::read_report,
             commands::save_report,
-            commands::open_folder
+            commands::open_folder,
+            speech::read_models,
+            speech::download_model,
+            speech::stop_download,
+            speech::remove_model,
+            speech::verify_model,
+            speech::import_model,
+            speech::set_offline,
+            speech::read_hardware,
+            speech::read_tasks,
+            speech::transcribe,
+            speech::pause_task,
+            speech::resume_task,
+            speech::cancel_task,
+            speech::retry_task,
+            speech::prioritize_task,
+            speech::hide_finished,
+            speech::read_transcript,
+            speech::read_text,
+            speech::export_text
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {

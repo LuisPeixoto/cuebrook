@@ -20,6 +20,8 @@ CREATE TABLE tasks (
   tries INTEGER NOT NULL DEFAULT 0,
   problem TEXT,
   interrupted INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0, 1)),
+  -- Taken out of the list of tasks. What it heard stays.
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
   created INTEGER NOT NULL,
   started INTEGER,
   finished INTEGER

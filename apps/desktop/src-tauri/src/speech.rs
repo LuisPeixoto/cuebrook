@@ -1,0 +1,177 @@
+//! What the interface may ask about models, tasks and transcripts. As in `commands`, the rules are in `cuebrook-library`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use cuebrook_core::{MediaId, TaskId};
+use cuebrook_library::{
+    Event, Format, Hardware, Journal, Local, Models, ModelsView, Options, Problem, Result, TaskView, Transcript,
+    hardware,
+};
+use tauri::path::BaseDirectory;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::commands::Desk;
+use crate::settings;
+
+type Rack<'a> = State<'a, Arc<Models>>;
+
+/// One at a time until the settings of performance arrive: two transcriptions share the same cores, and none ends sooner.
+const TASKS: usize = 1;
+
+pub fn open_models<R: Runtime>(app: &AppHandle<R>, journal: Arc<Journal>) -> Arc<Models> {
+    let dir = settings::data_dir().unwrap_or_else(std::env::temp_dir).join("models");
+    let handle = app.clone();
+    let models = Arc::new(Models::new(&dir, journal, move |event: Event| drop(handle.emit("cuebrook", event))));
+    app.manage(Arc::clone(&models));
+    models
+}
+
+/// The programs and the files that ship with the app.
+pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>) -> Arc<Local> {
+    let beside = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.to_owned())).unwrap_or_default();
+    let program = beside.join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
+    let voice = app.path().resolve("voice.bin", BaseDirectory::Resource).unwrap_or_default();
+    Arc::new(Local { models, program, voice })
+}
+
+#[tauri::command(async)]
+pub fn read_models(models: Rack) -> Result<ModelsView> {
+    models.view()
+}
+
+#[tauri::command(async)]
+pub fn download_model(models: Rack, id: &str) -> Result<()> {
+    models.download(id)
+}
+
+#[tauri::command(async)]
+pub fn stop_download(models: Rack, id: &str) {
+    models.stop(id);
+}
+
+#[tauri::command(async)]
+pub fn remove_model(models: Rack, id: &str) -> Result<()> {
+    models.remove(id)
+}
+
+#[tauri::command(async)]
+pub fn verify_model(models: Rack, id: &str) -> Result<bool> {
+    models.verify(id)
+}
+
+/// Copies a model that the user chooses in the window of the system.
+#[tauri::command(async)]
+pub fn import_model<R: Runtime>(app: AppHandle<R>, models: Rack, title: String) -> Result<bool> {
+    let chosen = app.dialog().file().set_title(title).add_filter("Whisper", &["bin"]).blocking_pick_file();
+    let Some(path) = chosen.and_then(|path| path.into_path().ok()) else { return Ok(false) };
+    models.import(&path).map(|_| true)
+}
+
+#[tauri::command(async)]
+pub fn set_offline(models: Rack, offline: bool) {
+    models.set_offline(offline);
+}
+
+#[tauri::command(async)]
+pub fn read_hardware() -> Hardware {
+    hardware()
+}
+
+#[tauri::command(async)]
+pub fn read_tasks(shelf: Desk) -> Result<Vec<TaskView>> {
+    shelf.get()?.task_views()
+}
+
+#[tauri::command(async)]
+pub fn transcribe(shelf: Desk, media: Vec<MediaId>, options: Options, priority: i64) -> Result<Vec<TaskId>> {
+    shelf.get()?.transcribe(&media, &options, priority)
+}
+
+#[tauri::command(async)]
+pub fn pause_task(shelf: Desk, id: TaskId) -> Result<()> {
+    shelf.get()?.pause_task(id)
+}
+
+#[tauri::command(async)]
+pub fn resume_task(shelf: Desk, id: TaskId) -> Result<()> {
+    shelf.get()?.resume_task(id)
+}
+
+#[tauri::command(async)]
+pub fn cancel_task(shelf: Desk, id: TaskId) -> Result<()> {
+    shelf.get()?.cancel_task(id)
+}
+
+#[tauri::command(async)]
+pub fn retry_task(shelf: Desk, id: TaskId) -> Result<()> {
+    shelf.get()?.retry_task(id)
+}
+
+#[tauri::command(async)]
+pub fn prioritize_task(shelf: Desk, id: TaskId, priority: i64) -> Result<()> {
+    shelf.get()?.prioritize_task(id, priority)
+}
+
+#[tauri::command(async)]
+pub fn hide_finished(shelf: Desk) -> Result<()> {
+    shelf.get()?.hide_finished()
+}
+
+#[tauri::command(async)]
+pub fn read_transcript(shelf: Desk, id: TaskId) -> Result<Transcript> {
+    shelf.get()?.transcript(id)
+}
+
+/// The text to copy. The window puts it in the clipboard.
+#[tauri::command(async)]
+pub fn read_text(shelf: Desk, id: TaskId, format: Format, times: bool) -> Result<String> {
+    shelf.get()?.text_of(id, format, times)
+}
+
+/// Saves the text where the user says. Says whether a place was chosen.
+#[tauri::command(async)]
+pub fn export_text<R: Runtime>(
+    app: AppHandle<R>,
+    shelf: Desk,
+    id: TaskId,
+    format: Format,
+    times: bool,
+    title: String,
+) -> Result<bool> {
+    let library = shelf.get()?;
+    let name = library.transcript(id)?.task.name;
+    // These characters are not allowed in a name on Windows, and a slash is a folder everywhere.
+    let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ");
+    let extension = format.extension();
+    let path: Option<PathBuf> = match crate::self_check::chosen_files() {
+        Some(files) => files.first().map(|dir| dir.with_file_name(format!("exported.{extension}"))),
+        None => app
+            .dialog()
+            .file()
+            .set_title(title)
+            .set_file_name(format!("{name}.{extension}"))
+            .add_filter(extension.to_uppercase(), &[extension])
+            .blocking_save_file()
+            .and_then(|path| path.into_path().ok()),
+    };
+    let Some(path) = path else { return Ok(false) };
+    library.export(id, format, times, &path).map(|()| true)
+}
+
+/// Gives the library an engine. Without one, tasks wait, and everything else works.
+pub fn start_queue<R: Runtime>(app: &AppHandle<R>, library: &mut cuebrook_library::Library, models: Arc<Models>) {
+    match library.start_queue(engines(app, models), TASKS) {
+        Ok(()) | Err(Problem::ToolsMissing) => {}
+        Err(problem) => eprintln!("The queue did not start: {problem}"),
+    }
+}
+
+/// The library is opened again after a backup takes its place, and the models are the same.
+pub fn models_of<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Arc<Models> {
+    match app.try_state::<Arc<Models>>() {
+        Some(models) => Arc::clone(&models),
+        None => open_models(app, Arc::clone(journal)),
+    }
+}

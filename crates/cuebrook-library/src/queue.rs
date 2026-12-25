@@ -334,6 +334,18 @@ impl Library {
         Ok(())
     }
 
+    pub fn prioritize_task(&self, id: TaskId, priority: i64) -> Result<()> {
+        self.store().set_priority(id, priority)?;
+        (self.tell)(Event::Tasks);
+        Ok(())
+    }
+
+    pub fn hide_finished(&self) -> Result<()> {
+        self.store().hide_finished()?;
+        (self.tell)(Event::Tasks);
+        Ok(())
+    }
+
     /// An engine that was told to stop takes a moment. Going on before it leaves would have two of them on the same text.
     fn wait_for(&self, id: TaskId) {
         let Some(queue) = &self.queue else { return };
