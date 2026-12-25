@@ -35,7 +35,8 @@ if [ "$found" != "$sha256" ]; then
   exit 1
 fi
 
-build="$work/build-$name-$target"
+# Short, because the shaders are built by a project inside a project, and Windows stops at 260 characters.
+build="$work/${card:-cpu}"
 rm -rf "$build"
 mkdir -p "$build/source"
 tar -xzf "$archive" -C "$build/source" --strip-components=1
