@@ -21,7 +21,7 @@ runs:
     # The same program for video cards. Only Windows and Linux need it: on Apple silicon the first one already uses the card.
     - if: runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get install -y libvulkan1
+      run: sudo apt-get install -y libvulkan-dev
     - id: vulkan
       if: runner.os != 'macOS'
       uses: actions/cache@v4
@@ -33,5 +33,6 @@ runs:
       run: |
         VULKAN_SDK="$(tools/get-vulkan.sh)"
         export VULKAN_SDK CMAKE_PREFIX_PATH="$VULKAN_SDK"
+        if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WORKER_WORK=/d/w; fi
         tools/build-worker.sh ${{ inputs.target }} vulkan
         ls -l apps/desktop/src-tauri/binaries
