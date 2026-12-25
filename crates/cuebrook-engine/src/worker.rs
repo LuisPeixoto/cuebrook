@@ -73,6 +73,9 @@ impl Worker {
         if !request.prompt.is_empty() {
             add("--prompt", request.prompt.clone());
         }
+        if let Some(voice) = &request.voice {
+            list.extend(["--voice".into(), voice.clone().into()]);
+        }
         if self.gpu {
             list.push("--gpu".into());
         }
@@ -115,6 +118,7 @@ impl Reader {
                 self.problem = Some(match code.as_str() {
                     "model" => EngineError::Model,
                     "audio" => EngineError::Audio,
+                    "voice" => EngineError::Voice,
                     "language" => EngineError::Language,
                     "memory" => EngineError::Memory,
                     "inference" => EngineError::Unexpected("inference"),

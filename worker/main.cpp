@@ -56,9 +56,41 @@ struct Word {
 };
 
 struct Job {
-    int64_t offset;
+    /// Where the piece that is being transcribed starts and ends in the file.
+    int64_t offset, end;
+    /// The samples already done and all of them, for a progress that only grows.
+    size_t done = 0, piece = 0, total = 1;
     int said = -1;
 };
+
+struct Span {
+    size_t from, to;
+};
+
+/// Where someone speaks. Silences shorter than three seconds stay inside: the model works on thirty seconds at a time, and many small
+/// pieces cost more than a little silence.
+static bool speech(const std::string &model, const std::vector<float> &samples, int threads, std::vector<Span> &spans) {
+    whisper_vad_context_params how = whisper_vad_default_context_params();
+    how.n_threads = threads;
+    whisper_vad_context *ctx = whisper_vad_init_from_file_with_params(model.c_str(), how);
+    if (!ctx) return false;
+    whisper_vad_params params = whisper_vad_default_params();
+    params.speech_pad_ms = 200;
+    whisper_vad_segments *found = whisper_vad_segments_from_samples(ctx, params, samples.data(), int(samples.size()));
+    const bool good = found != nullptr;
+    const size_t gap = 3 * WHISPER_SAMPLE_RATE;
+    for (int i = 0; good && i < whisper_vad_segments_n_segments(found); i++) {
+        // Hundredths of a second.
+        const auto at = [&](float t) { return std::min(samples.size(), size_t(std::max(0.0f, t)) * WHISPER_SAMPLE_RATE / 100); };
+        const Span span{at(whisper_vad_segments_get_segment_t0(found, i)), at(whisper_vad_segments_get_segment_t1(found, i))};
+        if (span.to <= span.from) continue;
+        if (!spans.empty() && span.from < spans.back().to + gap) spans.back().to = std::max(spans.back().to, span.to);
+        else spans.push_back(span);
+    }
+    if (good) whisper_vad_free_segments(found);
+    whisper_vad_free(ctx);
+    return good;
+}
 
 static std::string number(float value) {
     char text[32];
@@ -87,7 +119,7 @@ static void on_passage(whisper_context *ctx, whisper_state *state, int fresh, vo
             word.count++;
         }
         // The library counts in hundredths of a second.
-        const auto at = [&](int64_t t) { return std::to_string(job.offset + std::max<int64_t>(0, t) * 10); };
+        const auto at = [&](int64_t t) { return std::to_string(std::min(job.end, job.offset + std::max<int64_t>(0, t) * 10)); };
         std::string line = "{\"kind\":\"passage\",\"from\":" + at(whisper_full_get_segment_t0_from_state(state, i)) +
             ",\"to\":" + at(whisper_full_get_segment_t1_from_state(state, i)) +
             ",\"silence\":" + number(whisper_full_get_segment_no_speech_prob_from_state(state, i)) +
@@ -102,9 +134,11 @@ static void on_passage(whisper_context *ctx, whisper_state *state, int fresh, vo
 
 static void on_progress(whisper_context *, whisper_state *, int percent, void *data) {
     Job &job = *static_cast<Job *>(data);
-    if (percent == job.said) return;
-    job.said = percent;
-    put("{\"kind\":\"progress\",\"percent\":" + std::to_string(std::min(100, std::max(0, percent))) + "}");
+    const double inside = double(job.piece) * std::min(100, std::max(0, percent)) / 100;
+    const int all = int(100 * (double(job.done) + inside) / double(job.total));
+    if (all <= job.said) return;
+    job.said = all;
+    put("{\"kind\":\"progress\",\"percent\":" + std::to_string(all) + "}");
 }
 
 static FILE *open_file(const std::string &path) {
@@ -119,7 +153,7 @@ static FILE *open_file(const std::string &path) {
 }
 
 static int run(const std::vector<std::string> &list) {
-    std::string model, audio, language = "auto", prompt;
+    std::string model, audio, voice, language = "auto", prompt;
     int threads = 4, beam = 5;
     int64_t offset = 0;
     bool gpu = false;
@@ -130,6 +164,7 @@ static int run(const std::vector<std::string> &list) {
         const std::string &value = list[++i];
         if (name == "--model") model = value;
         else if (name == "--audio") audio = value;
+        else if (name == "--voice") voice = value;
         else if (name == "--language") language = value;
         else if (name == "--prompt") prompt = value;
         else if (name == "--threads") threads = std::atoi(value.c_str());
@@ -167,7 +202,6 @@ static int run(const std::vector<std::string> &list) {
         return 0;
     }
 
-    Job job{offset};
     whisper_full_params params = whisper_full_default_params(beam > 1 ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
     params.n_threads = std::min(64, std::max(1, threads));
     params.beam_search.beam_size = std::min(8, std::max(1, beam));
@@ -176,14 +210,39 @@ static int run(const std::vector<std::string> &list) {
     params.token_timestamps = true;
     params.print_progress = params.print_realtime = params.print_timestamps = params.print_special = false;
     params.new_segment_callback = on_passage;
-    params.new_segment_callback_user_data = &job;
     params.progress_callback = on_progress;
-    params.progress_callback_user_data = &job;
-    const int answer = whisper_full(ctx, params, samples.data(), int(samples.size()));
-    const std::string found = answer == 0 ? whisper_lang_str(whisper_full_lang_id(ctx)) : "";
+
+    std::vector<Span> spans;
+    if (voice.empty()) spans.push_back({0, samples.size()});
+    else if (!speech(voice, samples, params.n_threads, spans)) {
+        whisper_free(ctx);
+        return fail("voice");
+    }
+    Job job{0, 0};
+    job.total = 0;
+    for (const Span &span : spans) job.total += span.to - span.from;
+    params.new_segment_callback_user_data = params.progress_callback_user_data = &job;
+    // The language found in the first piece is the one of the others: a cough is not a change of language.
+    std::string found;
+    int answer = 0;
+    for (const Span &span : spans) {
+        job.offset = offset + int64_t(span.from / 16);
+        job.end = offset + int64_t(span.to / 16);
+        job.piece = span.to - span.from;
+        // The library refuses less than a tenth of a second.
+        if (job.piece >= 1600) {
+            answer = whisper_full(ctx, params, samples.data() + span.from, int(job.piece));
+            if (answer != 0) break;
+            if (found.empty()) {
+                found = whisper_lang_str(whisper_full_lang_id(ctx));
+                params.language = found.c_str();
+            }
+        }
+        job.done += job.piece;
+    }
     whisper_free(ctx);
     if (answer != 0) return fail("inference");
-    put("{\"kind\":\"end\",\"language\":" + quoted(found) + "}");
+    put("{\"kind\":\"end\",\"language\":" + (found.empty() ? "null" : quoted(found)) + "}");
     return 0;
 }
 
