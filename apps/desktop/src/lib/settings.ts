@@ -6,11 +6,14 @@ export const choices = {
   motion: ["system", "reduced"],
   language: ["pt-BR", "en"],
   startup: ["home", "last"],
+  offline: ["no", "yes"],
 } as const;
 
 export type Settings = { [K in keyof typeof choices]: (typeof choices)[K][number] } & {
   /** The project that was open, to go back to it. */
   lastProject?: string;
+  /** The model of every new transcription. Without one, the suggestion for this computer. */
+  model?: string;
 };
 export type Language = Settings["language"];
 
@@ -21,6 +24,7 @@ export const defaults: Settings = {
   motion: "system",
   language: "pt-BR",
   startup: "home",
+  offline: "no",
 };
 
 /** Keeps the values it knows and gives the default for the rest. */
@@ -34,6 +38,7 @@ export function readSettings(data: unknown): Settings {
   if (typeof source.lastProject === "string" && /^[0-9a-f-]{36}$/.test(source.lastProject)) {
     settings.lastProject = source.lastProject;
   }
+  if (typeof source.model === "string" && source.model.length <= 200) settings.model = source.model;
   return settings;
 }
 

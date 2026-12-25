@@ -7,6 +7,10 @@ import { go, hrefOf, parseRoute, useAddress, type Route } from "./lib/router.ts"
 import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
 import { LibraryProvider, useDesk, useLibraryEvent, useRead } from "./lib/use-library.tsx";
 import { Home } from "./views/Home.tsx";
+import { Models } from "./views/Models.tsx";
+import { NewTranscription } from "./views/NewTranscription.tsx";
+import { Tasks } from "./views/Tasks.tsx";
+import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
 import { Project } from "./views/Project.tsx";
 import { Projects } from "./views/Projects.tsx";
@@ -40,6 +44,11 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
 
   // Without the right title bar the app still works, so a system that refuses is only noted.
   useEffect(() => void backend.setWindowTheme(theme).catch(console.error), [theme]);
+
+  // The core starts with the door open and nothing goes through it by itself, so there is no moment of doubt.
+  const { offline } = saved;
+  const { library } = props;
+  useEffect(() => void library.setOffline(offline === "yes").catch(console.error), [library, offline]);
 
   const change = (part: Partial<Settings>) => {
     const next = { ...saved, ...part };
@@ -88,6 +97,10 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
     <>
       {!state.value.hasTools && <NoTools />}
       {route.page === "home" && <Home />}
+      {route.page === "models" && <Models settings={settings} onChange={onChange} />}
+      {route.page === "tasks" && <Tasks />}
+      {route.page === "transcribe" && <NewTranscription query={route.query} settings={settings} />}
+      {route.page === "task" && <Transcript key={route.task} id={route.task} />}
       {route.page === "projects" && <Projects query={route.query} />}
       {route.page === "import" && <Import key={route.project} project={route.project} />}
       {route.page === "project" && <Project key={route.project} id={route.project} query={route.query} />}
@@ -174,7 +187,12 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const text = useText();
   const kit = useUiText();
   const [over, setOver] = useState(false);
-  const { run } = useDesk();
+  const { run, live } = useDesk();
+  const tasks = useRead((library) => library.readTasks(), "tasks", "tasks").value;
+  const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
+  const active = { home: "home", models: "models", tasks: "tasks", task: "tasks", settings: "settings" }[
+    route.page as string
+  ];
   const project = "project" in route ? route.project : undefined;
   const library = useRead((library) => library.read(), "library").value;
   useLibraryEvent((event) => {
@@ -188,6 +206,10 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const where = {
     home: () => text.nav.home,
     projects: () => text.nav.projects,
+    models: () => text.nav.models,
+    tasks: () => text.nav.tasks,
+    transcribe: () => text.transcribe.title,
+    task: () => text.nav.tasks,
     import: () => (one ? `${folder} / ${one.name}` : text.importing.title),
     project: () => (one ? `${folder} / ${one.name}` : text.nav.projects),
     "project-settings": () => (one ? `${folder} / ${one.name}` : text.nav.projects),
@@ -198,6 +220,8 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
       nav={[
         { id: "home", label: text.nav.home, icon: "home", href: hrefOf({ page: "home" }) },
         { id: "projects", label: text.nav.projects, icon: "folder", href: hrefOf({ page: "projects" }) },
+        { id: "models", label: text.nav.models, icon: "cube", href: hrefOf({ page: "models" }) },
+        { id: "tasks", label: text.nav.tasks, icon: "list", href: hrefOf({ page: "tasks" }), badge: busy },
         {
           id: "settings",
           label: text.nav.settings,
@@ -205,7 +229,8 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
           href: hrefOf({ page: "settings", section: "general" }),
         },
       ]}
-      active={route.page === "settings" || route.page === "home" ? route.page : "projects"}
+      active={active ?? "projects"}
+      connected={Object.keys(live.models).length ? text.models.connected : undefined}
       compact={project !== undefined}
       location={where}
     >

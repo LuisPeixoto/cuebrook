@@ -54,6 +54,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
   useLibraryEvent((event) => {
     if (event.kind === "preparing") setProgress((all) => ({ ...all, [event.media]: event.done }));
   });
+  const tasks = useRead((library) => library.readTasks(), "tasks", "tasks").value;
   if (!value) return <Reading problem={problem} />;
 
   const { project, media } = value;
@@ -89,9 +90,13 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
   }
 
   const selected = media.find((one) => one.id === chosen) ?? media[0];
+  /** The last transcription of a media that was not given up. */
+  const taskOf = (one: Media) => tasks?.filter((task) => task.media === one.id && task.state !== "cancelled").at(-1);
   const items = (one: Media): MenuItem[] => {
     const state = stateOf(one);
     return [
+      ...(taskOf(one) ? [{ id: "transcript", label: t.transcript }] : []),
+      ...(one.chosen ? [{ id: "transcribe", label: t.transcribe }] : []),
       ...(state === "missing" || state === "changed" ? [{ id: "find", label: t.find }] : []),
       ...(state === "failed" ? [{ id: "again", label: t.prepareAgain }] : []),
       { id: "remove", label: t.removeMedia, danger: true },
@@ -109,7 +114,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
     {
       id: "media",
       label: t.media,
-      width: 48,
+      width: 38,
       render: (one) => (
         <span className="media-name">
           <MediaPicture media={one} />
@@ -120,11 +125,26 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
         </span>
       ),
     },
-    { id: "duration", label: t.duration, width: 16, render: (one) => words.duration(one.probe.duration) },
+    { id: "duration", label: t.duration, width: 14, render: (one) => words.duration(one.probe.duration) },
+    {
+      id: "text",
+      label: t.transcript,
+      width: 18,
+      render: (one) => {
+        const task = taskOf(one);
+        return task ? (
+          <a href={hrefOf({ page: "task", task: task.id })} onClick={(event) => event.stopPropagation()}>
+            {text.task.states[task.state]}
+          </a>
+        ) : (
+          ""
+        );
+      },
+    },
     {
       id: "state",
       label: t.state,
-      width: 28,
+      width: 22,
       render: (one) => {
         const state = stateOf(one);
         const done = progress[one.id];
@@ -145,6 +165,8 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
           name={one.name}
           items={items(one)}
           onPick={(what) => {
+            if (what === "transcript") go({ page: "task", task: taskOf(one)!.id });
+            if (what === "transcribe") go({ page: "transcribe" }, { project: id, media: one.id });
             if (what === "find") void find(one);
             if (what === "again") void again(one);
             if (what === "remove") setDialog({ what: "remove", media: one });
@@ -167,8 +189,11 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
             <Button icon="gear" href={hrefOf({ page: "project-settings", project: id })}>
               {t.settings}
             </Button>
-            <Button variant="primary" icon="plus" href={hrefOf({ page: "import", project: id })}>
+            <Button icon="plus" href={hrefOf({ page: "import", project: id })}>
               {t.addMedia}
+            </Button>
+            <Button variant="primary" icon="wave" href={hrefOf({ page: "transcribe" }, { project: id })}>
+              {t.transcribe}
             </Button>
           </>
         }
@@ -180,7 +205,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
             columns={columns}
             rows={media}
             rowKey={(one) => one.id}
-            minWidth={620}
+            minWidth={760}
             selected={selected.id}
             onSelect={(key) => {
               setChosen(key);

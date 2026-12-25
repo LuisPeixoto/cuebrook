@@ -108,9 +108,77 @@ export interface Health {
 export interface LogLine {
   at: number;
   level: "info" | "warning" | "error";
-  module: "app" | "library" | "import" | "media" | "tasks";
+  module: "app" | "library" | "import" | "media" | "tasks" | "models";
   note: string;
   [value: string]: string | number;
+}
+export interface Hardware {
+  processor: string;
+  cores: number;
+  memory: number;
+  freeMemory: number;
+  busy: number;
+}
+export interface Model {
+  id: string;
+  name: string;
+  size: number;
+  memory: number;
+  accuracy: number;
+  languages: string[] | null;
+  licence: string;
+  state: "absent" | "partial" | "installed" | "changed";
+  bytes?: number;
+  arriving: number | null;
+  problem: Problem | null;
+  fits: boolean;
+}
+export interface ModelsView {
+  models: Model[];
+  own: { file: string; size: number }[];
+  folder: string;
+  free: number;
+  hardware: Hardware;
+  suggested: string;
+  offline: boolean;
+}
+export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
+export interface Task {
+  id: string;
+  media: string;
+  state: TaskState;
+  priority: number;
+  tries: number;
+  problem: string | null;
+  interrupted: boolean;
+  hidden: boolean;
+  created: number;
+  finished: number | null;
+  /** Up to where the text is saved, in milliseconds. */ saved: number;
+  name: string;
+  project: string;
+  projectName: string;
+  duration: number;
+  model: string;
+  language: string | null;
+}
+export interface Passage {
+  from: number;
+  to: number;
+  text: string;
+  words: { text: string; from: number; to: number; confidence: number }[];
+  doubt: "low-confidence" | "repeated" | null;
+}
+export interface Transcript {
+  task: Task;
+  passages: Passage[];
+}
+export type TextFormat = "txt" | "srt" | "vtt";
+export interface TranscribeOptions {
+  model: string;
+  language: string | null;
+  prompt: string;
+  beam: number;
 }
 export interface ProjectEdit {
   name: string;
@@ -127,6 +195,11 @@ export type LibraryEvent =
   | { kind: "library" }
   | { kind: "import" }
   | { kind: "preparing"; media: string; done: number }
+  | { kind: "models" }
+  | { kind: "arriving"; model: string; bytes: number }
+  | { kind: "tasks" }
+  | { kind: "transcribing"; task: string; done: number; total: number }
+  | { kind: "passage"; task: string }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -169,6 +242,26 @@ export interface Library {
   readReport(): Promise<string>;
   saveReport(title: string): Promise<boolean>;
   openFolder(folder: "home" | "logs"): Promise<void>;
+  readModels(): Promise<ModelsView>;
+  downloadModel(id: string): Promise<void>;
+  stopDownload(id: string): Promise<void>;
+  removeModel(id: string): Promise<void>;
+  /** Whether the file is the one that was published. */
+  verifyModel(id: string): Promise<boolean>;
+  importModel(title: string): Promise<boolean>;
+  setOffline(offline: boolean): Promise<void>;
+  readHardware(): Promise<Hardware>;
+  readTasks(): Promise<Task[]>;
+  transcribe(media: string[], options: TranscribeOptions): Promise<string[]>;
+  pauseTask(id: string): Promise<void>;
+  resumeTask(id: string): Promise<void>;
+  cancelTask(id: string): Promise<void>;
+  retryTask(id: string): Promise<void>;
+  prioritizeTask(id: string, priority: number): Promise<void>;
+  hideFinished(): Promise<void>;
+  readTranscript(id: string): Promise<Transcript>;
+  readText(id: string, format: TextFormat, times: boolean): Promise<string>;
+  exportText(id: string, format: TextFormat, times: boolean, title: string): Promise<boolean>;
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
 
@@ -209,6 +302,25 @@ const core: Omit<Library, "listen"> = {
   readReport: () => invoke("read_report"),
   saveReport: (title) => invoke("save_report", { title }),
   openFolder: (folder) => invoke("open_folder", { folder }),
+  readModels: () => invoke("read_models"),
+  downloadModel: (id) => invoke("download_model", { id }),
+  stopDownload: (id) => invoke("stop_download", { id }),
+  removeModel: (id) => invoke("remove_model", { id }),
+  verifyModel: (id) => invoke("verify_model", { id }),
+  importModel: (title) => invoke("import_model", { title }),
+  setOffline: (offline) => invoke("set_offline", { offline }),
+  readHardware: () => invoke("read_hardware"),
+  readTasks: () => invoke("read_tasks"),
+  transcribe: (media, options) => invoke("transcribe", { media, options, priority: 0 }),
+  pauseTask: (id) => invoke("pause_task", { id }),
+  resumeTask: (id) => invoke("resume_task", { id }),
+  cancelTask: (id) => invoke("cancel_task", { id }),
+  retryTask: (id) => invoke("retry_task", { id }),
+  prioritizeTask: (id, priority) => invoke("prioritize_task", { id, priority }),
+  hideFinished: () => invoke("hide_finished"),
+  readTranscript: (id) => invoke("read_transcript", { id }),
+  readText: (id, format, times) => invoke("read_text", { id, format, times }),
+  exportText: (id, format, times, title) => invoke("export_text", { id, format, times, title }),
 };
 
 type Subscribe = <T>(name: string, hear: (event: { payload: T }) => void) => Promise<unknown>;

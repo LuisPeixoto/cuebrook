@@ -174,13 +174,16 @@ export function Progress({ value, label, detail, hint, tone = "accent", size = "
 
 export interface PrivacyBadgeProps {
   /** Name of the service that receives data. Empty: nothing leaves the computer. */ external?: string;
+  /** Why there is a connection that sends nothing: a model that is arriving. */ connected?: string;
 }
-export function PrivacyBadge({ external }: PrivacyBadgeProps) {
+export function PrivacyBadge({ external, connected }: PrivacyBadgeProps) {
   const text = useUiText();
   return (
-    <span className={cx("cb-privacy", external && "cb-privacy--external")} role="status">
-      <Icon name={external ? "cloud" : "lock"} size={15} />
-      <span className="cb-privacy__text">{external ? fill(text.sendingTo, { name: external }) : text.allLocal}</span>
+    <span className={cx("cb-privacy", (external || connected) && "cb-privacy--external")} role="status">
+      <Icon name={external || connected ? "cloud" : "lock"} size={15} />
+      <span className="cb-privacy__text">
+        {external ? fill(text.sendingTo, { name: external }) : (connected ?? text.allLocal)}
+      </span>
     </span>
   );
 }

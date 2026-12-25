@@ -9,8 +9,11 @@ import type {
   Project,
   ProjectView,
   Tag,
+  Model,
+  Passage,
+  Task,
 } from "./library.ts";
-import { sampleEmptyProject, sampleProject } from "./sample-ids.ts";
+import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning } from "./sample-ids.ts";
 
 /** An example library that lives in memory, for the browser and for the checks. It is the one of the approved screens. */
 const HOUR = 60 * 60 * 1000;
@@ -191,6 +194,97 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     };
   }
 
+  const model = (id: string, name: string, gb: number, accuracy: number, more: Partial<Model> = {}): Model => ({
+    id,
+    name,
+    size: gb * 1e9,
+    memory: gb * 1.3e9 + 3e8,
+    accuracy,
+    languages: null,
+    licence: "MIT",
+    state: "absent",
+    arriving: null,
+    problem: null,
+    fits: true,
+    ...more,
+  });
+  let models: Model[] = [
+    model("whisper-tiny", "Whisper tiny", 0.078, 1),
+    model("whisper-base", "Whisper base", 0.148, 2, empty ? {} : { state: "installed" }),
+    model("whisper-small", "Whisper small", 0.488, 3, empty ? {} : { state: "changed" }),
+    model("whisper-medium", "Whisper medium", 1.53, 4, empty ? {} : { state: "partial", bytes: 1.09e9 }),
+    model(
+      "whisper-large-v3-turbo-q5",
+      "Whisper large-v3-turbo, compact",
+      0.574,
+      5,
+      empty ? {} : { state: "installed" },
+    ),
+    model("whisper-large-v3-turbo", "Whisper large-v3-turbo", 1.62, 5, empty ? {} : { arriving: 0.75e9 }),
+    model("distil-large-v3.5", "Distil-Whisper large-v3.5", 1.52, 5, { languages: ["en"] }),
+    model("whisper-large-v3", "Whisper large-v3", 3.1, 6, { fits: false }),
+  ];
+  let offline = false;
+  const setModel = async (key: string, part: Partial<Model>) => {
+    models = models.map((one) => (one.id === key ? { ...one, ...part } : one));
+    tell({ kind: "models" });
+  };
+  const passage = (from: number, text: string, doubt: Passage["doubt"] = null): Passage => ({
+    from,
+    to: from + 4000,
+    text,
+    words: [],
+    doubt,
+  });
+  const passages = [
+    passage(4_771_000, " The gates were opened twice that week."),
+    passage(4_776_000, " Twice, and nobody told the town."),
+    passage(4_780_000, " We heard the water before we heard the news.", "low-confidence"),
+    passage(4_787_000, " Thank you. Thank you. Thank you. Thank you.", "repeated"),
+    passage(4_798_000, " My father moved the boats at four in the morning."),
+    passage(4_804_000, " By six the lower street was gone."),
+  ];
+  let tasks: Task[] = [];
+  if (!empty) {
+    const river = find(sampleProject)!;
+    const task = (key: string, index: number, state: Task["state"], share: number, more: Partial<Task> = {}): Task => {
+      const { id: mediaId, name, probe: details } = river.media[index];
+      const duration = details.duration ?? 0;
+      return {
+        id: key,
+        media: mediaId,
+        state,
+        priority: 0,
+        tries: 0,
+        problem: null,
+        interrupted: false,
+        hidden: false,
+        created: start - 3 * HOUR,
+        finished: state === "done" ? start - HOUR : null,
+        saved: duration * share,
+        name,
+        project: river.project.id,
+        projectName: river.project.name,
+        duration,
+        model: "whisper-large-v3-turbo-q5",
+        language: "en",
+        ...more,
+      };
+    };
+    tasks = [
+      task(sampleRunning, 0, "running", 0.64),
+      task(id(), 5, "waiting", 0.38, { interrupted: true }),
+      task(id(), 3, "waiting", 0),
+      task(id(), 4, "paused", 0.2),
+      task(id(), 8, "failed", 0.1, { problem: "out-of-memory", tries: 2 }),
+      task(sampleDone, 2, "done", 1),
+    ];
+  }
+  const moveTask = async (key: string, part: Partial<Task>) => {
+    tasks = tasks.map((one) => (one.id === key ? { ...one, ...part } : one));
+    tell({ kind: "tasks" });
+  };
+
   const wave = (width: number): [number, number][] =>
     Array.from({ length: width }, (_, index) => {
       const size = Math.round((0.25 + 0.75 * Math.abs(Math.sin(index / 9))) * (40 + ((index * 37) % 60)));
@@ -349,6 +443,76 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     readReport: async () => "Cuebrook 0.2.0\nmacos x86_64\n",
     saveReport: async () => true,
     openFolder: async () => {},
+    readModels: async () => ({
+      models,
+      own: empty ? [] : [{ file: "rádio AM.bin", size: 1.6e9 }],
+      folder: "/Users/helena/Library/Application Support/Cuebrook/models",
+      free: 212e9,
+      hardware: { processor: "Apple M3 Pro", cores: 12, memory: 36e9, freeMemory: 24e9, busy: 34 },
+      suggested: "whisper-large-v3-turbo-q5",
+      offline,
+    }),
+    downloadModel: (key) => setModel(key, { arriving: 0, problem: null }),
+    stopDownload: (key) => setModel(key, { arriving: null, state: "partial", bytes: 5e7 }),
+    removeModel: (key) => setModel(key, { arriving: null, state: "absent" }),
+    verifyModel: async () => true,
+    importModel: async () => true,
+    async setOffline(on) {
+      offline = on;
+      tell({ kind: "models" });
+    },
+    readHardware: async () => ({
+      processor: "Apple M3 Pro",
+      cores: 12,
+      memory: 36e9,
+      freeMemory: 20.7e9,
+      busy: 34,
+    }),
+    readTasks: async () => structuredClone(tasks),
+    async transcribe(keys, options) {
+      const added = keys.map((key): Task => {
+        const view = projects.find((one) => one.media.some((item) => item.id === key))!;
+        const one = media(key)!;
+        return {
+          id: id(),
+          media: key,
+          state: "waiting",
+          priority: 0,
+          tries: 0,
+          problem: null,
+          interrupted: false,
+          hidden: false,
+          created: Date.now(),
+          finished: null,
+          saved: 0,
+          name: one.name,
+          project: view.project.id,
+          projectName: view.project.name,
+          duration: one.probe.duration ?? 0,
+          model: options.model,
+          language: options.language,
+        };
+      });
+      tasks = [...tasks, ...added];
+      tell({ kind: "tasks" });
+      return added.map((one) => one.id);
+    },
+    pauseTask: (key) => moveTask(key, { state: "paused" }),
+    resumeTask: (key) => moveTask(key, { state: "waiting" }),
+    cancelTask: (key) => moveTask(key, { state: "cancelled", finished: Date.now() }),
+    retryTask: (key) => moveTask(key, { state: "waiting", problem: null }),
+    prioritizeTask: (key, priority) => moveTask(key, { priority }),
+    async hideFinished() {
+      tasks = tasks.map((one) => (one.finished ? { ...one, hidden: true } : one));
+      tell({ kind: "tasks" });
+    },
+    async readTranscript(key) {
+      const task = tasks.find((one) => one.id === key);
+      if (!task) return missing();
+      return { task, passages: task.saved ? passages : [] };
+    },
+    readText: async () => passages.map((one) => one.text.trim()).join("\n"),
+    exportText: async () => true,
     listen(hear) {
       ears.add(hear);
       return () => ears.delete(hear);

@@ -9,6 +9,10 @@ export type Place =
   | { page: "import"; project?: string }
   | { page: "project"; project: string }
   | { page: "project-settings"; project: string }
+  | { page: "models" }
+  | { page: "tasks" }
+  | { page: "transcribe" }
+  | { page: "task"; task: string }
   | { page: "settings"; section: Section };
 export type Route = Place & { query: URLSearchParams };
 
@@ -26,7 +30,10 @@ export function parseRoute(address: string): Route {
   if (page === "settings") {
     return { page, section: sections.includes(second as Section) ? (second as Section) : "general", query };
   }
-  if (page === "projects" || page === "import") return { page, query };
+  if (page === "task" && second) return { page, task: second, query };
+  if (page === "projects" || page === "import" || page === "models" || page === "tasks" || page === "transcribe") {
+    return { page, query };
+  }
   if (page === "project" && second) {
     if (third === "import") return { page: "import", project: second, query };
     return { page: third === "settings" ? "project-settings" : "project", project: second, query };
@@ -38,6 +45,10 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
   const path = {
     home: () => "/home",
     projects: () => "/projects",
+    models: () => "/models",
+    tasks: () => "/tasks",
+    transcribe: () => "/transcribe",
+    task: () => `/task/${"task" in place && place.task}`,
     import: () => ("project" in place && place.project ? `/project/${place.project}/import` : "/import"),
     project: () => `/project/${"project" in place && place.project}`,
     "project-settings": () => `/project/${"project" in place && place.project}/settings`,

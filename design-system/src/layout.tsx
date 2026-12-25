@@ -17,6 +17,7 @@ export interface AppShellProps {
   /** Inside a project the menu shows only icons, to give room to the work. */ compact?: boolean;
   /** Where the person is: "Folder / Project". */ location?: string;
   /** External service in use now. */ external?: string;
+  /** A connection that sends nothing, such as a download. */ connected?: string;
   /** Search, tasks and notifications. */ tools?: ReactNode;
   /** Steps of the project, under the top bar. */ tabs?: ReactNode;
   /** The timeline, fixed to the foot of the work area. */ footer?: ReactNode;
@@ -30,6 +31,7 @@ export function AppShell({
   compact,
   location,
   external,
+  connected,
   tools,
   tabs,
   footer,
@@ -48,7 +50,7 @@ export function AppShell({
             </span>
           )}
           <span className="cb-shell__gap" />
-          <PrivacyBadge external={external} />
+          <PrivacyBadge external={external} connected={connected} />
           {tools}
         </header>
         <nav className="cb-shell__nav" aria-label={text.mainMenu}>

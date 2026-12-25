@@ -1,5 +1,5 @@
 import { sections } from "./router.ts";
-import { sampleEmptyProject, sampleProject } from "./sample-ids.ts";
+import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning } from "./sample-ids.ts";
 import type { View } from "./self-check.ts";
 
 const [wide, normal, small, smallest] = [
@@ -29,6 +29,14 @@ export const pages = [
   `/project/${sampleProject}/import`,
   "/import",
   "/import?empty=1",
+  "/models",
+  "/models?empty=1",
+  "/tasks",
+  "/tasks?empty=1",
+  `/transcribe?project=${sampleProject}`,
+  "/transcribe?empty=1",
+  `/task/${sampleRunning}`,
+  `/task/${sampleDone}`,
   ...sections.map((section) => `/settings/${section}`),
 ];
 export const withQuery = (page: string, query: string) => `${page}${page.includes("?") ? "&" : "?"}${query}`;
