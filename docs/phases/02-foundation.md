@@ -17,7 +17,7 @@
 <!-- plan:start -->
 ## Screens
 
-12 new, 1 that grow. Each one follows its picture in `design/screens/`.
+9 new, 1 that grow. Each one follows its picture in `design/screens/`.
 
 | Screen |  | Delivers in this phase | Requirements |
 |---|---|---|---|
@@ -28,9 +28,6 @@
 | [Empty project](../../design/screens/empty-project.webp) | New | First steps and drop target of a new project | ENT-020, PRJ-001, UIX-017 |
 | [Project settings](../../design/screens/project-settings.webp) | New | Name, folder, tags and settings that belong to the project | PRJ-006 |
 | [Import media](../../design/screens/import-media.webp) | New | Every format, folders, track choice, checks and clear errors | ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-006, ENT-007, ENT-008, ENT-009, ENT-010, ENT-011, ENT-012, ENT-013, ENT-014, ENT-015, ENT-016, ENT-017, ENT-018, ENT-019, ENT-020, ENT-021, ENT-026, ENT-027, ENT-028, ENT-029, ENT-030, VID-021, PRJ-003, UIX-005, UIX-017 |
-| [Audio tools](../../design/screens/audio-tools.webp) | New | The original is never touched | AUD-021, SEG-011 |
-| [New transcription](../../design/screens/new-transcription.webp) | New | Nothing leaves the computer unless the user asks | SEG-002 |
-| [Providers](../../design/screens/providers.webp) | New | No connection without a request | SEG-002, SEG-003 |
 | [Settings: privacy and storage](../../design/screens/settings-privacy.webp) | New | Folder permissions, no telemetry and protected originals | AUD-021, SEG-002, SEG-003, SEG-006, SEG-010, SEG-011, SEG-013 |
 | [Settings: diagnostics](../../design/screens/settings-diagnostics.webp) | New | Database, logs without private content and repair | PLT-009, PLT-014, PLT-015, PLT-019, SEG-010 |
 | [Warnings and confirmations](../../design/screens/dialogs.webp) | New | Missing and damaged files | ENT-029, ENT-031, SEG-002, SEG-003 |
@@ -94,7 +91,7 @@
 
 | ID | Requirement | Priority | Screens |
 |---|---|---|---|
-| AUD-021 | Always keep the original file | Must | [Audio tools](../../design/screens/audio-tools.webp), [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
+| AUD-021 | Always keep the original file | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
 
 ### Projects and history
 
@@ -124,11 +121,11 @@
 
 | ID | Requirement | Priority | Screens |
 |---|---|---|---|
-| SEG-002 | Never send audio to external servers automatically | Must | [New transcription](../../design/screens/new-transcription.webp), [Providers](../../design/screens/providers.webp), [Settings: privacy and storage](../../design/screens/settings-privacy.webp), [Warnings and confirmations](../../design/screens/dialogs.webp) |
-| SEG-003 | Open external connections only when asked or configured | Must | [Providers](../../design/screens/providers.webp), [Settings: privacy and storage](../../design/screens/settings-privacy.webp), [Warnings and confirmations](../../design/screens/dialogs.webp) |
+| SEG-002 | Never send audio to external servers automatically | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp), [Warnings and confirmations](../../design/screens/dialogs.webp) |
+| SEG-003 | Open external connections only when asked or configured | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp), [Warnings and confirmations](../../design/screens/dialogs.webp) |
 | SEG-006 | Control the permissions to access files | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
 | SEG-010 | Keep logs free of keys and private content | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp), [Settings: diagnostics](../../design/screens/settings-diagnostics.webp) |
-| SEG-011 | Keep the original files | Must | [Project](../../design/screens/project.webp), [Audio tools](../../design/screens/audio-tools.webp), [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
+| SEG-011 | Keep the original files | Must | [Project](../../design/screens/project.webp), [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
 | SEG-013 | Collect no telemetry without explicit consent | Must | [Settings: privacy and storage](../../design/screens/settings-privacy.webp) |
 
 ### Quality

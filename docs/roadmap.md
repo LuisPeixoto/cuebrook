@@ -10,8 +10,8 @@ The first phase is the [design system](design-system.md): every later phase is b
 | Phase | Release | New screens | Screens that grow | Requirements | Progress |
 |---|---|---|---|---|---|
 | ✅ [1. Design system](phases/01-design-system.md) | v0.1.0 | 5 | 0 | 15 | [#1](https://github.com/LuisPeixoto/cuebrook/issues/1) |
-| [2. Foundation](phases/02-foundation.md) | v0.2.0 | 12 | 1 | 60 | [#2](https://github.com/LuisPeixoto/cuebrook/issues/2) |
-| [3. Transcription](phases/03-transcription.md) | v0.3.0 | 12 | 11 | 137 | [#3](https://github.com/LuisPeixoto/cuebrook/issues/3) |
+| [2. Foundation](phases/02-foundation.md) | v0.2.0 | 9 | 1 | 60 | [#2](https://github.com/LuisPeixoto/cuebrook/issues/2) |
+| [3. Transcription](phases/03-transcription.md) | v0.3.0 | 15 | 8 | 137 | [#3](https://github.com/LuisPeixoto/cuebrook/issues/3) |
 | [4. Translation](phases/04-translation.md) | v0.4.0 | 7 | 12 | 44 | [#4](https://github.com/LuisPeixoto/cuebrook/issues/4) |
 | [5. Editor](phases/05-editor.md) | v0.5.0 | 7 | 8 | 58 | [#5](https://github.com/LuisPeixoto/cuebrook/issues/5) |
 | [6. Subtitles](phases/06-subtitles.md) | v0.6.0 | 3 | 9 | 57 | [#6](https://github.com/LuisPeixoto/cuebrook/issues/6) |
@@ -48,9 +48,9 @@ The first phase is the [design system](design-system.md): every later phase is b
 | [First run](../design/screens/first-run.webp) |  |  | **New** |  |  |  |  |  |  | Grows |
 | [Import media](../design/screens/import-media.webp) |  | **New** | Grows |  |  |  | Grows |  |  |  |
 | [Record audio](../design/screens/record.webp) |  |  |  |  |  |  |  | **New** |  |  |
-| [Audio tools](../design/screens/audio-tools.webp) |  | **New** | Grows |  | Grows |  |  | Grows |  |  |
+| [Audio tools](../design/screens/audio-tools.webp) |  |  | **New** |  | Grows |  |  | Grows |  |  |
 | [Open subtitles](../design/screens/import-subtitles.webp) |  |  |  | **New** |  | Grows |  |  |  |  |
-| [New transcription](../design/screens/new-transcription.webp) |  | **New** | Grows | Grows |  | Grows | Grows | Grows |  |  |
+| [New transcription](../design/screens/new-transcription.webp) |  |  | **New** | Grows |  | Grows | Grows | Grows |  |  |
 | [Transcription in progress](../design/screens/transcription-progress.webp) |  |  | **New** |  |  |  |  |  |  |  |
 | [Transcript editor](../design/screens/transcript-editor.webp) |  |  | **New** |  | Grows | Grows |  |  |  |  |
 | [Find, replace and filter](../design/screens/find-replace.webp) |  |  |  |  | **New** |  |  |  |  |  |
@@ -79,7 +79,7 @@ The first phase is the [design system](design-system.md): every later phase is b
 | [Models](../design/screens/models.webp) |  |  | **New** | Grows |  |  |  | Grows |  |  |
 | [Model details](../design/screens/model-details.webp) |  |  | **New** |  |  |  |  |  |  |  |
 | [Performance](../design/screens/benchmark.webp) |  |  | **New** | Grows |  |  |  | Grows |  |  |
-| [Providers](../design/screens/providers.webp) |  | **New** | Grows | Grows |  |  |  |  |  |  |
+| [Providers](../design/screens/providers.webp) |  |  | **New** | Grows |  |  |  |  |  |  |
 | [Tasks](../design/screens/tasks.webp) |  |  | **New** | Grows |  |  | Grows |  |  |  |
 | [History](../design/screens/history.webp) |  |  | **New** | Grows |  |  |  |  |  |  |
 | [Plugins](../design/screens/plugins.webp) |  |  |  |  |  |  |  |  |  | **New** |
