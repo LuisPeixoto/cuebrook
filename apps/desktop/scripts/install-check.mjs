@@ -23,7 +23,7 @@ function check(name, program, env = {}) {
     failed += 1;
     return console.log(`FAIL ${name}: it did not install ${program}`);
   }
-  for (const script of ["launch-check.mjs", "restart-check.mjs", "import-check.mjs"]) {
+  for (const script of ["launch-check.mjs", "restart-check.mjs", "import-check.mjs", "transcribe-check.mjs"]) {
     const { status, stdout } = spawnSync(process.execPath, [join(scripts, script), program], {
       env: { ...process.env, ...env },
       encoding: "utf8",

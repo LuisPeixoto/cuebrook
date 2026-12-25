@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Event, Format, Hardware, Journal, Local, Models, ModelsView, Options, Problem, Result, TaskView, Transcript,
+    Event, Format, Hardware, Journal, Local, Models, ModelsView, Options, Problem, Result, TaskView, Transcript, Trial,
     hardware,
 };
 use tauri::path::BaseDirectory;
@@ -28,12 +28,27 @@ pub fn open_models<R: Runtime>(app: &AppHandle<R>, journal: Arc<Journal>) -> Arc
     models
 }
 
+/// A file that ships with the app. In a build that was not installed, it is beside the program.
+fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
+    let installed = app.path().resolve(name, BaseDirectory::Resource).ok().filter(|path| path.is_file());
+    let beside = || Some(std::env::current_exe().ok()?.parent()?.join(name));
+    installed.or_else(beside).unwrap_or_default()
+}
+
 /// The programs and the files that ship with the app.
 pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>) -> Arc<Local> {
     let beside = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.to_owned())).unwrap_or_default();
     let program = beside.join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
-    let voice = app.path().resolve("voice.bin", BaseDirectory::Resource).unwrap_or_default();
+    let voice = shipped(app, "voice.bin");
     Arc::new(Local { models, program, voice })
+}
+
+/// Transcribes the sample that ships with the app, to see that a model works here and how fast.
+#[tauri::command(async)]
+pub fn try_sample<R: Runtime>(app: AppHandle<R>, models: Rack, id: &str) -> Result<Trial> {
+    let sample = shipped(&app, "address.wav");
+    let scratch = settings::data_dir().ok_or(Problem::NoPermission)?.join("temporary");
+    engines(&app, Arc::clone(&models)).try_sample(&sample, id, &scratch)
 }
 
 #[tauri::command(async)]

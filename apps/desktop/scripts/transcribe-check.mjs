@@ -67,6 +67,10 @@ const plain = (text) =>
 const said = "ask not what your country can do for you";
 const times = (text) => plain(text).split(said).length - 1;
 
+// The first run of someone new, that chose the model that is already here.
+writeFileSync(join(home, "settings.json"), JSON.stringify({ model: "whisper-tiny" }));
+const welcome = open("welcome");
+say(welcome.good && times(welcome.text) === 1, `the first run ends with a text: ${welcome.text.slice(-190)}`);
 const imported = open("import");
 say(imported.good, `imported: ${imported.text}`);
 const { good, text } = open("transcribe");

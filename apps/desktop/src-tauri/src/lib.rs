@@ -85,6 +85,7 @@ pub fn run() {
             commands::read_report,
             commands::save_report,
             commands::open_folder,
+            speech::try_sample,
             speech::read_models,
             speech::download_model,
             speech::stop_download,

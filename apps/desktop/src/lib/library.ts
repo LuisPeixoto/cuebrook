@@ -173,6 +173,12 @@ export interface Transcript {
   task: Task;
   passages: Passage[];
 }
+export interface Trial {
+  text: string;
+  sound: number;
+  took: number;
+  right: boolean;
+}
 export type TextFormat = "txt" | "srt" | "vtt";
 export interface TranscribeOptions {
   model: string;
@@ -243,6 +249,8 @@ export interface Library {
   saveReport(title: string): Promise<boolean>;
   openFolder(folder: "home" | "logs"): Promise<void>;
   readModels(): Promise<ModelsView>;
+  /** Transcribes a sample that ships with the app. */
+  trySample(id: string): Promise<Trial>;
   downloadModel(id: string): Promise<void>;
   stopDownload(id: string): Promise<void>;
   removeModel(id: string): Promise<void>;
@@ -302,6 +310,7 @@ const core: Omit<Library, "listen"> = {
   readReport: () => invoke("read_report"),
   saveReport: (title) => invoke("save_report", { title }),
   openFolder: (folder) => invoke("open_folder", { folder }),
+  trySample: (id) => invoke("try_sample", { id }),
   readModels: () => invoke("read_models"),
   downloadModel: (id) => invoke("download_model", { id }),
   stopDownload: (id) => invoke("stop_download", { id }),

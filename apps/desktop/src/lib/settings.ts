@@ -7,6 +7,8 @@ export const choices = {
   language: ["pt-BR", "en"],
   startup: ["home", "last"],
   offline: ["no", "yes"],
+  /** Whether the first run was seen, to the end or not. */
+  welcomed: ["no", "yes"],
 } as const;
 
 export type Settings = { [K in keyof typeof choices]: (typeof choices)[K][number] } & {
@@ -25,6 +27,7 @@ export const defaults: Settings = {
   language: "pt-BR",
   startup: "home",
   offline: "no",
+  welcomed: "no",
 };
 
 /** Keeps the values it knows and gives the default for the rest. */

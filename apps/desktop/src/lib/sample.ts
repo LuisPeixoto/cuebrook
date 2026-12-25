@@ -443,6 +443,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     readReport: async () => "Cuebrook 0.2.0\nmacos x86_64\n",
     saveReport: async () => true,
     openFolder: async () => {},
+    trySample: async () => ({
+      text: "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      sound: 11_000,
+      took: 1_400,
+      right: true,
+    }),
     readModels: async () => ({
       models,
       own: empty ? [] : [{ file: "rádio AM.bin", size: 1.6e9 }],

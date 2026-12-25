@@ -47,6 +47,20 @@ async function openFirst(): Promise<string> {
   await until("the waveform", () => document.querySelector("main .cb-wave"));
   return counted();
 }
+/** The whole first run, with a model that is already here: what a person sees until the first text. */
+async function firstRun(): Promise<string> {
+  location.hash = "#/welcome";
+  const main = () => document.querySelector<HTMLButtonElement>(".welcome-actions .cb-button--primary:enabled");
+  const title = () => document.querySelector("h1")?.textContent;
+  const first = await until("the choice of a model", () => main() && title());
+  main()!.click();
+  await until("the next step", () => title() !== first && main());
+  main()!.click();
+  (await until("the sample", () => document.querySelector<HTMLButtonElement>(".cb-button--strong:enabled"))).click();
+  await until("the text", () => document.querySelector(".welcome .text-transcript, .welcome .cb-notice"));
+  return document.querySelector(".welcome main")!.textContent ?? "";
+}
+
 /** From the project to a saved subtitle, by the same buttons a person uses. */
 async function transcribeAll(): Promise<string> {
   (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
@@ -88,6 +102,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     }
     if (task === "import") extra = await importAll();
     if (task === "library") extra = await openFirst();
+    if (task === "welcome") extra = await firstRun();
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;

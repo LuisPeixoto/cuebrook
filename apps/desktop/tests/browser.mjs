@@ -11,6 +11,9 @@ const sample = readFileSync(resolve(here, "../src/lib/sample-ids.ts"), "utf8").m
 export const [project, emptyProject, running, done] = sample;
 /** The same pages the app measures in itself (src/lib/checked-views.ts). */
 export const pages = [
+  "/welcome",
+  "/welcome?step=2",
+  "/welcome?step=3",
   "/home",
   "/home?empty=1",
   "/home?trouble=library-damaged",
