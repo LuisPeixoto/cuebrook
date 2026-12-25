@@ -28,11 +28,17 @@ pub fn open_models<R: Runtime>(app: &AppHandle<R>, journal: Arc<Journal>) -> Arc
     models
 }
 
-/// A file that ships with the app. In a build that was not installed, it is beside the program.
+/// A file that ships with the app. The system is asked first. It does not answer on macOS when there is a symbolic link on the way to
+/// the app, nor in a build that was not installed, so the two places where the file can be are looked at too.
 fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
-    let installed = app.path().resolve(name, BaseDirectory::Resource).ok().filter(|path| path.is_file());
-    let beside = || Some(std::env::current_exe().ok()?.parent()?.join(name));
-    installed.or_else(beside).unwrap_or_default()
+    let program = std::env::current_exe().unwrap_or_default();
+    let beside = program.parent().map(PathBuf::from).unwrap_or_default();
+    let places = [
+        app.path().resolve(name, BaseDirectory::Resource).ok(),
+        Some(beside.join("../Resources").join(name)),
+        Some(beside.join(name)),
+    ];
+    places.into_iter().flatten().find(|path| path.is_file()).unwrap_or_default()
 }
 
 /// The programs and the files that ship with the app.

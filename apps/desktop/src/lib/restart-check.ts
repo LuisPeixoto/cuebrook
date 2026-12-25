@@ -68,7 +68,11 @@ async function transcribeAll(): Promise<string> {
     await until("the way in", () => document.querySelector<HTMLAnchorElement>('main a[href*="/transcribe?project="]'))
   ).click();
   (await until("the start", () => document.querySelector<HTMLButtonElement>("main .cb-button--full:enabled"))).click();
-  await until("the text", () => location.hash.startsWith("#/task/") && document.querySelector(".passages li"));
+  await until("the text", () => {
+    const trouble = document.querySelector("main .cb-notice--negative");
+    if (trouble) throw new Error(trouble.textContent ?? "");
+    return location.hash.startsWith("#/task/") && document.querySelector(".passages li");
+  });
   await until("the end", () => !document.querySelector(".big-progress"));
   for (const format of ["txt", "srt"]) {
     const labels = [...document.querySelectorAll<HTMLElement>("main .cb-segmented label")];
