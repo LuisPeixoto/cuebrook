@@ -21,6 +21,13 @@ pub fn task() -> Option<String> {
     Some(std::env::var("CUEBROOK_SELF_CHECK_TASK").unwrap_or_else(|_| "views".into()))
 }
 
+/// The answer to the window of the system that chooses files. It cannot be clicked in a check, so
+/// `CUEBROOK_SELF_CHECK_FILES` has the paths, and only during a check.
+pub fn chosen_files() -> Option<Vec<PathBuf>> {
+    report_file()?;
+    std::env::var_os("CUEBROOK_SELF_CHECK_FILES").map(|list| std::env::split_paths(&list).collect())
+}
+
 /// An interface that never answers is a failure too, not a wait without end.
 pub fn watch(app: &AppHandle) {
     if let Some(file) = report_file() {
