@@ -375,8 +375,7 @@ Each one has an issue.
 
 | Gap | Guideline | Issue |
 |---|---|---|
-| The licence of the FFmpeg build that ships is not decided | 14 | [#11](https://github.com/LuisPeixoto/cuebrook/issues/11) |
 | `glib` 0.18, brought by the GTK layer of Tauri on Linux, is old and has an advisory; Tauri has to move first | 6, 14 | [#12](https://github.com/LuisPeixoto/cuebrook/issues/12) |
-| Installers will not be signed until there are certificates | 6 | [#13](https://github.com/LuisPeixoto/cuebrook/issues/13) |
+| Installers are not signed; it is the last piece of work before 1.0 | 6 | [#13](https://github.com/LuisPeixoto/cuebrook/issues/13) |
 | Nobody who uses a screen reader every day has tried the interface | 11 | [#14](https://github.com/LuisPeixoto/cuebrook/issues/14) |
 | The name Cuebrook was not searched in trademark registers | 3 | [#17](https://github.com/LuisPeixoto/cuebrook/issues/17) |
