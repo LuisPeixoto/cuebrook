@@ -10,6 +10,7 @@ import { Home } from "./views/Home.tsx";
 import { Models } from "./views/Models.tsx";
 import { NewTranscription } from "./views/NewTranscription.tsx";
 import { Tasks } from "./views/Tasks.tsx";
+import { Welcome } from "./views/Welcome.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
 import { Project } from "./views/Project.tsx";
@@ -68,11 +69,15 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
   return (
     <TextProvider language={language} stretched={query.has("stretch")}>
       <LibraryProvider library={props.library}>
-        <Frame route={route}>
-          {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
-          <Failure />
-          <Page route={route} settings={settings} onChange={change} />
-        </Frame>
+        {route.page === "welcome" ? (
+          <Welcome settings={settings} onChange={change} />
+        ) : (
+          <Frame route={route}>
+            {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
+            <Failure />
+            <Page route={route} settings={settings} onChange={change} />
+          </Frame>
+        )}
       </LibraryProvider>
     </TextProvider>
   );
@@ -150,7 +155,7 @@ export function sentenceOf(problem: LibraryProblem, failures: Record<string, str
   return failures[code] ?? failures.unexpected;
 }
 
-function Failure() {
+export function Failure() {
   const text = useText();
   const { problem, clear } = useDesk();
   if (!problem) return null;
@@ -206,6 +211,7 @@ function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const where = {
     home: () => text.nav.home,
     projects: () => text.nav.projects,
+    welcome: () => text.nav.home,
     models: () => text.nav.models,
     tasks: () => text.nav.tasks,
     transcribe: () => text.transcribe.title,

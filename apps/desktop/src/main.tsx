@@ -21,16 +21,20 @@ async function start() {
   }
   const { query } = parseRoute(location.hash.slice(1));
   const library = await openLibrary(query);
+  const task = await backend.selfCheckTask();
   if (!location.hash) {
-    const { startup, lastProject } = settings;
-    go(startup === "last" && lastProject ? { page: "project", project: lastProject } : { page: "home" });
+    const { startup, lastProject, welcomed } = settings;
+    // Someone who already has a model, or is only being checked, is not a beginner.
+    const models = welcomed === "no" && !task ? await library.readModels().catch(() => null) : null;
+    const beginner = !!models && !models.own.length && models.models.every((model) => model.state !== "installed");
+    if (beginner) go({ page: "welcome" });
+    else go(startup === "last" && lastProject ? { page: "project", project: lastProject } : { page: "home" });
   }
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App initial={settings} problem={problem} library={library} />
     </StrictMode>,
   );
-  const task = await backend.selfCheckTask();
   if (task === "views") await selfCheck(backend, views);
   else if (task) await restartCheck(backend, task);
 }

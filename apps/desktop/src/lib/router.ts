@@ -9,6 +9,7 @@ export type Place =
   | { page: "import"; project?: string }
   | { page: "project"; project: string }
   | { page: "project-settings"; project: string }
+  | { page: "welcome" }
   | { page: "models" }
   | { page: "tasks" }
   | { page: "transcribe" }
@@ -31,7 +32,14 @@ export function parseRoute(address: string): Route {
     return { page, section: sections.includes(second as Section) ? (second as Section) : "general", query };
   }
   if (page === "task" && second) return { page, task: second, query };
-  if (page === "projects" || page === "import" || page === "models" || page === "tasks" || page === "transcribe") {
+  if (
+    page === "projects" ||
+    page === "import" ||
+    page === "welcome" ||
+    page === "models" ||
+    page === "tasks" ||
+    page === "transcribe"
+  ) {
     return { page, query };
   }
   if (page === "project" && second) {
@@ -45,6 +53,7 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
   const path = {
     home: () => "/home",
     projects: () => "/projects",
+    welcome: () => "/welcome",
     models: () => "/models",
     tasks: () => "/tasks",
     transcribe: () => "/transcribe",

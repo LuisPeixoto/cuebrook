@@ -62,11 +62,28 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run tauri -- build --target ${{ matrix.target }}
+      - id: model
+        name: The smallest model, to transcribe with the installed app
+        uses: actions/cache@v4
+        with:
+          path: ggml-tiny.bin
+          key: ggml-tiny-be07e048
+          enableCrossOsArchive: true
+      - if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 -o ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          echo "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  ggml-tiny.bin" > model.sum
+          if command -v sha256sum; then sha256sum -c model.sum; else shasum -a 256 -c model.sum; fi
       - name: Install it, open it and close it
         if: matrix.opens && runner.os != 'Linux'
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: node apps/desktop/scripts/install-check.mjs target/${{ matrix.target }}/release/bundle
       - name: Install it, open it and close it, on Linux
         if: matrix.opens && runner.os == 'Linux'
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/install-check.mjs target/${{ matrix.target }}/release/bundle
       - uses: actions/upload-artifact@v4
         with:

@@ -17,8 +17,9 @@ async function look(route: string, [width, height]: readonly [number, number]): 
   document.body.append(frame);
   try {
     for (let tries = 0; tries < 200; tries += 1) {
+      // On Windows, a frame that is still opening has a document with nothing inside.
       const doc = frame.contentDocument;
-      if (doc?.documentElement.dataset.ready === route) {
+      if (doc?.documentElement?.dataset.ready === route) {
         await doc.fonts.ready;
         return [...measureFont(doc), ...measure(doc)];
       }

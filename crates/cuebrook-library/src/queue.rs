@@ -73,7 +73,7 @@ struct Runner {
 
 /// The cores for each task. More than there are makes all of them slower, by tens of times: the threads wait for each other
 /// awake. Above four, half are taken for the second face of the same core, that adds nothing here.
-fn threads_for(cores: usize, tasks: usize) -> usize {
+pub(crate) fn threads_for(cores: usize, tasks: usize) -> usize {
     let real = if cores > 4 { (cores / 2).max(4) } else { cores };
     (real / tasks.max(1)).clamp(1, 16)
 }

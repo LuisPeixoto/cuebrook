@@ -18,6 +18,9 @@ const looks: [string, View["sizes"]][] = [
 
 /** Every page of the app, with the example library. The browser tests open the same ones. */
 export const pages = [
+  "/welcome",
+  "/welcome?step=2",
+  "/welcome?step=3",
   "/home",
   "/home?empty=1",
   "/home?trouble=library-damaged",
