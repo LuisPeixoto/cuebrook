@@ -1,0 +1,37 @@
+{
+  "name": "cuebrook",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Speech into text, text into any language, on your own computer",
+  "author": "Luis Peixoto",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "design-system",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w cuebrook-desktop",
+    "tauri": "npm run tauri -w cuebrook-desktop --",
+    "check": "npm run check -w @cuebrook/ui && npm run check -w cuebrook-desktop",
+    "test": "npm test -w cuebrook-desktop",
+    "build": "npm run build -w cuebrook-desktop",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "prettier": "3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
