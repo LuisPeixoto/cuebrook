@@ -51,12 +51,14 @@ impl Proof {
 #[serde(default)]
 struct Kept {
     allowed: bool,
+    /// What the user allows a task to take. None follows the computer.
+    cores: Option<usize>,
     proofs: BTreeMap<String, Proof>,
 }
 
 impl Default for Kept {
     fn default() -> Self {
-        Self { allowed: true, proofs: BTreeMap::new() }
+        Self { allowed: true, cores: None, proofs: BTreeMap::new() }
     }
 }
 
@@ -64,6 +66,10 @@ impl Default for Kept {
 #[serde(rename_all = "camelCase")]
 pub struct AccelerationView {
     pub allowed: bool,
+    pub cores: Option<usize>,
+    /// What a task takes when nobody chooses, and the most it can.
+    pub automatic_cores: usize,
+    pub most_cores: usize,
     pub device: Option<Device>,
     pub proofs: Vec<Proof>,
 }
@@ -80,6 +86,11 @@ pub struct Acceleration {
     kept: Mutex<Kept>,
     device: OnceLock<Option<Device>>,
     journal: Arc<Journal>,
+}
+
+/// The engine takes no more than sixteen.
+fn most_cores() -> usize {
+    hardware().cores.min(16)
 }
 
 /// The sound of the sample as an engine reads it, removed at the end.
@@ -118,11 +129,25 @@ impl Acceleration {
 
     pub fn view(&self) -> AccelerationView {
         let kept = lock(&self.kept).clone();
-        AccelerationView { allowed: kept.allowed, device: self.device(), proofs: kept.proofs.into_values().collect() }
+        AccelerationView {
+            allowed: kept.allowed,
+            cores: kept.cores,
+            automatic_cores: threads_for(hardware().cores, 1),
+            most_cores: most_cores(),
+            device: self.device(),
+            proofs: kept.proofs.into_values().collect(),
+        }
     }
 
-    pub fn set_allowed(&self, allowed: bool) -> Result<()> {
-        self.change(|kept| kept.allowed = allowed)
+    /// It counts from the next task: the one that runs goes on as it started.
+    pub fn set(&self, allowed: bool, cores: Option<usize>) -> Result<()> {
+        self.change(|kept| (kept.allowed, kept.cores) = (allowed, cores.map(|cores| cores.clamp(1, most_cores()))))
+    }
+
+    /// The cores of a task: what the user allows, or what is best here.
+    pub(crate) fn threads(&self, automatic: usize) -> usize {
+        // The file can come from another computer, with more cores than this one.
+        lock(&self.kept).cores.map_or(automatic, |cores| cores.clamp(1, most_cores()))
     }
 
     /// Forgets what was proved, so the next task asks again. It is for after a new driver.
@@ -157,7 +182,7 @@ impl Acceleration {
             voice: Some(self.voice.clone()),
             language: Some("en".into()),
             prompt: String::new(),
-            threads: threads_for(hardware().cores, 1),
+            threads: self.threads(threads_for(hardware().cores, 1)),
             beam: 5,
             offset: 0,
         };
@@ -256,8 +281,12 @@ mod tests {
             Acceleration::new(dir.path(), None, PathBuf::new(), PathBuf::new(), journal)
         };
         assert!(open().view().allowed && open().view().device.is_none());
-        open().set_allowed(false).unwrap();
+        assert_eq!(open().threads(3), 3);
+        open().set(false, Some(1)).unwrap();
         assert!(!open().view().allowed);
+        assert_eq!(open().threads(3), 1);
+        open().set(true, Some(5_000)).unwrap();
+        assert_eq!(open().threads(3), most_cores(), "never more than there are");
         fs::write(dir.path().join("acceleration.json"), "{\"proofs\": 3}").unwrap();
         assert!(open().view().proofs.is_empty());
     }

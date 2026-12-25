@@ -111,6 +111,9 @@ pub fn run() {
             speech::retry_task,
             speech::prioritize_task,
             speech::hide_finished,
+            speech::forget_finished,
+            speech::save_table,
+            speech::notify,
             speech::read_transcript,
             speech::read_text,
             speech::export_text

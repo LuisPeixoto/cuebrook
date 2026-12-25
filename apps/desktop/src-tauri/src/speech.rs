@@ -62,8 +62,8 @@ pub fn read_acceleration(acceleration: State<'_, Arc<Acceleration>>) -> Accelera
 }
 
 #[tauri::command(async)]
-pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool) -> Result<()> {
-    acceleration.set_allowed(allowed)
+pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool, cores: Option<usize>) -> Result<()> {
+    acceleration.set(allowed, cores)
 }
 
 /// The next task tries the card again.
@@ -181,6 +181,40 @@ pub fn retry_task(shelf: Desk, id: TaskId) -> Result<()> {
 #[tauri::command(async)]
 pub fn prioritize_task(shelf: Desk, id: TaskId, priority: i64) -> Result<()> {
     shelf.get()?.prioritize_task(id, priority)
+}
+
+#[tauri::command(async)]
+pub fn forget_finished(shelf: Desk) -> Result<()> {
+    shelf.get()?.forget_finished()
+}
+
+/// Saves a table where the user says. Says whether a place was chosen.
+#[tauri::command(async)]
+pub fn save_table<R: Runtime>(app: AppHandle<R>, name: &str, text: &str) -> Result<bool> {
+    let path =
+        app.dialog().file().set_file_name(format!("{name}.csv")).add_filter("CSV", &["csv"]).blocking_save_file();
+    let Some(path) = path.and_then(|path| path.into_path().ok()) else { return Ok(false) };
+    // With the mark, a spreadsheet reads the accents.
+    std::fs::write(path, format!("\u{feff}{text}")).map_err(Problem::from).map(|()| true)
+}
+
+/// A notice of the system, for who is looking at something else. When the system refuses it, the page of notices still has it.
+#[tauri::command(async)]
+pub fn notify<R: Runtime>(app: AppHandle<R>, title: &str, body: &str) {
+    if crate::self_check::task().is_some() {
+        return;
+    }
+    let mut notice = notify_rust::Notification::new();
+    notice.summary(title).body(body);
+    // Who it is from. Both systems know the app by its identifier only after it is installed.
+    let id = &app.config().identifier;
+    #[cfg(target_os = "macos")]
+    let _ = notify_rust::set_application(id);
+    #[cfg(windows)]
+    notice.app_id(id);
+    #[cfg(target_os = "linux")]
+    notice.appname("Cuebrook").icon(id);
+    let _ = notice.show();
 }
 
 #[tauri::command(async)]

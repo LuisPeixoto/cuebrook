@@ -2,6 +2,7 @@ import { Button, Panel, Segmented, Select, Toggle } from "@cuebrook/ui";
 import { useId } from "react";
 import { useText } from "../lib/i18n/index.tsx";
 import { useDesk, useRead } from "../lib/use-library.tsx";
+import { NoticeChoice } from "./Notices.tsx";
 import { choices, type Settings } from "../lib/settings.ts";
 
 export function General({ settings, onChange }: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
@@ -45,6 +46,7 @@ export function General({ settings, onChange }: { settings: Settings; onChange: 
           />
         </Panel>
       </div>
+      <NoticeChoice settings={settings} onChange={onChange} />
       <Panel title={t.workspace}>
         <div className="settings-pair">
           <Select

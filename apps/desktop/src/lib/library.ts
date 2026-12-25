@@ -152,7 +152,9 @@ export interface Task {
   problem: string | null;
   interrupted: boolean;
   hidden: boolean;
+  forgotten: boolean;
   created: number;
+  started: number | null;
   finished: number | null;
   /** Up to where the text is saved, in milliseconds. */ saved: number;
   name: string;
@@ -173,6 +175,21 @@ export interface Passage {
 export interface Transcript {
   task: Task;
   passages: Passage[];
+}
+export interface Proof {
+  device: string;
+  model: string;
+  right: boolean;
+  /** Milliseconds for the sample. Null when the card did not finish. */ card: number | null;
+  processor: number;
+}
+export interface Acceleration {
+  allowed: boolean;
+  /** Null follows the computer. */ cores: number | null;
+  automaticCores: number;
+  mostCores: number;
+  device: { name: string; memory: number } | null;
+  proofs: Proof[];
 }
 export interface Trial {
   text: string;
@@ -279,6 +296,10 @@ export interface Library {
   importModel(title: string): Promise<boolean>;
   setOffline(offline: boolean): Promise<void>;
   readHardware(): Promise<Hardware>;
+  readAcceleration(): Promise<Acceleration>;
+  setAcceleration(allowed: boolean, cores: number | null): Promise<void>;
+  /** The next task tries the card again. */
+  forgetProofs(): Promise<void>;
   readProviders(): Promise<Provider[]>;
   saveKey(id: string, key: string): Promise<void>;
   removeKey(id: string): Promise<void>;
@@ -294,6 +315,11 @@ export interface Library {
   retryTask(id: string): Promise<void>;
   prioritizeTask(id: string, priority: number): Promise<void>;
   hideFinished(): Promise<void>;
+  /** Clears the history. The transcripts stay. */
+  forgetFinished(): Promise<void>;
+  /** Says whether a place was chosen. */
+  saveTable(name: string, text: string): Promise<boolean>;
+  notify(title: string, body: string): Promise<void>;
   readTranscript(id: string): Promise<Transcript>;
   readText(id: string, format: TextFormat, times: boolean): Promise<string>;
   exportText(id: string, format: TextFormat, times: boolean, title: string): Promise<boolean>;
@@ -346,6 +372,9 @@ const core: Omit<Library, "listen"> = {
   importModel: (title) => invoke("import_model", { title }),
   setOffline: (offline) => invoke("set_offline", { offline }),
   readHardware: () => invoke("read_hardware"),
+  readAcceleration: () => invoke("read_acceleration"),
+  setAcceleration: (allowed, cores) => invoke("set_acceleration", { allowed, cores }),
+  forgetProofs: () => invoke("forget_proofs"),
   readProviders: () => invoke("read_providers"),
   saveKey: (id, key) => invoke("save_key", { id, key }),
   removeKey: (id) => invoke("remove_key", { id }),
@@ -360,6 +389,9 @@ const core: Omit<Library, "listen"> = {
   retryTask: (id) => invoke("retry_task", { id }),
   prioritizeTask: (id, priority) => invoke("prioritize_task", { id, priority }),
   hideFinished: () => invoke("hide_finished"),
+  forgetFinished: () => invoke("forget_finished"),
+  saveTable: (name, text) => invoke("save_table", { name, text }),
+  notify: (title, body) => invoke("notify", { title, body }),
   readTranscript: (id) => invoke("read_transcript", { id }),
   readText: (id, format, times) => invoke("read_text", { id, format, times }),
   exportText: (id, format, times, title) => invoke("export_text", { id, format, times, title }),

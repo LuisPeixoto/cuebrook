@@ -1,4 +1,5 @@
 import type {
+  Acceleration,
   Folder,
   ImportView,
   Library,
@@ -238,6 +239,20 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     findsLanguage: id !== "google",
     ...more,
   });
+  let acceleration: Acceleration = {
+    allowed: true,
+    cores: null,
+    automaticCores: 6,
+    mostCores: 12,
+    device: empty ? null : { name: "Apple M3 Pro", memory: 24 * 2 ** 30 },
+    proofs: empty
+      ? []
+      : [
+          { device: "Apple M3 Pro", model: "whisper-large-v3-turbo-q5", right: true, card: 900, processor: 4200 },
+          { device: "Apple M3 Pro", model: "whisper-tiny", right: true, card: 420, processor: 310 },
+          { device: "Apple M3 Pro", model: "whisper-base", right: false, card: 510, processor: 560 },
+        ],
+  };
   let providers: Provider[] = [
     provider("openai", "OpenAI", "gpt-transcribe", 4500, empty ? {} : { hasKey: true, spent: 3.42e6 }),
     provider("deepgram", "Deepgram", "nova-3", 5200, empty ? {} : { hasKey: true, spent: 0.86e6, limit: 5e6 }),
@@ -283,8 +298,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
         problem: null,
         interrupted: false,
         hidden: false,
+        forgotten: false,
         created: start - 3 * HOUR,
-        finished: state === "done" ? start - HOUR : null,
+        started: state === "waiting" ? null : start - 1.2 * HOUR,
+        finished: state === "done" || state === "failed" ? start - HOUR : null,
         saved: duration * share,
         name,
         project: river.project.id,
@@ -499,6 +516,13 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       freeMemory: 20.7e9,
       busy: 34,
     }),
+    readAcceleration: async () => acceleration,
+    setAcceleration: async (allowed, cores) => {
+      acceleration = { ...acceleration, allowed, cores };
+    },
+    forgetProofs: async () => {
+      acceleration = { ...acceleration, proofs: [] };
+    },
     readProviders: async () => providers,
     saveKey: (key) => setProvider(key, { hasKey: true }),
     removeKey: (key) => setProvider(key, { hasKey: false }),
@@ -525,7 +549,9 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
           problem: null,
           interrupted: false,
           hidden: false,
+          forgotten: false,
           created: Date.now(),
+          started: null,
           finished: null,
           saved: 0,
           name: one.name,
@@ -546,6 +572,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     cancelTask: (key) => moveTask(key, { state: "cancelled", finished: Date.now() }),
     retryTask: (key) => moveTask(key, { state: "waiting", problem: null }),
     prioritizeTask: (key, priority) => moveTask(key, { priority }),
+    async forgetFinished() {
+      tasks = tasks.filter((one) => !["done", "failed", "cancelled"].includes(one.state));
+      tell({ kind: "tasks" });
+    },
+    saveTable: async () => true,
+    notify: async () => {},
     async hideFinished() {
       tasks = tasks.map((one) => (one.finished ? { ...one, hidden: true } : one));
       tell({ kind: "tasks" });

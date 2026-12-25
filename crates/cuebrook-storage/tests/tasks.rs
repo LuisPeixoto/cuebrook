@@ -141,3 +141,24 @@ fn what_a_service_got_is_counted_and_removing_the_project_does_not_give_it_back(
     store.remove_media(media, Moment(3)).unwrap();
     assert_eq!(store.sent("openai", month).unwrap(), 30_000);
 }
+
+#[test]
+fn clearing_the_history_keeps_every_transcript_and_what_is_not_over() {
+    let (_dir, mut store, _, media) = library();
+    let add = |store: &mut Store| store.add_task(media, r#"{"model":"m","prompt":"a name"}"#, 0, Moment(1)).unwrap();
+    let (done, empty) = (add(&mut store), add(&mut store));
+    for (id, state) in [(done, TaskState::Done), (empty, TaskState::Failed)] {
+        store.move_task(id, &[TaskState::Waiting], TaskState::Running, Moment(2)).unwrap();
+        store.move_task(id, &[TaskState::Running], state, Moment(3)).unwrap();
+    }
+    let layer = store.task(done).unwrap().layer;
+    let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new() };
+    store.save_passage(layer, &passage).unwrap();
+    let waiting = add(&mut store);
+    store.forget_finished().unwrap();
+    let left = store.tasks().unwrap();
+    assert_eq!(left.iter().map(|task| task.id).collect::<Vec<_>>(), [done, waiting]);
+    assert_eq!((left[0].forgotten, left[0].finished, left[1].forgotten), (true, None, false));
+    assert_eq!(left[0].options, r#"{"model":"m","prompt":""}"#);
+    assert_eq!(store.passages(layer).unwrap(), [passage]);
+}

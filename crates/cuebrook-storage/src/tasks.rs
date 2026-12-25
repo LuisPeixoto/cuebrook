@@ -24,6 +24,8 @@ pub struct Task {
     pub interrupted: bool,
     /// It left the list of tasks, and not its media.
     pub hidden: bool,
+    /// The user cleared the history. Only the transcript is left.
+    pub forgotten: bool,
     pub created: Moment,
     pub started: Option<Moment>,
     pub finished: Option<Moment>,
@@ -47,6 +49,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Task> {
         problem: row.get("problem")?,
         interrupted: row.get("interrupted")?,
         hidden: row.get("hidden")?,
+        forgotten: row.get("forgotten")?,
         created: Moment(row.get("created")?),
         started: row.get::<_, Option<i64>>("started")?.map(Moment),
         finished: row.get::<_, Option<i64>>("finished")?.map(Moment),
@@ -169,7 +172,7 @@ impl Store {
     /// The tries of before do not count against who asks again by hand.
     pub fn retry_task(&mut self, id: TaskId) -> Result<()> {
         one(self.connection.execute(
-            "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL, hidden = 0
+            "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL, hidden = 0, forgotten = 0
              WHERE id = ?1 AND state IN ('failed', 'cancelled')",
             [id.to_string()],
         )?)
@@ -228,6 +231,28 @@ impl Store {
     /// Takes the finished tasks out of the list. They and what they heard stay with their media.
     pub fn hide_finished(&mut self) -> Result<usize> {
         Ok(self.connection.execute("UPDATE tasks SET hidden = 1 WHERE state IN ('done', 'cancelled')", [])?)
+    }
+
+    /// Clears the history. A run that left no text goes away whole. One that did stays as the address of its transcript, without what
+    /// was asked for by name nor when it worked.
+    pub fn forget_finished(&mut self) -> Result<()> {
+        const OVER: &str = "state IN ('done', 'cancelled', 'failed')";
+        let transaction = self.connection.transaction()?;
+        let empty = "NOT EXISTS (SELECT 1 FROM passages WHERE layer = tasks.layer)";
+        // The task goes with its layer, that has nothing.
+        transaction.execute(
+            &format!("DELETE FROM layers WHERE id IN (SELECT layer FROM tasks WHERE {OVER} AND {empty})"),
+            [],
+        )?;
+        transaction.execute(
+            &format!(
+                "UPDATE tasks SET hidden = 1, forgotten = 1, started = NULL, finished = NULL, interrupted = 0,
+                 options = json_set(options, '$.prompt', '') WHERE {OVER}"
+            ),
+            [],
+        )?;
+        transaction.commit()?;
+        Ok(())
     }
 
     pub fn set_language(&mut self, layer: LayerId, language: &str) -> Result<()> {

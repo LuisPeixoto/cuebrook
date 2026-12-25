@@ -25,6 +25,8 @@ CREATE TABLE tasks (
   interrupted INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0, 1)),
   -- Taken out of the list of tasks. What it heard stays.
   hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+  -- Taken out of the history too. It is only the address of its transcript.
+  forgotten INTEGER NOT NULL DEFAULT 0 CHECK (forgotten IN (0, 1)),
   created INTEGER NOT NULL,
   started INTEGER,
   finished INTEGER

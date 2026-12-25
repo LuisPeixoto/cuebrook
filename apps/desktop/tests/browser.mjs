@@ -27,15 +27,22 @@ export const pages = [
   "/import?empty=1",
   "/models",
   "/models?empty=1",
+  "/history",
+  "/history?empty=1",
+  "/notices",
+  "/notices?empty=1",
   "/providers",
   "/providers?empty=1",
+  "/settings/performance?empty=1",
   "/tasks",
   "/tasks?empty=1",
   `/transcribe?project=${project}`,
   "/transcribe?empty=1",
   `/task/${running}`,
   `/task/${done}`,
-  ...["general", "privacy", "diagnostics", "components", "about"].map((section) => `/settings/${section}`),
+  ...["general", "performance", "privacy", "diagnostics", "components", "about"].map(
+    (section) => `/settings/${section}`,
+  ),
 ];
 export const withQuery = (page, query) => `${page}${page.includes("?") ? "&" : "?"}${query}`;
 

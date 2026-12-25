@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export const sections = ["general", "privacy", "diagnostics", "components", "about"] as const;
+export const sections = ["general", "performance", "privacy", "diagnostics", "components", "about"] as const;
 export type Section = (typeof sections)[number];
 
 export type Place =
@@ -12,6 +12,8 @@ export type Place =
   | { page: "welcome" }
   | { page: "models" }
   | { page: "providers" }
+  | { page: "history" }
+  | { page: "notices" }
   | { page: "tasks" }
   | { page: "transcribe" }
   | { page: "task"; task: string }
@@ -39,6 +41,8 @@ export function parseRoute(address: string): Route {
     page === "welcome" ||
     page === "models" ||
     page === "providers" ||
+    page === "history" ||
+    page === "notices" ||
     page === "tasks" ||
     page === "transcribe"
   ) {
@@ -58,6 +62,8 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     welcome: () => "/welcome",
     models: () => "/models",
     providers: () => "/providers",
+    history: () => "/history",
+    notices: () => "/notices",
     tasks: () => "/tasks",
     transcribe: () => "/transcribe",
     task: () => `/task/${"task" in place && place.task}`,
