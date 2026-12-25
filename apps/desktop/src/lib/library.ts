@@ -160,6 +160,7 @@ export interface Task {
   projectName: string;
   duration: number;
   model: string;
+  service: string | null;
   language: string | null;
 }
 export interface Passage {
@@ -179,9 +180,28 @@ export interface Trial {
   took: number;
   right: boolean;
 }
+export interface Provider {
+  id: string;
+  name: string;
+  hasKey: boolean;
+  model: string;
+  address: string;
+  /** Money is in millionths of a dollar. */ limit: number;
+  /** For a minute, when the service publishes it. */ price: number | null;
+  spent: number;
+  wordTimes: boolean;
+  findsLanguage: boolean;
+}
+export interface Connection {
+  at: number;
+  host: string;
+  purpose: "model" | "audio" | "key-test";
+  sent: number;
+}
 export type TextFormat = "txt" | "srt" | "vtt";
 export interface TranscribeOptions {
   model: string;
+  /** An outside service, by its id. */ service: string | null;
   language: string | null;
   prompt: string;
   beam: number;
@@ -259,6 +279,13 @@ export interface Library {
   importModel(title: string): Promise<boolean>;
   setOffline(offline: boolean): Promise<void>;
   readHardware(): Promise<Hardware>;
+  readProviders(): Promise<Provider[]>;
+  saveKey(id: string, key: string): Promise<void>;
+  removeKey(id: string): Promise<void>;
+  setProvider(id: string, model: string, address: string, limit: number): Promise<void>;
+  /** Milliseconds until the answer. */
+  testProvider(id: string): Promise<number>;
+  readConnections(): Promise<Connection[]>;
   readTasks(): Promise<Task[]>;
   transcribe(media: string[], options: TranscribeOptions): Promise<string[]>;
   pauseTask(id: string): Promise<void>;
@@ -319,6 +346,12 @@ const core: Omit<Library, "listen"> = {
   importModel: (title) => invoke("import_model", { title }),
   setOffline: (offline) => invoke("set_offline", { offline }),
   readHardware: () => invoke("read_hardware"),
+  readProviders: () => invoke("read_providers"),
+  saveKey: (id, key) => invoke("save_key", { id, key }),
+  removeKey: (id) => invoke("remove_key", { id }),
+  setProvider: (id, model, address, limit) => invoke("set_provider", { id, model, address, limit }),
+  testProvider: (id) => invoke("test_provider", { id }),
+  readConnections: () => invoke("read_connections"),
   readTasks: () => invoke("read_tasks"),
   transcribe: (media, options) => invoke("transcribe", { media, options, priority: 0 }),
   pauseTask: (id) => invoke("pause_task", { id }),

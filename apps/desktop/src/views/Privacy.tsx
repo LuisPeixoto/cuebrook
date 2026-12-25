@@ -10,6 +10,7 @@ export function Privacy() {
   const words = useWords();
   const { library, run } = useDesk();
   const { value: health, problem } = useRead((library) => library.readHealth(), "health");
+  const connections = useRead((library) => library.readConnections(), "connections", "tasks", "models").value;
   if (!health) return <Reading problem={problem} />;
   const space = [
     { what: t.database, size: health.database },
@@ -22,6 +23,24 @@ export function Privacy() {
       <Panel title={t.connection}>
         <p>{t.noConnection}</p>
         <p className="quiet">{t.noTelemetry}</p>
+        {!!connections?.length && (
+          <DataTable
+            caption={t.seen}
+            dense
+            rows={connections}
+            rowKey={(one) => `${one.at} ${one.host}`}
+            columns={[
+              { id: "host", label: t.host, width: 36, render: (one) => <span className="path">{one.host}</span> },
+              { id: "purpose", label: t.purpose, width: 34, render: (one) => t.purposes[one.purpose] },
+              {
+                id: "data",
+                label: t.data,
+                width: 30,
+                render: (one) => (one.sent ? words.size(one.sent) : t.noData),
+              },
+            ]}
+          />
+        )}
       </Panel>
       <div className="settings-pair">
         <Panel title={t.folders}>

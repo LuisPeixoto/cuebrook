@@ -47,7 +47,7 @@ export function Transcript({ id }: { id: string }) {
     <>
       <PageHeader
         title={task.state === "running" ? fill(t.transcribing, { name: task.name }) : task.name}
-        description={`${task.projectName}, ${nameOf(task.model)}`}
+        description={`${task.projectName}, ${nameOf(task)}`}
         actions={
           <>
             <Button icon="folder" href={hrefOf({ page: "project", project: task.project })}>
@@ -110,7 +110,7 @@ export function Transcript({ id }: { id: string }) {
           <Panel title={t.about}>
             <KeyValues
               items={[
-                { label: t.model, value: nameOf(task.model) },
+                { label: t.model, value: nameOf(task) },
                 { label: t.language, value: task.language ? words.language(task.language) : t.unknownLanguage },
                 { label: text.transcribe.duration, value: words.duration(task.duration) },
                 { label: text.tasks.state, value: <Chip tone={taskTones[task.state]}>{t.states[task.state]}</Chip> },

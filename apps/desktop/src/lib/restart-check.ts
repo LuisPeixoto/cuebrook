@@ -62,12 +62,23 @@ async function firstRun(): Promise<string> {
 }
 
 /** From the project to a saved subtitle, by the same buttons a person uses. */
-async function transcribeAll(): Promise<string> {
+async function transcribeAll(outside = false): Promise<string> {
   (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
   (
     await until("the way in", () => document.querySelector<HTMLAnchorElement>('main a[href*="/transcribe?project="]'))
   ).click();
+  if (outside) {
+    const place = await until(
+      "the services",
+      () => document.querySelectorAll<HTMLElement>("main .cb-segmented label")[1],
+    );
+    place.click();
+  }
   (await until("the start", () => document.querySelector<HTMLButtonElement>("main .cb-button--full:enabled"))).click();
+  if (outside) {
+    const send = () => document.querySelector<HTMLButtonElement>("dialog[open] .cb-button--primary:enabled");
+    (await until("the question before sending", send)).click();
+  }
   await until("the text", () => {
     const trouble = document.querySelector("main .cb-notice--negative");
     if (trouble) throw new Error(trouble.textContent ?? "");
@@ -107,6 +118,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "import") extra = await importAll();
     if (task === "library") extra = await openFirst();
     if (task === "welcome") extra = await firstRun();
+    if (task === "service") extra = await transcribeAll(true);
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;

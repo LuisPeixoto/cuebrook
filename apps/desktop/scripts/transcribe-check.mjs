@@ -1,6 +1,6 @@
 // Turns speech into text in the built app, by its own buttons, and reads the files it exported.
 // Usage: CUEBROOK_TEST_MODEL=<ggml-tiny.bin> node scripts/transcribe-check.mjs <path to the program>
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -80,5 +80,33 @@ say(times(read("exported.txt")) === 3, "the TXT file has the whole text");
 const srt = read("exported.srt");
 say(times(srt.replace(/^\d+$|^.*-->.*$/gm, "")) === 3, "the SRT file has the whole text");
 say(/^1\n00:00:0\d,\d{3} --> 00:00:\d\d,\d{3}\n/.test(srt), "the SRT file has the times in their form");
+
+// The same recording by an outside service, that here is a server of this computer.
+const server = spawn(process.execPath, [
+  "-e",
+  `require("node:http").createServer((ask, answer) => {
+    let size = 0;
+    ask.on("data", (piece) => (size += piece.length));
+    ask.on("end", () => {
+      process.stdout.write(ask.url + " " + size + "\\n");
+      answer.end(JSON.stringify({ text: "", segments: [{ start: 1, end: 3, text: " Palavras de fora." }] }));
+    });
+  }).listen(0, "127.0.0.1", function () { process.stdout.write("port " + this.address().port + "\\n"); });`,
+]);
+const lines = [];
+server.stdout.on("data", (text) => lines.push(...String(text).split("\n").filter(Boolean)));
+while (!lines.length) await new Promise((done) => setTimeout(done, 50));
+const address = `http://127.0.0.1:${lines[0].split(" ")[1]}/v1`;
+writeFileSync(join(home, "providers.json"), JSON.stringify({ compatible: { address } }));
+const outside = await new Promise((done) => setTimeout(() => done(open("service")), 0));
+await new Promise((done) => setTimeout(done, 200));
+const sent = Number(lines[1]?.split(" ")[1]);
+say(
+  outside.good && outside.text.includes("Palavras de fora"),
+  `a service gave the text: ${outside.text.slice(0, 160)}`,
+);
+say(lines[1]?.startsWith("/v1/audio/transcriptions") && sent > samples.length, `it got the sound: ${lines[1]}`);
+say(lines.length === 2, `one request, and nothing else: ${lines.slice(1).join(", ")}`);
+server.kill();
 rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 process.exit(failed ? 1 : 0);

@@ -34,6 +34,13 @@ export function makeWords(language: Language, text: Messages, now = () => Date.n
       }
       return `${number(value, value < 10 && unit > 1 ? 1 : 0)}\u00a0${units[unit]}`;
     },
+    /** Millionths of a dollar as "US$ 0,27". Less than a cent is not nothing. */
+    money: (micros: number) =>
+      new Intl.NumberFormat(language, {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: micros > 0 && micros < 10_000 ? 4 : 2,
+      }).format(micros / 1e6),
     /** "1 h 12 min", "24 min", "38 s". */
     duration(ms: number | null) {
       if (ms === null) return text.media.unknown;

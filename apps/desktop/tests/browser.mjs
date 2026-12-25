@@ -27,6 +27,8 @@ export const pages = [
   "/import?empty=1",
   "/models",
   "/models?empty=1",
+  "/providers",
+  "/providers?empty=1",
   "/tasks",
   "/tasks?empty=1",
   `/transcribe?project=${project}`,

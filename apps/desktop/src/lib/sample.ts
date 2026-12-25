@@ -12,6 +12,7 @@ import type {
   Model,
   Passage,
   Task,
+  Provider,
 } from "./library.ts";
 import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning } from "./sample-ids.ts";
 
@@ -224,6 +225,29 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     model("distil-large-v3.5", "Distil-Whisper large-v3.5", 1.52, 5, { languages: ["en"] }),
     model("whisper-large-v3", "Whisper large-v3", 3.1, 6, { fits: false }),
   ];
+  const provider = (id: string, name: string, model: string, price: number | null, more: Partial<Provider> = {}) => ({
+    id,
+    name,
+    hasKey: false,
+    model,
+    address: "",
+    limit: 10e6,
+    price,
+    spent: 0,
+    wordTimes: id !== "openai",
+    findsLanguage: id !== "google",
+    ...more,
+  });
+  let providers: Provider[] = [
+    provider("openai", "OpenAI", "gpt-transcribe", 4500, empty ? {} : { hasKey: true, spent: 3.42e6 }),
+    provider("deepgram", "Deepgram", "nova-3", 5200, empty ? {} : { hasKey: true, spent: 0.86e6, limit: 5e6 }),
+    provider("assemblyai", "AssemblyAI", "assemblyai-stt-3-7", 3500),
+    provider("google", "Google", "latest_long", 24_000),
+    provider("compatible", "", "whisper-1", null),
+  ];
+  const setProvider = async (key: string, part: Partial<Provider>) => {
+    providers = providers.map((one) => (one.id === key ? { ...one, ...part } : one));
+  };
   let offline = false;
   const setModel = async (key: string, part: Partial<Model>) => {
     models = models.map((one) => (one.id === key ? { ...one, ...part } : one));
@@ -267,6 +291,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
         projectName: river.project.name,
         duration,
         model: "whisper-large-v3-turbo-q5",
+        service: null,
         language: "en",
         ...more,
       };
@@ -474,6 +499,18 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       freeMemory: 20.7e9,
       busy: 34,
     }),
+    readProviders: async () => providers,
+    saveKey: (key) => setProvider(key, { hasKey: true }),
+    removeKey: (key) => setProvider(key, { hasKey: false }),
+    setProvider: (key, model, address, limit) => setProvider(key, { model, address, limit }),
+    testProvider: async () => 400,
+    readConnections: async () =>
+      empty
+        ? []
+        : [
+            { at: start - 4 * MINUTE, host: "api.openai.com", purpose: "audio", sent: 14_000_000 },
+            { at: start - HOUR, host: "huggingface.co", purpose: "model", sent: 0 },
+          ],
     readTasks: async () => structuredClone(tasks),
     async transcribe(keys, options) {
       const added = keys.map((key): Task => {
@@ -496,6 +533,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
           projectName: view.project.name,
           duration: one.probe.duration ?? 0,
           model: options.model,
+          service: options.service,
           language: options.language,
         };
       });

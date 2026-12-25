@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Event, Format, Hardware, Journal, Local, Models, ModelsView, Options, Problem, Result, TaskView, Transcript, Trial,
-    hardware,
+    Connection, Event, Format, Hardware, Journal, Local, Models, ModelsView, Motors, Options, Problem, ProviderView,
+    Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
 };
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -100,6 +100,39 @@ pub fn read_hardware() -> Hardware {
     hardware()
 }
 
+type Services<'a> = State<'a, Arc<Providers>>;
+
+#[tauri::command(async)]
+pub fn read_providers(shelf: Desk, providers: Services) -> Result<Vec<ProviderView>> {
+    shelf.get()?.provider_views(&providers)
+}
+
+/// The key comes once, from the field where it was pasted, and goes to the keychain. No command gives it back.
+#[tauri::command(async)]
+pub fn save_key(providers: Services, id: &str, key: &str) -> Result<()> {
+    providers.save_key(id, key)
+}
+
+#[tauri::command(async)]
+pub fn remove_key(providers: Services, id: &str) -> Result<()> {
+    providers.remove_key(id)
+}
+
+#[tauri::command(async)]
+pub fn set_provider(providers: Services, id: &str, model: &str, address: &str, limit: u64) -> Result<()> {
+    providers.set(id, model, address, limit)
+}
+
+#[tauri::command(async)]
+pub fn test_provider(providers: Services, id: &str) -> Result<u64> {
+    providers.test(id)
+}
+
+#[tauri::command(async)]
+pub fn read_connections(providers: Services) -> Vec<Connection> {
+    providers.connections()
+}
+
 #[tauri::command(async)]
 pub fn read_tasks(shelf: Desk) -> Result<Vec<TaskView>> {
     shelf.get()?.task_views()
@@ -183,10 +216,24 @@ pub fn export_text<R: Runtime>(
 
 /// Gives the library an engine. Without one, tasks wait, and everything else works.
 pub fn start_queue<R: Runtime>(app: &AppHandle<R>, library: &mut cuebrook_library::Library, models: Arc<Models>) {
-    match library.start_queue(engines(app, models), TASKS) {
+    let motors = Arc::new(Motors { local: engines(app, Arc::clone(&models)), providers: providers_of(app, &models) });
+    match library.start_queue(motors, TASKS) {
         Ok(()) | Err(Problem::ToolsMissing) => {}
         Err(problem) => eprintln!("The queue did not start: {problem}"),
     }
+}
+
+/// As the models, the same for the whole life of the app. Both go out by the same door.
+fn providers_of<R: Runtime>(app: &AppHandle<R>, models: &Arc<Models>) -> Arc<Providers> {
+    if let Some(providers) = app.try_state::<Arc<Providers>>() {
+        return Arc::clone(&providers);
+    }
+    let dir = settings::data_dir().unwrap_or_else(std::env::temp_dir);
+    // In a check, another name: it never touches the keys of the person who runs it.
+    let vault = if crate::self_check::task().is_some() { Vault::named("Cuebrook check") } else { Vault::default() };
+    let providers = Arc::new(Providers::new(&dir, models.network(), vault));
+    app.manage(Arc::clone(&providers));
+    providers
 }
 
 /// The library is opened again after a backup takes its place, and the models are the same.
