@@ -148,7 +148,11 @@ export interface PanelProps {
 export function Panel({ title, actions, urgent, children }: PanelProps) {
   const id = useId();
   return (
-    <section className={cx("cb-panel", urgent && "cb-panel--urgent")} aria-labelledby={title ? id : undefined}>
+    <div
+      role={title ? "group" : undefined}
+      className={cx("cb-panel", urgent && "cb-panel--urgent")}
+      aria-labelledby={title ? id : undefined}
+    >
       {title && (
         <header>
           <h2 className="text-panel" id={id}>
@@ -158,7 +162,7 @@ export function Panel({ title, actions, urgent, children }: PanelProps) {
         </header>
       )}
       {children}
-    </section>
+    </div>
   );
 }
 

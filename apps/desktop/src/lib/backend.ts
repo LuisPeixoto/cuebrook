@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 export interface Backend {
   loadSettings(): Promise<unknown>;
   saveSettings(settings: unknown): Promise<void>;
-  selfCheckWanted(): Promise<boolean>;
+  selfCheckTask(): Promise<string | null>;
   finishSelfCheck(passed: boolean, report: string): Promise<void>;
 }
 
@@ -14,14 +14,14 @@ const core: Backend = {
     return text === null ? null : JSON.parse(text);
   },
   saveSettings: (settings) => invoke("save_settings", { text: JSON.stringify(settings) }),
-  selfCheckWanted: () => invoke("self_check_wanted"),
+  selfCheckTask: () => invoke("self_check_task"),
   finishSelfCheck: (passed, report) => invoke("finish_self_check", { passed, report }),
 };
 
 const memory: Backend = {
   loadSettings: async () => null,
   saveSettings: async () => {},
-  selfCheckWanted: async () => false,
+  selfCheckTask: async () => null,
   finishSelfCheck: async () => {},
 };
 

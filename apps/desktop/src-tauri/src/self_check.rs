@@ -14,6 +14,13 @@ pub fn report_file() -> Option<PathBuf> {
     std::env::var_os("CUEBROOK_SELF_CHECK").filter(|path| !path.is_empty()).map(PathBuf::from)
 }
 
+/// What to do in the check: "views" measures every view, "choose" picks a theme and a language as a person would, and "read"
+/// says what the app shows after it opened.
+pub fn task() -> Option<String> {
+    report_file()?;
+    Some(std::env::var("CUEBROOK_SELF_CHECK_TASK").unwrap_or_else(|_| "views".into()))
+}
+
 /// An interface that never answers is a failure too, not a wait without end.
 pub fn watch(app: &AppHandle) {
     if let Some(file) = report_file() {

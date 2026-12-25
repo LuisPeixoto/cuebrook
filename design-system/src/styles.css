@@ -600,7 +600,7 @@ a.cb-button--primary:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
+  min-height: 39px;
   padding: 0 10px;
   border-radius: var(--radius);
   color: var(--text);

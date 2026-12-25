@@ -78,7 +78,7 @@ for (const file of files) {
   const text = read(file);
   if (file.endsWith(".css")) checkStyles(file, text);
   // The checks position a frame by hand; nobody sees it.
-  else if (/\.tsx?$/.test(file) && !/messages\.|self-check|measure/.test(file)) checkCode(file, text);
+  else if (/\.tsx?$/.test(file) && !/messages\.|self-check|restart-check|measure/.test(file)) checkCode(file, text);
 }
 
 const shown = new Set(
