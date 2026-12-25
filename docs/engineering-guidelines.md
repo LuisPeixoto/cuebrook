@@ -379,5 +379,4 @@ Each one has an issue.
 | `glib` 0.18, brought by the GTK layer of Tauri on Linux, is old and has an advisory; Tauri has to move first | 6, 14 | [#12](https://github.com/LuisPeixoto/cuebrook/issues/12) |
 | Installers will not be signed until there are certificates | 6 | [#13](https://github.com/LuisPeixoto/cuebrook/issues/13) |
 | Nobody who uses a screen reader every day has tried the interface | 11 | [#14](https://github.com/LuisPeixoto/cuebrook/issues/14) |
-| Hover, focus, loading, empty, error and disabled states were not drawn in the reference; the kit has its own version of them | 4 | [#15](https://github.com/LuisPeixoto/cuebrook/issues/15) |
 | The name Cuebrook was not searched in trademark registers | 3 | [#17](https://github.com/LuisPeixoto/cuebrook/issues/17) |

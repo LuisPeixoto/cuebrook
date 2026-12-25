@@ -4,6 +4,7 @@ The approved reference. [How it is followed](../docs/design-system.md), and [whi
 
 - `screens/`: each screen as a picture (`.webp`) and as a page (`.html`) with working links. Start at `screens/home.html`.
 - `screens.json`: title, requirements and what each screen delivers in each phase. The tables in `docs/` are written from it.
+- `states/`: hover, focus, pressed, disabled, busy, loading, empty and failed. Written by `npm run states -w @cuebrook/ui`.
 - `brand/`: the symbol for light, dark and coloured grounds, in one ink, and the icon of the app.
 - `fonts/`: Archivo, for the pages.
 
