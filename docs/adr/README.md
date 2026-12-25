@@ -9,6 +9,7 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0003](0003-the-app-measures-itself.md) | The app measures itself inside the real webview | 1 |
 | [0004](0004-ffmpeg.md) | FFmpeg is built by this project, as a separate LGPL program with no network | 2 |
 | [0005](0005-storage.md) | One SQLite database, working files beside it, originals only read | 2 |
+| [0006](0006-engine-process.md) | Each engine is a program of its own, and proves itself before it is used | 3 |
 
 ## Still open
 
