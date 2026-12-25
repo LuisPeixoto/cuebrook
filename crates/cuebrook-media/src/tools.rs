@@ -6,7 +6,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{RecvTimeoutError, sync_channel};
+use std::sync::mpsc::{RecvTimeoutError, channel, sync_channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -108,9 +108,12 @@ impl Tools {
 
         // Two pieces wait at most: when the app is slower than FFmpeg, FFmpeg waits.
         let (send, receive) = sync_channel::<io::Result<Vec<u8>>>(2);
+        // The same pieces go round and round, instead of a new one for each reading of a file that can have hours.
+        let (give_back, returned) = channel::<Vec<u8>>();
         thread::spawn(move || {
             loop {
-                let mut piece = vec![0; CHUNK];
+                let mut piece = returned.try_recv().unwrap_or_default();
+                piece.resize(CHUNK, 0);
                 let answer = match output.read(&mut piece) {
                     Ok(0) => break,
                     Ok(size) => {
@@ -145,6 +148,7 @@ impl Tools {
                         return Err(MediaError::TooMuchOutput);
                     }
                     take(&piece);
+                    let _ = give_back.send(piece);
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,

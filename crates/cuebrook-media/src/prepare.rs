@@ -2,7 +2,7 @@
 //! user is read once and both come out of the same reading.
 
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -32,8 +32,9 @@ pub struct Peak {
     pub high: i8,
 }
 
+/// The peaks as they are in the file: one byte for the lowest and one for the highest.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Peaks(Vec<Peak>);
+pub struct Peaks(Vec<[u8; 2]>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Prepared {
@@ -43,7 +44,7 @@ pub struct Prepared {
 
 /// Whether both working files are there and whole.
 pub fn prepared(dir: &Path) -> bool {
-    dir.join(AUDIO).is_file() && Peaks::read(dir).is_ok()
+    dir.join(AUDIO).is_file() && Peaks::open(dir).is_ok()
 }
 
 impl Tools {
@@ -63,11 +64,29 @@ impl Tools {
         let steady: [&str; 6] = ["-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "16000"];
         let mut list = arguments([&"-nostdin", &"-v", &"error", &"-y", &"-i", &input(source), &"-map", &map]);
         list.extend(arguments(steady.each_ref().map(|item| item as &dyn AsRef<std::ffi::OsStr>)));
-        list.extend(arguments([&"-c:a", &"flac", &"-f", &"flac", &input(&fresh), &"-map", &map]));
+        list.extend(arguments([
+            &"-c:a",
+            &"flac",
+            &"-sample_fmt",
+            &"s16",
+            // By itself it writes tiny blocks: twelve times slower and six times larger.
+            &"-frame_size",
+            &"4096",
+            &"-f",
+            &"flac",
+            &input(&fresh),
+            &"-map",
+            &map,
+        ]));
         list.extend(arguments(steady.each_ref().map(|item| item as &dyn AsRef<std::ffi::OsStr>)));
         list.extend(arguments([&"-f", &"s16le", &"pipe:1"]));
 
-        let mut meter = Meter::default();
+        let fresh_peaks = dir.join(format!("{PEAKS}.new"));
+        let mut file = BufWriter::new(File::create(&fresh_peaks)?);
+        // The count goes in its place at the end. Until then the file says zero, and nobody trusts it.
+        file.write_all(MARK)?;
+        file.write_all(&[0; 8])?;
+        let mut meter = Meter::new(file);
         let limits = Limits { time: PATIENCE, output: LONGEST };
         let ran = Self::stream(&self.ffmpeg, &list, limits, cancel, |piece| {
             meter.take(piece);
@@ -75,13 +94,20 @@ impl Tools {
         });
         let done = ran.and_then(|()| {
             let duration = meter.duration();
-            write_whole(dir, PEAKS, &meter.finish().to_bytes())?;
+            let (count, file) = meter.finish()?;
+            let mut file = file.into_inner().map_err(io::IntoInnerError::into_error)?;
+            file.seek(SeekFrom::Start(MARK.len() as u64))?;
+            file.write_all(&count.to_le_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&fresh_peaks, dir.join(PEAKS))?;
             File::options().write(true).open(&fresh)?.sync_all()?;
             fs::rename(&fresh, dir.join(AUDIO))?;
             Ok(Prepared { duration })
         });
         if done.is_err() {
             let _ = fs::remove_file(&fresh);
+            let _ = fs::remove_file(&fresh_peaks);
         }
         done
     }
@@ -159,10 +185,12 @@ fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     fs::rename(fresh, dir.join(name))
 }
 
-/// Turns samples into peaks as they arrive, keeping only the peaks.
-#[derive(Default)]
-struct Meter {
-    peaks: Vec<Peak>,
+/// Turns samples into peaks and writes them as they arrive, so four hours take the same memory as ten minutes.
+struct Meter<W: Write> {
+    out: W,
+    count: u64,
+    /// The first fault of the disk. It is told at the end, when the program that sends the samples has stopped.
+    fault: Option<io::Error>,
     low: i16,
     high: i16,
     samples: usize,
@@ -170,7 +198,11 @@ struct Meter {
     half: Option<u8>,
 }
 
-impl Meter {
+impl<W: Write> Meter<W> {
+    fn new(out: W) -> Self {
+        Self { out, count: 0, fault: None, low: 0, high: 0, samples: 0, half: None }
+    }
+
     fn take(&mut self, mut piece: &[u8]) {
         if let (Some(first), [second, rest @ ..]) = (self.half, piece) {
             self.sample(i16::from_le_bytes([first, *second]));
@@ -202,41 +234,46 @@ impl Meter {
             let size = i8::try_from(size).unwrap_or(i8::MAX);
             if value < 0 { -size } else { size }
         };
-        self.peaks.push(Peak { low: small(self.low), high: small(self.high) });
+        let peak = [small(self.low).cast_unsigned(), small(self.high).cast_unsigned()];
+        if let Err(error) = self.out.write_all(&peak) {
+            self.fault.get_or_insert(error);
+        }
+        self.count += 1;
         (self.low, self.high, self.samples) = (0, 0, 0);
     }
 
     fn duration(&self) -> Millis {
-        Millis((self.peaks.len() * 1000 / PER_SECOND + self.samples * 1000 / RATE) as u64)
+        Millis(self.count * 1000 / PER_SECOND as u64 + (self.samples * 1000 / RATE) as u64)
     }
 
-    fn finish(mut self) -> Peaks {
+    fn finish(mut self) -> io::Result<(u64, W)> {
         if self.samples > 0 {
             self.close();
         }
-        Peaks(self.peaks)
+        self.fault.map_or(Ok((self.count, self.out)), Err)
     }
 }
 
 impl Peaks {
-    pub fn read(dir: &Path) -> io::Result<Self> {
-        let bytes = fs::read(dir.join(PEAKS))?;
-        let wrong = || io::Error::from(io::ErrorKind::InvalidData);
-        let rest = bytes.strip_prefix(MARK).ok_or_else(wrong)?;
-        let (count, rest) = rest.split_first_chunk::<8>().ok_or_else(wrong)?;
-        if u64::from_le_bytes(*count).checked_mul(2) != Some(rest.len() as u64) {
-            return Err(wrong());
+    /// Opens the file and says how many peaks it has, when it is whole.
+    fn open(dir: &Path) -> io::Result<(File, usize)> {
+        let mut file = File::open(dir.join(PEAKS))?;
+        let mut head = [0; 16];
+        file.read_exact(&mut head)?;
+        let (mark, count) = head.split_at(MARK.len());
+        let count = u64::from_le_bytes(count.try_into().expect("eight bytes"));
+        let whole = count.checked_mul(2).and_then(|bytes| bytes.checked_add(16)) == Some(file.metadata()?.len());
+        if mark != MARK || !whole || count == 0 {
+            return Err(io::ErrorKind::InvalidData.into());
         }
-        let peaks =
-            rest.as_chunks::<2>().0.iter().map(|[low, high]| Peak { low: low.cast_signed(), high: high.cast_signed() });
-        Ok(Self(peaks.collect()))
+        Ok((file, usize::try_from(count).map_err(|_| io::ErrorKind::InvalidData)?))
     }
 
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut bytes = MARK.to_vec();
-        bytes.extend_from_slice(&(self.0.len() as u64).to_le_bytes());
-        bytes.extend(self.0.iter().flat_map(|peak| [peak.low.cast_unsigned(), peak.high.cast_unsigned()]));
-        bytes
+    pub fn read(dir: &Path) -> io::Result<Self> {
+        let (mut file, count) = Self::open(dir)?;
+        let mut peaks = vec![[0; 2]; count];
+        file.read_exact(peaks.as_flattened_mut())?;
+        Ok(Self(peaks))
     }
 
     /// The part between two moments in `width` columns, which is what a waveform draws. No peak is ever left out of a column.
@@ -249,15 +286,15 @@ impl Peaks {
         (0..width)
             .map(|column| {
                 let piece = &part[column * part.len() / width..(column + 1) * part.len() / width];
-                let low = piece.iter().map(|peak| peak.low).min().unwrap_or(0);
-                Peak { low, high: piece.iter().map(|peak| peak.high).max().unwrap_or(0) }
+                let low = piece.iter().map(|[low, _]| low.cast_signed()).min().unwrap_or(0);
+                Peak { low, high: piece.iter().map(|[_, high]| high.cast_signed()).max().unwrap_or(0) }
             })
             .collect()
     }
 
     /// The loudest moment in decibels below the limit of the file, or none when there is only silence.
     pub fn loudest(&self) -> Option<f32> {
-        let most = self.0.iter().map(|peak| peak.high.unsigned_abs().max(peak.low.unsigned_abs())).max()?;
+        let most = self.0.as_flattened().iter().map(|value| value.cast_signed().unsigned_abs()).max()?;
         (most > 0).then(|| 20.0 * (f32::from(most) / 127.0).log10())
     }
 }
@@ -289,7 +326,9 @@ mod tests {
         assert_eq!(fs::read(source).unwrap(), before);
 
         let copy = built().examine(&dir.path().join(AUDIO), cuebrook_core::Format::Flac, &never).unwrap();
-        assert_eq!((copy.probe.audio[0].sample_rate, copy.probe.audio[0].channels), (16_000, 1));
+        let sound = &copy.probe.audio[0];
+        assert_eq!((sound.sample_rate, sound.channels, sound.bits), (16_000, 1, Some(16)));
+        assert!(copy.size < done.duration.0 * 32, "smaller than the sound with no compression");
         let loudest = Peaks::read(dir.path()).unwrap().loudest().unwrap();
         // The volumedetect filter of the full FFmpeg says -12.3 dB for this track.
         assert!((loudest + 12.3).abs() < 0.3, "{loudest}");
@@ -321,13 +360,13 @@ mod tests {
     fn pieces_of_any_size_give_the_same_peaks() {
         let bytes: Vec<u8> = (0..5_000_i32).flat_map(|n| ((n * 37 % 30_000 - 15_000) as i16).to_le_bytes()).collect();
         let peaks = |size: usize| {
-            let mut meter = Meter::default();
+            let mut meter = Meter::new(Vec::new());
             bytes.chunks(size).for_each(|piece| meter.take(piece));
             assert_eq!(meter.duration(), Millis(312));
-            meter.finish()
+            meter.finish().unwrap()
         };
         let whole = peaks(bytes.len());
-        assert_eq!(whole.0.len(), 32);
+        assert_eq!((whole.0, whole.1.len()), (32, 64));
         for size in [1, 3, 7, 1024] {
             assert_eq!(peaks(size), whole, "{size}");
         }
@@ -335,8 +374,8 @@ mod tests {
 
     #[test]
     fn a_column_shows_the_loudest_of_what_it_covers() {
-        let mut peaks = vec![Peak { low: 0, high: 0 }; 1_000];
-        peaks[777] = Peak { low: -90, high: 100 };
+        let mut peaks = vec![[0; 2]; 1_000];
+        peaks[777] = [(-90_i8).cast_unsigned(), 100];
         let peaks = Peaks(peaks);
         let columns = peaks.columns(Millis(0), Millis(10_000), 7);
         assert_eq!(columns.len(), 7);
@@ -349,8 +388,11 @@ mod tests {
     #[test]
     fn a_file_of_peaks_that_was_cut_is_not_trusted() {
         let dir = tempfile::tempdir().unwrap();
-        let bytes = Peaks(vec![Peak { low: -1, high: 1 }; 10]).to_bytes();
-        for bad in [&bytes[..bytes.len() - 1], &bytes[..9], b"", b"CBPEAKS0aaaaaaaa"] {
+        let bytes = [&MARK[..], &3_u64.to_le_bytes(), &[1; 6]].concat();
+        fs::write(dir.path().join(PEAKS), &bytes).unwrap();
+        assert_eq!(Peaks::read(dir.path()).unwrap().0.len(), 3);
+        let unfinished = [&MARK[..], &[0; 8], &[1; 6]].concat();
+        for bad in [&unfinished[..], &bytes[..bytes.len() - 1], &bytes[..9], b"", b"CBPEAKS0aaaaaaaa"] {
             fs::write(dir.path().join(PEAKS), bad).unwrap();
             assert!(Peaks::read(dir.path()).is_err());
         }

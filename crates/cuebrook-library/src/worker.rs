@@ -152,12 +152,12 @@ impl Job {
         let chosen = entry.tracks.iter().find(|track| Some(track.id) == entry.media.chosen);
         // A video without sound has nothing to prepare in this phase.
         let Some(chosen) = chosen else { return Ok(()) };
-        let mut said = 0;
         let start = Instant::now();
+        let mut said = start;
         let done = self.tools.prepare(source, chosen.track.stream, &dir, &self.cancel, |done| {
-            // Twenty seconds of sound between one notice and the next: enough for a bar, and few for the interface.
-            if done.0 >= said + 20_000 {
-                said = done.0;
+            // Four times in a second is enough for a bar to walk.
+            if said.elapsed() >= Duration::from_millis(250) {
+                said = Instant::now();
                 (self.tell)(Event::Preparing { media: id, done });
             }
         })?;
