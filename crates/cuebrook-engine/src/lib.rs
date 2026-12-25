@@ -32,6 +32,8 @@ pub struct Request {
     pub model: PathBuf,
     /// Raw sound: 16 kHz, one channel, 16 bits.
     pub audio: PathBuf,
+    /// The detector of speech. Without it, a model writes sentences where there is only silence or music.
+    pub voice: Option<PathBuf>,
     /// A language of Whisper, such as `pt`. Without one, the engine finds it.
     pub language: Option<String>,
     /// Names and terms to expect.
@@ -77,6 +79,8 @@ pub enum EngineError {
     /// The model could not be read: damaged, or not a model.
     Model,
     Audio,
+    /// The detector of speech could not be used.
+    Voice,
     Language,
     Memory,
     /// It ended without the last word: most of the time, the system ended it for lack of memory.

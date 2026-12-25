@@ -558,6 +558,7 @@ dependencies = [
  "cuebrook-process",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

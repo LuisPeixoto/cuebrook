@@ -29,6 +29,7 @@ fn request() -> Request {
     Request {
         model: model.into(),
         audio: here("tests/fixtures/address.raw"),
+        voice: Some(here("../../apps/desktop/src-tauri/binaries/voice.bin")),
         language: None,
         prompt: String::new(),
         threads: 4,
@@ -64,6 +65,37 @@ fn speech_becomes_text_with_times_and_confidence() {
 
 #[test]
 #[ignore = "needs a model"]
+fn nobody_speaking_gives_no_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let speech = std::fs::read(here("tests/fixtures/address.raw")).unwrap();
+    // Twenty seconds of silence, and twenty of a tone that comes and goes, as a song does.
+    let silence = vec![0_u8; 20 * 32_000];
+    let tone: Vec<u8> = (0..20 * 16_000)
+        .map(|n| f64::from(n) / 16_000.0)
+        .map(|t| (t * 2_073.0).sin() * (t * 9.0).sin() * 9_000.0)
+        .flat_map(|value| (value as i16).to_le_bytes())
+        .collect();
+    let write = |name: &str, bytes: &[u8]| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    for (name, bytes) in [("silence", &silence), ("tone", &tone), ("empty", &Vec::new())] {
+        let (answer, passages) = run(&Request { audio: write(name, bytes), ..request() });
+        assert_eq!((answer, passages), (Ok(None), Vec::new()), "{name}");
+    }
+    // The same speech twice, with silence and song around it: two texts, each in its place.
+    let audio = write("mixed", &[&silence[..], &speech, &tone, &speech].concat());
+    let (answer, passages) = run(&Request { audio, ..request() });
+    assert_eq!(answer, Ok(Some("en".into())));
+    let text: String = passages.iter().map(|passage| passage.text.as_str()).collect();
+    assert!(proves(&format!("{SAID} {SAID}"), &text), "{text}");
+    let inside = |from: u64, to: u64| from >= 19_000 && (to <= 32_500 || (from >= 50_000 && to <= 62_100));
+    assert!(passages.iter().all(|passage| inside(passage.from, passage.to)), "{passages:?}");
+}
+
+#[test]
+#[ignore = "needs a model"]
 fn it_goes_on_from_the_middle_with_the_times_of_the_file() {
     let (answer, passages) = run(&Request { offset: 7_500, language: Some("en".into()), ..request() });
     assert!(answer.is_ok());
@@ -81,6 +113,7 @@ fn it_stops_when_asked_and_says_what_is_wrong() {
     assert_eq!(run(&Request { audio: "nowhere".into(), ..request() }).0, Err(EngineError::Audio));
     assert_eq!(run(&Request { model: here("Cargo.toml"), ..request() }).0, Err(EngineError::Model));
     assert_eq!(run(&Request { language: Some("xx".into()), ..request() }).0, Err(EngineError::Language));
+    assert_eq!(run(&Request { voice: Some(here("Cargo.toml")), ..request() }).0, Err(EngineError::Voice));
     let gone = Worker { program: "nowhere".into(), gpu: false };
     assert_eq!(gone.transcribe(&request(), &AtomicBool::new(false), &mut |_| {}), Err(EngineError::ProgramMissing));
 }
