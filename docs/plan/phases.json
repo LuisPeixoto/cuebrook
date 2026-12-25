@@ -1,6 +1,6 @@
 [
   {"number": 1, "slug": "design-system", "title": "Design system", "release": "0.1.0", "issue": 1, "done": "2026-12-25"},
-  {"number": 2, "slug": "foundation", "title": "Foundation", "release": "0.2.0", "issue": 2},
+  {"number": 2, "slug": "foundation", "title": "Foundation", "release": "0.2.0", "issue": 2, "done": "2026-12-25"},
   {"number": 3, "slug": "transcription", "title": "Transcription", "release": "0.3.0", "issue": 3},
   {"number": 4, "slug": "translation", "title": "Translation", "release": "0.4.0", "issue": 4},
   {"number": 5, "slug": "editor", "title": "Editor", "release": "0.5.0", "issue": 5},

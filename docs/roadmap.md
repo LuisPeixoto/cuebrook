@@ -10,7 +10,7 @@ The first phase is the [design system](design-system.md): every later phase is b
 | Phase | Release | New screens | Screens that grow | Requirements | Progress |
 |---|---|---|---|---|---|
 | ✅ [1. Design system](phases/01-design-system.md) | v0.1.0 | 5 | 0 | 15 | [#1](https://github.com/LuisPeixoto/cuebrook/issues/1) |
-| [2. Foundation](phases/02-foundation.md) | v0.2.0 | 9 | 1 | 60 | [#2](https://github.com/LuisPeixoto/cuebrook/issues/2) |
+| ✅ [2. Foundation](phases/02-foundation.md) | v0.2.0 | 9 | 1 | 60 | [#2](https://github.com/LuisPeixoto/cuebrook/issues/2) |
 | [3. Transcription](phases/03-transcription.md) | v0.3.0 | 15 | 8 | 137 | [#3](https://github.com/LuisPeixoto/cuebrook/issues/3) |
 | [4. Translation](phases/04-translation.md) | v0.4.0 | 7 | 12 | 44 | [#4](https://github.com/LuisPeixoto/cuebrook/issues/4) |
 | [5. Editor](phases/05-editor.md) | v0.5.0 | 7 | 8 | 58 | [#5](https://github.com/LuisPeixoto/cuebrook/issues/5) |

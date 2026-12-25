@@ -2,7 +2,7 @@
 // Usage: node scripts/import-check.mjs <path to the program>
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,9 +24,11 @@ const files = join(
 );
 mkdirSync(files, { recursive: true });
 mkdirSync(home);
-cpSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../crates/cuebrook-media/tests/fixtures"), files, {
-  recursive: true,
-});
+const fixtures = resolve(dirname(fileURLToPath(import.meta.url)), "../../../crates/cuebrook-media/tests/fixtures");
+// One by one: on Windows, the copy of whole folders of Node does not find a folder with accents.
+for (const name of readdirSync(fixtures)) copyFileSync(join(fixtures, name), join(files, name));
+if (readdirSync(files).length !== 23)
+  throw new Error(`There are ${readdirSync(files).length} files to import, and not 23`);
 const sums = () =>
   readdirSync(files)
     .sort()
@@ -52,6 +54,8 @@ function open(task, until) {
   return new Promise((done) => {
     const app = spawn(program, {
       stdio: "inherit",
+      // A group of its own, because an AppImage is a launcher with the app inside: killing only the first leaves the second alive.
+      detached: process.platform !== "win32",
       env: {
         ...process.env,
         CUEBROOK_HOME: home,
@@ -60,14 +64,15 @@ function open(task, until) {
         CUEBROOK_SELF_CHECK_FILES: files,
       },
     });
+    const kill = () => (process.platform === "win32" ? app.kill("SIGKILL") : process.kill(-app.pid, "SIGKILL"));
     let killed = false;
     const watch = setInterval(() => {
       if (until && existsSync(log) && readFileSync(log, "utf8").includes(until)) {
-        killed = app.kill("SIGKILL");
+        killed = kill();
         clearInterval(watch);
       }
     }, 5);
-    const late = setTimeout(() => app.kill("SIGKILL"), 100_000);
+    const late = setTimeout(kill, 100_000);
     app.on("exit", (status, signal) => {
       clearInterval(watch);
       clearTimeout(late);
