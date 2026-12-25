@@ -6,6 +6,8 @@ use cuebrook_media::MediaError;
 use cuebrook_storage::StorageError;
 use serde::Serialize;
 
+use crate::journal::Code;
+
 pub type Result<T> = std::result::Result<T, Problem>;
 
 /// What the interface receives when something does not work: a code, that its catalogue turns into a sentence with a way out.
@@ -29,6 +31,19 @@ pub enum Problem {
     Cancelled,
     /// For the log and the report. It never has a path or a name of the user.
     Unexpected(String),
+}
+
+impl Problem {
+    /// The name of the problem, for the log. It is one of ours, so it never says anything about the user.
+    pub fn code(&self) -> Code {
+        match self {
+            Self::Unexpected(what) => what.clone().into(),
+            other => match serde_json::to_value(other) {
+                Ok(value) => value["code"].as_str().unwrap_or("unknown").to_owned().into(),
+                Err(_) => "unknown".into(),
+            },
+        }
+    }
 }
 
 impl fmt::Display for Problem {

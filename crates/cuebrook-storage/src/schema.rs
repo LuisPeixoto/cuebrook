@@ -17,11 +17,12 @@ pub fn version(connection: &Connection) -> Result<u32> {
     Ok(connection.pragma_query_value(None, "user_version", |row| row.get(0))?)
 }
 
-pub fn bring_up_to_date(connection: &mut Connection, path: &Path) -> Result<()> {
+/// Gives back the version it found.
+pub fn bring_up_to_date(connection: &mut Connection, path: &Path) -> Result<u32> {
     migrate(connection, path, MIGRATIONS)
 }
 
-fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Result<()> {
+fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Result<u32> {
     let known = u32::try_from(migrations.len()).expect("there are few migrations");
     let found = version(connection)?;
     let application: i32 = connection.pragma_query_value(None, "application_id", |row| row.get(0))?;
@@ -33,7 +34,7 @@ fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Res
         return Err(StorageError::Newer { found, known });
     }
     if found == known {
-        return Ok(());
+        return Ok(found);
     }
     if found > 0 {
         back_up(connection, path, found)?;
@@ -51,7 +52,7 @@ fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Res
     transaction.pragma_update(None, "application_id", APPLICATION)?;
     transaction.pragma_update(None, "user_version", known)?;
     transaction.commit()?;
-    Ok(())
+    Ok(found)
 }
 
 fn back_up(connection: &Connection, path: &Path, version: u32) -> Result<()> {

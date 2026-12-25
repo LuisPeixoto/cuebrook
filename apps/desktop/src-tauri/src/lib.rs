@@ -77,7 +77,13 @@ pub fn run() {
             commands::find_media,
             commands::read_waveform,
             commands::read_picture,
-            commands::read_cover
+            commands::read_cover,
+            commands::read_health,
+            commands::read_log,
+            commands::check_library,
+            commands::read_report,
+            commands::save_report,
+            commands::open_folder
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {
@@ -99,7 +105,11 @@ pub fn run() {
         })
         .build(tauri::generate_context!());
     match app {
-        Ok(app) => app.run(|_, _| {}),
+        Ok(app) => app.run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                commands::close_library(app);
+            }
+        }),
         Err(error) => {
             eprintln!("Cuebrook could not open its window: {error}");
             std::process::exit(1);

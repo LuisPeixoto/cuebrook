@@ -47,7 +47,7 @@ fn state(entry: &MediaEntry) -> Source {
     }
 }
 
-fn size_of(dir: &Path) -> u64 {
+pub(crate) fn size_of(dir: &Path) -> u64 {
     let entries = fs::read_dir(dir).into_iter().flatten().flatten();
     entries
         .map(|entry| match entry.metadata() {

@@ -3,7 +3,9 @@
 //! Paths stay on this side. The interface chooses files by their number in an import and never names a path, so nothing that
 //! runs in the webview can point the core at another file.
 
+mod health;
 mod import;
+mod journal;
 mod problem;
 mod project;
 mod worker;
@@ -11,14 +13,16 @@ mod worker;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cuebrook_core::{MediaId, Millis, Moment, ProjectId};
 use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
 
+pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
+pub use journal::{Journal, Level, Line, Module, Note};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 
@@ -45,23 +49,35 @@ pub struct Library {
     tell: Tell,
     import: Arc<import::Desk>,
     worker: worker::Worker,
+    journal: Arc<Journal>,
     /// Held while the library is open, so two windows of the app never work on the same files.
     _lock: File,
 }
 
 impl Library {
     /// Opens the library, empties what is due in the bin and goes back to what an interrupted import left to prepare.
-    pub fn open(dir: &Path, tools: Option<Tools>, tell: impl Fn(Event) + Send + Sync + 'static) -> Result<Self> {
+    pub fn open(
+        dir: &Path,
+        tools: Option<Tools>,
+        journal: Arc<Journal>,
+        tell: impl Fn(Event) + Send + Sync + 'static,
+    ) -> Result<Self> {
         fs::create_dir_all(dir)?;
         let lock = File::options().create(true).truncate(false).write(true).open(dir.join("library.lock"))?;
-        lock.try_lock().map_err(|error| match error {
-            fs::TryLockError::WouldBlock => Problem::AlreadyOpen,
-            fs::TryLockError::Error(error) => error.into(),
-        })?;
-        let store = Arc::new(Mutex::new(Store::open(dir)?));
+        take(&lock)?;
+        let store = Store::open(dir)?;
+        let (from, to) = (store.found_version(), store.version()?);
+        if from > 0 && from != to {
+            journal.write(Note::Migrated { from, to });
+        }
+        if tools.is_none() {
+            journal.write(Note::NoTools);
+        }
+        let store = Arc::new(Mutex::new(store));
         let tell: Tell = Arc::new(tell);
-        let worker = worker::Worker::start(dir, &store, tools.clone(), &tell);
-        let library = Self { dir: dir.to_owned(), store, tools, tell, import: Arc::default(), worker, _lock: lock };
+        let worker = worker::Worker::start(dir, &store, tools.clone(), &journal, &tell);
+        let library =
+            Self { dir: dir.to_owned(), store, tools, tell, import: Arc::default(), worker, journal, _lock: lock };
         library.sweep(now())?;
         library.worker.wake();
         Ok(library)
@@ -85,8 +101,11 @@ impl Library {
 
     fn sweep(&self, now: Moment) -> Result<()> {
         let expired = self.store().expired(now)?;
-        for project in expired {
-            self.store().remove_project(project)?;
+        for project in &expired {
+            self.store().remove_project(*project)?;
+        }
+        if !expired.is_empty() {
+            self.journal.write(Note::BinEmptied { projects: expired.len() });
         }
         // Folders that belong to nobody: what was removed above, or just before the app was closed by force.
         let known = self.store().media_ids()?;
@@ -103,6 +122,18 @@ impl Library {
         }
         Ok(())
     }
+}
+
+/// Insists for half a second: someone who closes the app and opens it again finds the first one still leaving.
+fn take(lock: &File) -> Result<()> {
+    for _ in 0..10 {
+        match lock.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+            Err(fs::TryLockError::Error(error)) => return Err(error.into()),
+        }
+    }
+    Err(Problem::AlreadyOpen)
 }
 
 /// The folders whose names are ids. Any other is not ours to touch.

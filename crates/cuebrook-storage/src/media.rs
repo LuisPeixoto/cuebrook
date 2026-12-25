@@ -176,6 +176,12 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn media_paths(&self) -> Result<Vec<String>> {
+        let mut statement = self.connection.prepare("SELECT path FROM media")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn set_preparation(&mut self, id: MediaId, preparation: Preparation) -> Result<()> {
         let sql = "UPDATE media SET preparation = ?2 WHERE id = ?1";
         one(self.connection.execute(sql, params![id.to_string(), word(&preparation)?])?)

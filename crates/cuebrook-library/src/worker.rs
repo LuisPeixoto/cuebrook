@@ -3,13 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cuebrook_core::{MediaId, Preparation};
 use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 
-use crate::{Event, Result, Tell, lock, work_dir};
+use crate::{Event, Journal, Note, Result, Tell, lock, work_dir};
 
 /// Prepares one media at a time, in the order they entered. What to do is always read from the library, never kept here, so
 /// closing the app in the middle loses nothing.
@@ -25,6 +25,7 @@ struct Job {
     dir: PathBuf,
     store: Arc<Mutex<Store>>,
     tools: Tools,
+    journal: Arc<Journal>,
     tell: Tell,
     current: Arc<Mutex<Option<MediaId>>>,
     cancel: Arc<AtomicBool>,
@@ -32,7 +33,13 @@ struct Job {
 }
 
 impl Worker {
-    pub(crate) fn start(dir: &Path, store: &Arc<Mutex<Store>>, tools: Option<Tools>, tell: &Tell) -> Self {
+    pub(crate) fn start(
+        dir: &Path,
+        store: &Arc<Mutex<Store>>,
+        tools: Option<Tools>,
+        journal: &Arc<Journal>,
+        tell: &Tell,
+    ) -> Self {
         let (current, cancel, closing) = (Arc::default(), Arc::default(), Arc::default());
         let mut worker = Self {
             wake: None,
@@ -47,6 +54,7 @@ impl Worker {
             dir: dir.to_owned(),
             store: Arc::clone(store),
             tools,
+            journal: Arc::clone(journal),
             tell: Arc::clone(tell),
             current,
             cancel,
@@ -120,6 +128,9 @@ impl Job {
         }
         // Cancelled by who removed it or changed its track: the library already says what comes next.
         if !self.cancel.load(Ordering::Relaxed) {
+            if let Err(problem) = &answer {
+                self.journal.write(Note::NotPrepared { code: problem.code() });
+            }
             let state = if answer.is_ok() { Preparation::Done } else { Preparation::Failed };
             // When not even this can be written, the disk is full or gone. Stopping is better than trying for ever.
             if lock(&self.store).finish_preparation(media, track, state).is_err() {
@@ -142,13 +153,15 @@ impl Job {
         // A video without sound has nothing to prepare in this phase.
         let Some(chosen) = chosen else { return Ok(()) };
         let mut said = 0;
-        self.tools.prepare(source, chosen.track.stream, &dir, &self.cancel, |done| {
+        let start = Instant::now();
+        let done = self.tools.prepare(source, chosen.track.stream, &dir, &self.cancel, |done| {
             // Twenty seconds of sound between one notice and the next: enough for a bar, and few for the interface.
             if done.0 >= said + 20_000 {
                 said = done.0;
                 (self.tell)(Event::Preparing { media: id, done });
             }
         })?;
+        self.journal.write(Note::Prepared { seconds: done.duration.0 / 1000, took: start.elapsed().as_secs() });
         Ok(())
     }
 }
