@@ -8,10 +8,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <string>
 #include <vector>
 
 #ifdef _WIN32
+// Without this, the names min and max of the system hide the ones of C++.
+#define NOMINMAX
 #include <fcntl.h>
 #include <io.h>
 #include <windows.h>
