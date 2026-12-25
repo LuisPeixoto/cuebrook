@@ -113,6 +113,35 @@ impl Tools {
     }
 }
 
+impl Tools {
+    /// The light copy as raw samples, which is how an engine reads it. It only gets its name when it is whole.
+    pub fn raw_sound(&self, dir: &Path, out: &Path, cancel: &AtomicBool) -> Result<()> {
+        let fresh = out.with_extension("new");
+        let source = dir.join(AUDIO);
+        let list = arguments([
+            &"-nostdin",
+            &"-v",
+            &"error",
+            &"-y",
+            &"-i",
+            &input(&source),
+            &"-f",
+            &"s16le",
+            &"-ar",
+            &"16000",
+            &"-ac",
+            &"1",
+            &input(&fresh),
+        ]);
+        let ran = Self::read(&self.ffmpeg, &list, Limits { time: Duration::from_secs(60 * 60), output: 4096 }, cancel);
+        let done = ran.and_then(|_| Ok(fs::rename(&fresh, out)?));
+        if done.is_err() {
+            let _ = fs::remove_file(&fresh);
+        }
+        done
+    }
+}
+
 /// The small picture of a video, when it has one.
 pub fn picture(dir: &Path) -> io::Result<Vec<u8>> {
     fs::read(dir.join(PICTURE))

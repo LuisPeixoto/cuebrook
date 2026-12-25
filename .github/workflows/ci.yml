@@ -104,7 +104,11 @@ jobs:
       - name: Speech becomes text
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
-        run: cargo test -p cuebrook-engine --test worker -- --ignored
+        run: cargo test -p cuebrook-engine --test worker -- --ignored --test-threads=1
+      - name: Killed in the middle, a transcription goes on
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
+        run: cargo test -p cuebrook-library --test queue killed -- --ignored --nocapture
       - name: A model arrives from the real server
         run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux

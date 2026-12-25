@@ -4,6 +4,7 @@ mod error;
 mod library;
 mod media;
 mod schema;
+mod tasks;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -13,6 +14,7 @@ use rusqlite::Connection;
 pub use error::{Result, StorageError};
 pub use library::{NewProject, ProjectEdit, ProjectSummary};
 pub use media::{MediaEntry, NewMedia, StoredTrack};
+pub use tasks::Task;
 
 pub struct Store {
     connection: Connection,

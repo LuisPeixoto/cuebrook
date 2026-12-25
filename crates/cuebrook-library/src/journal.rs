@@ -31,6 +31,7 @@ pub enum Module {
     Library,
     Import,
     Media,
+    Tasks,
 }
 
 /// The code of a problem, written in the code of the app and never made from an outside text.
@@ -70,6 +71,17 @@ pub enum Note {
     NotPrepared {
         code: Code,
     },
+    Transcribed {
+        seconds: u64,
+        took: u64,
+    },
+    NotTranscribed {
+        code: Code,
+        again: bool,
+    },
+    TasksRecovered {
+        tasks: usize,
+    },
     CommandFailed {
         command: Code,
         code: Code,
@@ -81,7 +93,10 @@ impl Note {
         match self {
             Self::NoTools | Self::LibraryProblem { .. } => Level::Error,
             Self::CheckedLibrary { faults } if *faults > 0 => Level::Error,
-            Self::ClosedByForce | Self::NotPrepared { .. } | Self::CommandFailed { .. } => Level::Warning,
+            Self::ClosedByForce
+            | Self::NotPrepared { .. }
+            | Self::NotTranscribed { .. }
+            | Self::CommandFailed { .. } => Level::Warning,
             _ => Level::Info,
         }
     }
@@ -94,6 +109,7 @@ impl Note {
             | Self::LibraryProblem { .. }
             | Self::BinEmptied { .. }
             | Self::CheckedLibrary { .. } => Module::Library,
+            Self::Transcribed { .. } | Self::NotTranscribed { .. } | Self::TasksRecovered { .. } => Module::Tasks,
             Self::Imported { .. } => Module::Import,
             Self::NoTools | Self::Prepared { .. } | Self::NotPrepared { .. } => Module::Media,
         }

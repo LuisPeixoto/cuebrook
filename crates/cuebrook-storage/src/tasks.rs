@@ -1,0 +1,188 @@
+use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState};
+use rusqlite::{OptionalExtension, Row, params};
+
+use crate::library::{from_word, one, parsed, word};
+use crate::{Result, StorageError, Store};
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: TaskId,
+    pub media: MediaId,
+    pub layer: LayerId,
+    pub state: TaskState,
+    pub priority: i64,
+    /// What was asked, as who asked wrote it. The storage does not look inside.
+    #[serde(skip)]
+    pub options: String,
+    pub tries: u32,
+    /// The code of the last problem.
+    pub problem: Option<String>,
+    /// The app was closed in the middle of it.
+    pub interrupted: bool,
+    pub created: Moment,
+    pub started: Option<Moment>,
+    pub finished: Option<Moment>,
+    /// Up to where the text is saved, in milliseconds.
+    pub saved: u64,
+}
+
+const TASK: &str =
+    "SELECT t.*, (SELECT coalesce(max(finish), 0) FROM passages WHERE layer = t.layer) AS saved FROM tasks t";
+
+fn read(row: &Row<'_>) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: parsed(row, "id")?,
+        media: parsed(row, "media")?,
+        layer: parsed(row, "layer")?,
+        state: from_word(row, "state")?,
+        priority: row.get("priority")?,
+        options: row.get("options")?,
+        tries: row.get("tries")?,
+        problem: row.get("problem")?,
+        interrupted: row.get("interrupted")?,
+        created: Moment(row.get("created")?),
+        started: row.get::<_, Option<i64>>("started")?.map(Moment),
+        finished: row.get::<_, Option<i64>>("finished")?.map(Moment),
+        saved: row.get::<_, i64>("saved")?.unsigned_abs(),
+    })
+}
+
+fn signed(value: u64) -> Result<i64> {
+    i64::try_from(value).map_err(|_| StorageError::Unexpected(value.to_string()))
+}
+
+impl Store {
+    pub fn add_task(&mut self, media: MediaId, options: &str, priority: i64, now: Moment) -> Result<TaskId> {
+        Ok(self.add_tasks(&[media], options, priority, now)?[0])
+    }
+
+    /// Puts transcriptions in the queue, each with an empty transcript of its own. All of them enter or none does.
+    pub fn add_tasks(&mut self, media: &[MediaId], options: &str, priority: i64, now: Moment) -> Result<Vec<TaskId>> {
+        let transaction = self.connection.transaction()?;
+        let mut ids = Vec::new();
+        for media in media {
+            let (task, layer) = (TaskId::new(), LayerId::new());
+            let heard = "SELECT 1 FROM media WHERE id = ?1 AND chosen IS NOT NULL";
+            let exists = transaction.query_row(heard, [media.to_string()], |_| Ok(())).optional()?;
+            exists.ok_or(StorageError::NotFound)?;
+            // The language is written when it is known.
+            transaction.execute(
+                "INSERT INTO layers (id, media, kind, language, created) VALUES (?1, ?2, 'transcript', 'und', ?3)",
+                params![layer.to_string(), media.to_string(), now.0],
+            )?;
+            transaction.execute(
+                "INSERT INTO tasks (id, media, layer, priority, options, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![task.to_string(), media.to_string(), layer.to_string(), priority, options, now.0],
+            )?;
+            ids.push(task);
+        }
+        transaction.commit()?;
+        Ok(ids)
+    }
+
+    pub fn tasks(&self) -> Result<Vec<Task>> {
+        let mut statement = self.connection.prepare(&format!("{TASK} ORDER BY t.priority DESC, t.id"))?;
+        let rows = statement.query_map([], read)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn task(&self, id: TaskId) -> Result<Task> {
+        Ok(self.connection.query_row(&format!("{TASK} WHERE t.id = ?1"), [id.to_string()], read)?)
+    }
+
+    /// Takes the next one that can run: its sound is prepared and its project is not in the bin. Two who ask never get the same.
+    pub fn take_task(&mut self, now: Moment) -> Result<Option<Task>> {
+        let id: Option<String> = self
+            .connection
+            .query_row(
+                "UPDATE tasks SET state = 'running', started = coalesce(started, ?1), problem = NULL, interrupted = 0
+                 WHERE id = (SELECT t.id FROM tasks t JOIN media m ON m.id = t.media JOIN projects p ON p.id = m.project
+                   WHERE t.state = 'waiting' AND m.preparation = 'done' AND p.deleted IS NULL
+                   ORDER BY t.priority DESC, t.id LIMIT 1)
+                 RETURNING id",
+                [now.0],
+                |row| row.get(0),
+            )
+            .optional()?;
+        id.map(|id| self.task(id.parse()?)).transpose()
+    }
+
+    /// Changes the state of a task that is in one of these. A task that moved on meanwhile is not changed, and that is an answer.
+    pub fn move_task(&mut self, id: TaskId, from: &[TaskState], to: TaskState, now: Moment) -> Result<()> {
+        let state = self.task(id)?.state;
+        if !from.contains(&state) {
+            return Err(StorageError::NotFound);
+        }
+        let finished = matches!(to, TaskState::Done | TaskState::Failed | TaskState::Cancelled).then_some(now.0);
+        one(self.connection.execute(
+            "UPDATE tasks SET state = ?2, finished = ?3 WHERE id = ?1 AND state = ?4",
+            params![id.to_string(), word(&to)?, finished, word(&state)?],
+        )?)
+    }
+
+    /// Writes why it did not work, and counts one more try.
+    pub fn note_problem(&mut self, id: TaskId, code: &str) -> Result<()> {
+        let sql = "UPDATE tasks SET problem = ?2, tries = tries + 1 WHERE id = ?1";
+        one(self.connection.execute(sql, params![id.to_string(), code])?)
+    }
+
+    /// The tries of before do not count against who asks again by hand.
+    pub fn retry_task(&mut self, id: TaskId) -> Result<()> {
+        one(self.connection.execute(
+            "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL
+             WHERE id = ?1 AND state IN ('failed', 'cancelled')",
+            [id.to_string()],
+        )?)
+    }
+
+    pub fn set_priority(&mut self, id: TaskId, priority: i64) -> Result<()> {
+        let sql = "UPDATE tasks SET priority = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![id.to_string(), priority])?)
+    }
+
+    /// At the opening nobody is running yet, so what says it is was cut. It goes back to the queue with all it had saved.
+    pub fn recover_tasks(&mut self) -> Result<usize> {
+        let sql = "UPDATE tasks SET state = 'waiting', interrupted = 1 WHERE state = 'running'";
+        Ok(self.connection.execute(sql, [])?)
+    }
+
+    /// Saves what was heard at once: this is what a power cut does not take away.
+    pub fn save_passage(&mut self, layer: LayerId, passage: &Passage) -> Result<()> {
+        let words =
+            serde_json::to_string(&passage.words).map_err(|error| StorageError::Unexpected(error.to_string()))?;
+        self.connection.execute(
+            "INSERT INTO passages (layer, start, finish, text, silence, words) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                layer.to_string(),
+                signed(passage.from)?,
+                signed(passage.to)?,
+                passage.text,
+                f64::from(passage.silence),
+                words
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn passages(&self, layer: LayerId) -> Result<Vec<Passage>> {
+        let mut statement = self.connection.prepare("SELECT * FROM passages WHERE layer = ?1 ORDER BY start, rowid")?;
+        let rows = statement.query_map([layer.to_string()], |row| {
+            let words: String = row.get("words")?;
+            #[allow(clippy::cast_possible_truncation, reason = "it was written from a number of this size")]
+            Ok(Passage {
+                from: row.get::<_, i64>("start")?.unsigned_abs(),
+                to: row.get::<_, i64>("finish")?.unsigned_abs(),
+                text: row.get("text")?,
+                silence: row.get::<_, f64>("silence")? as f32,
+                words: serde_json::from_str(&words).unwrap_or_default(),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn set_language(&mut self, layer: LayerId, language: &str) -> Result<()> {
+        let sql = "UPDATE layers SET language = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![layer.to_string(), language])?)
+    }
+}

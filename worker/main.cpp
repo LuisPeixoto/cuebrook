@@ -23,7 +23,8 @@
 static void put(const std::string &line) {
     std::fwrite(line.data(), 1, line.size(), stdout);
     std::fputc('\n', stdout);
-    std::fflush(stdout);
+    // The app was killed: nobody listens, and going on would only heat the computer.
+    if (std::fflush(stdout) != 0) std::_Exit(3);
 }
 
 static std::string quoted(const std::string &text) {

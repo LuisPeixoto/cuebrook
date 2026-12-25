@@ -108,7 +108,7 @@ export interface Health {
 export interface LogLine {
   at: number;
   level: "info" | "warning" | "error";
-  module: "app" | "library" | "import" | "media";
+  module: "app" | "library" | "import" | "media" | "tasks";
   note: string;
   [value: string]: string | number;
 }

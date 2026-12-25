@@ -6,7 +6,8 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::{Result, StorageError};
 
 /// Each one takes the library from the version of its position to the next. A published migration is never edited.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001-library.sql")];
+const MIGRATIONS: &[&str] =
+    &[include_str!("../migrations/0001-library.sql"), include_str!("../migrations/0002-tasks.sql")];
 
 /// "Cueb": marks the file as ours, so another program's database is never migrated by mistake.
 const APPLICATION: i32 = 0x4375_6562;

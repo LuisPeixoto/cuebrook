@@ -1,0 +1,307 @@
+//! The queue with real files and the real FFmpeg. Most tests use an engine that says one passage for each second, so what is lost
+//! or repeated is seen exactly. The last one uses the real Whisper and kills the process.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState};
+use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
+use cuebrook_library::{Chosen, Engines, Journal, Library, Options, Pick, Problem};
+use cuebrook_media::Tools;
+use cuebrook_storage::{NewProject, Task};
+use tempfile::TempDir;
+
+fn here(path: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path)
+}
+
+fn program(name: &str) -> PathBuf {
+    let start = format!("{name}-{}-", std::env::consts::ARCH);
+    let found = fs::read_dir(here("apps/desktop/src-tauri/binaries"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .find(|entry| entry.file_name().to_string_lossy().starts_with(&start));
+    found.unwrap_or_else(|| panic!("{name} is not built")).path()
+}
+
+fn tools() -> Tools {
+    let name = program("cuebrook-ffprobe").file_name().unwrap().to_string_lossy().into_owned();
+    let after = name.trim_end_matches(std::env::consts::EXE_SUFFIX).trim_start_matches("cuebrook-ffprobe");
+    Tools::inside(&here("apps/desktop/src-tauri/binaries"), after).unwrap()
+}
+
+fn wait<T>(what: &str, patience: u64, mut ready: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    loop {
+        if let Some(value) = ready() {
+            return value;
+        }
+        assert!(start.elapsed() < Duration::from_secs(patience), "{what} took too long");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn open(home: &Path, engines: Arc<dyn Engines>, tasks: usize) -> Library {
+    let journal = Arc::new(Journal::open(home, "test"));
+    let mut library = Library::open(home, Some(tools()), journal, |_| {}).unwrap();
+    library.start_queue(engines, tasks).unwrap();
+    library
+}
+
+fn media(library: &Library, file: &Path) -> MediaId {
+    let new = NewProject { name: Name::new("Rio").unwrap(), folder: None };
+    let project = library.change(|store, now| store.create_project(&new, now)).unwrap();
+    library.start_import(vec![file.to_owned()], false).unwrap();
+    wait("the import", 60, || (!library.import_view().busy).then_some(()));
+    library.accept_import(project, &[Pick { file: 0, stream: None }]).unwrap()[0]
+}
+
+fn options() -> Options {
+    Options { model: "tiny".into(), language: Some("en".into()), prompt: String::new(), beam: 1 }
+}
+
+/// Sound with this many seconds, as a WAV file.
+fn sound(dir: &Path, samples: &[u8]) -> PathBuf {
+    let size = u32::try_from(samples.len()).unwrap();
+    let mut bytes = [&b"RIFF"[..], &(size + 36).to_le_bytes(), b"WAVEfmt ", &16_u32.to_le_bytes()].concat();
+    bytes.extend([1_u16, 1].iter().flat_map(|value| value.to_le_bytes()));
+    bytes.extend([16_000_u32, 32_000].iter().flat_map(|value| value.to_le_bytes()));
+    bytes.extend([2_u16, 16].iter().flat_map(|value| value.to_le_bytes()));
+    bytes.extend([&b"data"[..], &size.to_le_bytes(), samples].concat());
+    let path = dir.join("speech.wav");
+    fs::write(&path, bytes).unwrap();
+    path
+}
+
+/// Says the number of each second of the sound, from the offset on.
+#[derive(Default)]
+struct Counter {
+    /// The second where it waits until someone stops it.
+    hold: Mutex<Option<u64>>,
+    /// The problems to give, before it starts to work.
+    problems: Mutex<Vec<EngineError>>,
+    runs: AtomicUsize,
+    at_once: AtomicUsize,
+    most_at_once: AtomicUsize,
+}
+
+struct Shared(Arc<Counter>);
+
+impl Engine for Shared {
+    fn abilities(&self) -> Abilities {
+        Abilities { word_times: true, word_confidence: true, finds_language: true, resumes: true, external: false }
+    }
+
+    fn transcribe(
+        &self,
+        request: &Request,
+        cancel: &AtomicBool,
+        hear: &mut dyn FnMut(Heard),
+    ) -> Result<Option<String>, EngineError> {
+        let this = &self.0;
+        this.runs.fetch_add(1, Ordering::SeqCst);
+        let now = this.at_once.fetch_add(1, Ordering::SeqCst) + 1;
+        this.most_at_once.fetch_max(now, Ordering::SeqCst);
+        let answer = (|| {
+            if let Some(problem) = this.problems.lock().unwrap().pop() {
+                return Err(problem);
+            }
+            let total = fs::metadata(&request.audio).unwrap().len() / 32_000;
+            for second in request.offset / 1000..total {
+                while *this.hold.lock().unwrap() == Some(second) && !cancel.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                std::thread::sleep(Duration::from_millis(3));
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(EngineError::Cancelled);
+                }
+                let (from, to) = (second * 1000, second * 1000 + 1000);
+                hear(Heard::Passage(Passage { from, to, text: format!(" {second}"), silence: 0.0, words: Vec::new() }));
+            }
+            Ok(Some("en".into()))
+        })();
+        this.at_once.fetch_sub(1, Ordering::SeqCst);
+        answer
+    }
+}
+
+struct Counting(Arc<Counter>);
+impl Engines for Counting {
+    fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
+        if options.model == "absent" {
+            return Err(Problem::ModelMissing);
+        }
+        Ok(Chosen { engine: Box::new(Shared(Arc::clone(&self.0))), model: PathBuf::new(), voice: None })
+    }
+}
+
+fn counting(home: &TempDir, tasks: usize) -> (Arc<Counter>, Library) {
+    let counter = Arc::new(Counter::default());
+    let library = open(home.path(), Arc::new(Counting(Arc::clone(&counter))), tasks);
+    (counter, library)
+}
+
+fn until(library: &Library, id: TaskId, state: TaskState) -> Task {
+    wait(&format!("{state:?}"), 30, || Some(library.store().task(id).unwrap()).filter(|task| task.state == state))
+}
+
+fn text(library: &Library, id: TaskId) -> String {
+    let store = library.store();
+    store.passages(store.task(id).unwrap().layer).unwrap().into_iter().map(|passage| passage.text).collect()
+}
+
+fn all(seconds: u64) -> String {
+    (0..seconds).map(|second| format!(" {second}")).collect()
+}
+
+#[test]
+fn pausing_closing_and_going_on_neither_lose_nor_repeat() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let file = sound(files.path(), &vec![0; 20 * 32_000]);
+    let (counter, library) = counting(&home, 1);
+    *counter.hold.lock().unwrap() = Some(5);
+    // Asked before the sound is ready: it waits for the preparation by itself.
+    let id = library.transcribe(&[media(&library, &file)], &options(), 0).unwrap()[0];
+    wait("five passages", 30, || (text(&library, id) == all(5)).then_some(()));
+    library.pause_task(id).unwrap();
+    assert!(matches!(library.pause_task(id), Err(Problem::NotFound)), "it is already paused");
+    *counter.hold.lock().unwrap() = Some(12);
+    library.resume_task(id).unwrap();
+    wait("twelve passages", 30, || (text(&library, id) == all(12)).then_some(()));
+    // The app closes in the middle.
+    drop(library);
+
+    let (_counter, library) = counting(&home, 1);
+    let done = until(&library, id, TaskState::Done);
+    assert_eq!(text(&library, id), all(20));
+    assert_eq!((done.saved, done.problem), (20_000, None));
+    assert!(fs::read_dir(home.path().join("temporary")).unwrap().next().is_none(), "no temporary sound stays");
+}
+
+#[test]
+fn a_problem_is_tried_again_and_then_told() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (counter, library) = counting(&home, 1);
+    let one = media(&library, &sound(files.path(), &vec![0; 3 * 32_000]));
+    *counter.problems.lock().unwrap() = vec![EngineError::Crashed];
+    let id = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    until(&library, id, TaskState::Done);
+    assert_eq!((counter.runs.load(Ordering::SeqCst), text(&library, id)), (2, all(3)));
+
+    *counter.problems.lock().unwrap() = vec![EngineError::Memory; 9];
+    let id = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let failed = until(&library, id, TaskState::Failed);
+    assert_eq!((failed.tries, failed.problem.as_deref()), (2, Some("out-of-memory")));
+    counter.problems.lock().unwrap().clear();
+    library.retry_task(id).unwrap();
+    until(&library, id, TaskState::Done);
+
+    let absent = Options { model: "absent".into(), ..options() };
+    let id = library.transcribe(&[one], &absent, 0).unwrap()[0];
+    let failed = until(&library, id, TaskState::Failed);
+    assert_eq!(
+        (failed.tries, failed.problem.as_deref()),
+        (1, Some("model-missing")),
+        "insisting does not bring a model"
+    );
+}
+
+#[test]
+fn only_so_many_run_at_once_and_removing_a_file_stops_its_task() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (counter, library) = counting(&home, 2);
+    let one = media(&library, &sound(files.path(), &vec![0; 10 * 32_000]));
+    let ids = library.transcribe(&[one, one, one, one, one], &options(), 0).unwrap();
+    for id in ids {
+        until(&library, id, TaskState::Done);
+        assert_eq!(text(&library, id), all(10));
+    }
+    assert_eq!(counter.most_at_once.load(Ordering::SeqCst), 2);
+
+    *counter.hold.lock().unwrap() = Some(2);
+    let held = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let cancelled = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    wait("two passages of each", 30, || {
+        (text(&library, held) == all(2) && text(&library, cancelled) == all(2)).then_some(())
+    });
+    library.cancel_task(cancelled).unwrap();
+    assert_eq!(text(&library, cancelled), all(2), "what was heard stays");
+    library.remove_media(one).unwrap();
+    wait("the engines to leave", 30, || (counter.at_once.load(Ordering::SeqCst) == 0).then_some(()));
+    assert!(library.store().tasks().unwrap().is_empty());
+}
+
+struct Whisper;
+impl Engines for Whisper {
+    fn choose(&self, _: &Options) -> Result<Chosen, Problem> {
+        Ok(Chosen {
+            engine: Box::new(Worker { program: program("cuebrook-worker"), gpu: false }),
+            model: std::env::var_os("CUEBROOK_TEST_MODEL").expect("CUEBROOK_TEST_MODEL has the path of a model").into(),
+            voice: Some(here("apps/desktop/src-tauri/binaries/voice.bin")),
+        })
+    }
+}
+
+/// Not a test by itself: the app that is killed. It works until someone ends it.
+#[test]
+#[ignore = "it is started by the test below"]
+fn the_one_that_is_killed() {
+    let Some(home) = std::env::var_os("CUEBROOK_TEST_HOME") else { return };
+    let _library = open(Path::new(&home), Arc::new(Whisper), 1);
+    std::thread::sleep(Duration::from_secs(300));
+}
+
+#[test]
+#[ignore = "needs a model"]
+fn killed_in_the_middle_it_goes_on_and_loses_less_than_thirty_seconds() {
+    const TIMES: usize = 20;
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    // The same eleven seconds of speech, twenty times: almost four minutes.
+    let speech = fs::read(here("crates/cuebrook-engine/tests/fixtures/address.raw")).unwrap();
+    let file = sound(files.path(), &speech.repeat(TIMES));
+    let id = {
+        let library =
+            Library::open(home.path(), Some(tools()), Arc::new(Journal::open(home.path(), "test")), |_| {}).unwrap();
+        let one = media(&library, &file);
+        wait("the sound", 60, || {
+            (library.store().one_media(one).unwrap().media.preparation == Preparation::Done).then_some(())
+        });
+        library.transcribe(&[one], &options(), 0).unwrap()[0]
+    };
+    let mut app = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "the_one_that_is_killed", "--ignored"])
+        .env("CUEBROOK_TEST_HOME", home.path())
+        .spawn()
+        .unwrap();
+    // Looked at from outside, as the app has the library.
+    let saved = || {
+        let connection = rusqlite::Connection::open(home.path().join("library.db")).ok()?;
+        connection.query_row("SELECT coalesce(max(finish), 0) FROM passages", [], |row| row.get::<_, i64>(0)).ok()
+    };
+    let before = wait("the first minute of text", 280, || saved().filter(|at| *at >= 60_000));
+    app.kill().unwrap();
+    app.wait().unwrap();
+    assert!(before < 200_000, "it was killed in the middle, at {before}");
+
+    let start = Instant::now();
+    let library = open(home.path(), Arc::new(Whisper), 1);
+    assert!(library.store().task(id).unwrap().saved >= u64::try_from(before).unwrap(), "nothing saved was lost");
+    wait("the end", 280, || (library.store().task(id).unwrap().state == TaskState::Done).then_some(()));
+    let store = library.store();
+    let passages = store.passages(store.task(id).unwrap().layer).unwrap();
+    for pair in passages.windows(2) {
+        assert!(pair[1].from + 50 >= pair[0].to, "nothing is said twice: {pair:?}");
+        assert!(pair[1].from < pair[0].to + 5_000, "nothing is missing: {pair:?}");
+    }
+    let said =
+        "And so my fellow Americans ask not what your country can do for you ask what you can do for your country. "
+            .repeat(TIMES);
+    let written: String = passages.iter().map(|passage| passage.text.as_str()).collect();
+    let errors = word_errors(&said, &written);
+    println!("killed at {before} ms, went on for {:?}, word error rate {errors:.3}", start.elapsed());
+    assert!(errors < 0.15, "{errors}: {written}");
+}
