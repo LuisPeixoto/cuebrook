@@ -526,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "cuebrook-core",
@@ -553,7 +553,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-library"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cuebrook-core",
  "cuebrook-media",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-media"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cuebrook-core",
  "serde",
@@ -576,7 +576,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-storage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cuebrook-core",
  "rusqlite",
