@@ -8,7 +8,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
-use serde::Deserialize;
+pub use cuebrook_core::{Passage, Word};
 
 pub use accuracy::{proves, word_errors};
 pub use worker::Worker;
@@ -42,25 +42,6 @@ pub struct Request {
     pub beam: usize,
     /// Where to start, in milliseconds.
     pub offset: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Word {
-    pub text: String,
-    pub from: u64,
-    pub to: u64,
-    pub confidence: f32,
-}
-
-/// Times count from the start of the file, whatever the offset.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Passage {
-    pub from: u64,
-    pub to: u64,
-    pub text: String,
-    /// How likely it is that nobody speaks here, from 0 to 1.
-    pub silence: f32,
-    pub words: Vec<Word>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

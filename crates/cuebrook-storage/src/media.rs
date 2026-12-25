@@ -267,6 +267,11 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
             "INSERT INTO layers (id, media, kind, language, created) SELECT ?2, ?3, kind, language, created FROM layers WHERE id = ?1",
             params![old.to_string(), new.to_string(), to.to_string()],
         )?;
+        transaction.execute(
+            "INSERT INTO passages (layer, start, finish, text, silence, words)
+             SELECT ?2, start, finish, text, silence, words FROM passages WHERE layer = ?1 ORDER BY rowid",
+            params![old.to_string(), new.to_string()],
+        )?;
     }
     for (_, source, new) in &layers {
         let sql = "UPDATE layers SET source = ?2 WHERE id = ?1";

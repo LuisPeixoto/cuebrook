@@ -35,7 +35,7 @@ macro_rules! ids {
     )+};
 }
 
-ids!(ProjectId, FolderId, TagId, MediaId, TrackId, LayerId);
+ids!(ProjectId, FolderId, TagId, MediaId, TrackId, LayerId, TaskId);
 
 #[cfg(test)]
 mod tests {
