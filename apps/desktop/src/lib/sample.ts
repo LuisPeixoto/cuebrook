@@ -1,0 +1,357 @@
+import type {
+  Folder,
+  ImportView,
+  Library,
+  LibraryEvent,
+  LogLine,
+  Media,
+  Probe,
+  Project,
+  ProjectView,
+  Tag,
+} from "./library.ts";
+import { sampleEmptyProject, sampleProject } from "./sample-ids.ts";
+
+/** An example library that lives in memory, for the browser and for the checks. It is the one of the approved screens. */
+const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+const audio = (stream: number, title: string | null = null, channels = 1, sampleRate = 48_000) => ({
+  stream,
+  codec: "aac",
+  sampleRate,
+  channels,
+  bits: null as number | null,
+  bitRate: 192_000,
+  language: null,
+  title,
+});
+const probe = (minutes: number, size?: [number, number], tracks = [audio(1)], codec = "h264"): Probe => ({
+  container: "",
+  duration: minutes * MINUTE,
+  audio: tracks,
+  video: size ? { codec, width: size[0], height: size[1], frameRate: [25, 1] } : null,
+});
+
+export function sampleLibrary(empty: boolean): Library {
+  const start = Date.now();
+  let last = 0;
+  const id = () => `00000000-0000-7000-8000-${String((last += 1)).padStart(12, "0")}`;
+  const ears = new Set<(event: LibraryEvent) => void>();
+  const tell = (event: LibraryEvent) => ears.forEach((hear) => hear(event));
+  const changed = <T>(value: T): T => {
+    queueMicrotask(() => tell({ kind: "library" }));
+    return value;
+  };
+
+  let folders: Folder[] = [];
+  let tags: Tag[] = [];
+  let projects: ProjectView[] = [];
+  let table: ImportView = { folder: null, busy: false, files: [], ignored: 0, unread: 0, cut: false };
+  const missing = () => Promise.reject({ code: "not-found" });
+  const find = (key: string) => projects.find((view) => view.project.id === key);
+  const media = (key: string) => projects.flatMap((view) => view.media).find((one) => one.id === key);
+  const edit = async (key: string, work: (project: Project) => void) => {
+    const view = find(key);
+    if (!view) return missing();
+    work(view.project);
+    return changed(undefined);
+  };
+  const file = (name: string, format: string, details: Probe, more: Partial<Media> = {}): Media => {
+    const tracks = details.audio.map((track) => ({ ...track, id: id() }));
+    return {
+      id: id(),
+      name,
+      path: `/Volumes/Edicao/Rio/${name}.${format}`,
+      size: (details.duration ?? 0) * 700,
+      format,
+      probe: details,
+      chosen: tracks[0]?.id ?? null,
+      preparation: "done",
+      tracks,
+      source: "here",
+      ...more,
+    };
+  };
+
+  if (!empty) {
+    const folder = (name: string, parent: string | null = null) => {
+      const one = { id: id(), parent, name };
+      folders.push(one);
+      return one.id;
+    };
+    const tag = (name: string, color: Tag["color"]) => {
+      const one = { id: id(), name, color };
+      tags.push(one);
+      return one.id;
+    };
+    const work = folder("Produção 2026");
+    folder("Entrevistas", work);
+    folder("Trailers", work);
+    const clients = folder("Clientes");
+    folder("Pessoal");
+    const [politics, urgent, nature, lesson] = [
+      tag("geopolítica", "blue"),
+      tag("urgente", "red"),
+      tag("ambiente", "green"),
+      tag("aula", "purple"),
+    ];
+    const river = [
+      file(
+        "Entrevista 04, Tomás Reis",
+        "mp4",
+        probe(72, [3840, 2160], [audio(1, "Microfone de lapela"), audio(2, null, 2)]),
+      ),
+      file("Imagens da ponte, dia 2", "mov", probe(24, [1920, 1080], [])),
+      file("Arquivo da ponte, 1987", "avi", probe(8, [720, 480])),
+      file("Entrevista 03, Lúcia Prado", "mkv", probe(56, [1920, 1080])),
+      file("Narração, bloco A", "wav", probe(18, undefined, [{ ...audio(0), bits: 24 }])),
+      file("Discurso na câmara", "mkv", probe(108, [1280, 720]), { preparation: "waiting" }),
+      file("Reunião de pauta", "m4a", probe(42), { source: "missing" }),
+      file("Entrevista 02, Lúcia Prado", "mp4", probe(48, [1920, 1080]), { source: "changed" }),
+      file("Rádio comunitária", "wma", probe(28, undefined, [audio(0, null, 1, 44_100)]), { preparation: "failed" }),
+    ];
+    const project = (
+      name: string,
+      days: number,
+      tagIds: string[],
+      more: Partial<Project> = {},
+      files: Media[] = [],
+    ) => {
+      const at = start - days * 24 * HOUR;
+      projects.push({
+        project: {
+          id: id(),
+          folder: work,
+          name,
+          description: "",
+          language: null,
+          favorite: false,
+          shelf: { shelf: "active" },
+          created: at - 40 * 24 * HOUR,
+          changed: at,
+          tags: tagIds,
+          ...more,
+        },
+        media: files,
+        originals: files.reduce((sum, one) => sum + one.size, 0),
+        working: files.length * 9_000_000,
+      });
+    };
+    const talks = (count: number) =>
+      Array.from({ length: count }, (_, index) => file(`Gravação ${index + 1}`, "mp3", probe(31 + index * 7)));
+    const about = "Longa sobre o fechamento da ponte e a represa.";
+    project(
+      "Documentário do rio",
+      0,
+      [nature, urgent],
+      { id: sampleProject, favorite: true, language: "en", description: about },
+      river,
+    );
+    project("Debate na câmara", 1, [politics], {}, talks(3));
+    project("Série Vozes do porto", 3, [nature], { favorite: true }, talks(8));
+    project("Aulas de história oral", 6, [lesson], { folder: null }, talks(5));
+    project("Pronunciamentos de dezembro", 9, [politics], { favorite: true, folder: clients }, talks(6));
+    project("Podcast Margem", 12, [lesson], { folder: clients }, talks(4));
+    project("Projeto novo", 13, [], { id: sampleEmptyProject, folder: null });
+    project("Reuniões de equipe", 40, [lesson], { shelf: { shelf: "archived" } }, talks(2));
+    project("Teste de câmera", 60, [], { shelf: { shelf: "bin", since: start - 12 * 24 * HOUR } }, talks(1));
+    const found = (size: number, details: Probe, check: "ready" | "choose-track" | "picture-only" = "ready") => ({
+      size,
+      probe: details,
+      check,
+      damage: null,
+    });
+    const lapel = [audio(1, "Microfone de lapela"), audio(2, "Som ambiente da câmera", 2)];
+    const nothing = probe(0, undefined, []);
+    table = {
+      folder: "Dia 3",
+      busy: false,
+      ignored: 2,
+      unread: 0,
+      cut: false,
+      files: [
+        ["Entrevista 04, Tomás Reis.mp4", "mp4", found(41e9, probe(72, [3840, 2160], lapel), "choose-track")],
+        ["Imagens drone.ts", "ts", found(18e9, probe(36, [3840, 2160], [], "hevc"), "picture-only")],
+        ["Gravador de mão 0012.wav", "wav", found(2.1e9, probe(125, undefined, [{ ...audio(0, null, 2), bits: 24 }]))],
+        ["Rádio comunitária.wma", "wma", found(27e6, probe(28, undefined, [audio(0, null, 1, 44_100)]))],
+        [
+          "Depoimento_final.mov",
+          "mov",
+          { size: 3e9, probe: { ...nothing, duration: null }, check: "damaged", damage: "ends-early" },
+        ],
+        ["Compra digital.m4v", "m4v", { size: 4e9, probe: probe(98, [1920, 1080]), check: "protected", damage: null }],
+      ].map(([name, format, result]) => ({
+        name: name as string,
+        format: format as string,
+        folder: "Dia 3",
+        found: result as ImportView["files"][number]["found"],
+        problem: null,
+      })),
+    };
+  }
+
+  const wave = (width: number): [number, number][] =>
+    Array.from({ length: width }, (_, index) => {
+      const size = Math.round((0.25 + 0.75 * Math.abs(Math.sin(index / 9))) * (40 + ((index * 37) % 60)));
+      return [-size, size];
+    });
+
+  return {
+    state: async () => ({ problem: null, hasTools: true, backups: 0 }),
+    restoreBackup: async () => {},
+    read: async () => ({
+      projects: projects
+        .map((view) => ({
+          ...view.project,
+          media: view.media.length,
+          duration: view.media.reduce((sum, one) => sum + (one.probe.duration ?? 0), 0),
+        }))
+        .sort((a, b) => b.changed - a.changed),
+      folders: [...folders],
+      tags: [...tags],
+    }),
+    async createProject(name, folder) {
+      const now = Date.now();
+      const project: Project = {
+        id: id(),
+        folder,
+        name,
+        description: "",
+        language: null,
+        favorite: false,
+        shelf: { shelf: "active" },
+        created: now,
+        changed: now,
+        tags: [],
+      };
+      projects.push({ project, media: [], originals: 0, working: 0 });
+      return changed(project.id);
+    },
+    editProject: (key, next) => edit(key, (project) => Object.assign(project, next, { changed: Date.now() })),
+    async duplicateProject(key, name) {
+      const view = find(key);
+      if (!view) return missing();
+      const copy = structuredClone(view);
+      Object.assign(copy.project, { id: id(), name, favorite: false, shelf: { shelf: "active" }, changed: Date.now() });
+      copy.media.forEach((one) => (one.id = id()));
+      projects.push(copy);
+      return changed(copy.project.id);
+    },
+    moveProject: (key, folder) => edit(key, (project) => (project.folder = folder)),
+    markFavorite: (key, favorite) => edit(key, (project) => (project.favorite = favorite)),
+    archiveProject: (key, on) => edit(key, (project) => (project.shelf = { shelf: on ? "archived" : "active" })),
+    binProject: (key) => edit(key, (project) => (project.shelf = { shelf: "bin", since: Date.now() })),
+    unbinProject: (key) => edit(key, (project) => (project.shelf = { shelf: "active" })),
+    async removeProject(key) {
+      projects = projects.filter((view) => view.project.id !== key);
+      return changed(undefined);
+    },
+    async createFolder(name, parent) {
+      const one = { id: id(), parent, name };
+      folders = [...folders, one];
+      return changed(one.id);
+    },
+    async renameFolder(key, name) {
+      folders = folders.map((one) => (one.id === key ? { ...one, name } : one));
+      return changed(undefined);
+    },
+    async moveFolder(key, to) {
+      folders = folders.map((one) => (one.id === key ? { ...one, parent: to } : one));
+      return changed(undefined);
+    },
+    async removeFolder(key) {
+      const above = folders.find((one) => one.id === key)?.parent ?? null;
+      folders = folders
+        .filter((one) => one.id !== key)
+        .map((one) => (one.parent === key ? { ...one, parent: above } : one));
+      projects.forEach((view) => view.project.folder === key && (view.project.folder = above));
+      return changed(undefined);
+    },
+    async createTag(name, color) {
+      const old = tags.find((one) => one.name.toLowerCase() === name.toLowerCase());
+      if (old) return old.id;
+      const one = { id: id(), name, color };
+      tags = [...tags, one];
+      return changed(one.id);
+    },
+    async removeTag(key) {
+      tags = tags.filter((one) => one.id !== key);
+      projects.forEach((view) => (view.project.tags = view.project.tags.filter((one) => one !== key)));
+      return changed(undefined);
+    },
+    readProject: async (key) => structuredClone(find(key) ?? (await missing())),
+    chooseMedia: async () => {
+      tell({ kind: "import" });
+      return table.files.length > 0;
+    },
+    readImport: async () => structuredClone(table),
+    async cancelImport() {
+      table = { ...table, folder: null, files: [], ignored: 0 };
+      tell({ kind: "import" });
+    },
+    async acceptImport(key, picks) {
+      const view = find(key);
+      if (!view) return missing();
+      const added = picks.map(({ file: index }) => {
+        const one = table.files[index];
+        return file(one.name.replace(/\.\w+$/, ""), one.format, one.found!.probe);
+      });
+      view.media.push(...added);
+      table = { ...table, files: [] };
+      return changed(added.map((one) => one.id));
+    },
+    async removeMedia(key) {
+      projects.forEach((view) => (view.media = view.media.filter((one) => one.id !== key)));
+      return changed(undefined);
+    },
+    async chooseTrack(key, track) {
+      const one = media(key);
+      if (one) one.chosen = track;
+      return changed(undefined);
+    },
+    async prepareAgain(key) {
+      const one = media(key);
+      if (one) one.preparation = "done";
+      return changed(undefined);
+    },
+    async findMedia(key) {
+      const one = media(key);
+      if (one) one.source = "here";
+      return changed(true);
+    },
+    readWaveform: async (key, _from, _to, width) => (media(key)?.preparation === "done" ? wave(width) : null),
+    readPicture: async () => null,
+    readCover: async () => null,
+    readHealth: async () => ({
+      version: "0.2.0",
+      system: "macos",
+      processor: "x86_64",
+      libraryVersion: 1,
+      hasTools: true,
+      projects: projects.length,
+      media: projects.reduce((sum, view) => sum + view.media.length, 0),
+      database: 1_300_000,
+      working: 312_000_000,
+      backups: 0,
+      logs: 48_000,
+      home: "/Users/helena/Library/Application Support/Cuebrook",
+      folders: empty ? [] : ["/Volumes/Edicao/Rio", "/Volumes/Arquivo/Rio"],
+    }),
+    readLog: async (): Promise<LogLine[]> => [
+      { at: start - 5 * MINUTE, level: "info", module: "media", note: "prepared", seconds: 4320, took: 41 },
+      { at: start - 6 * MINUTE, level: "warning", module: "media", note: "not-prepared", code: "file-missing" },
+      { at: start - 7 * MINUTE, level: "info", module: "import", note: "imported", files: 4 },
+      { at: start - 9 * MINUTE, level: "warning", module: "app", note: "closed-by-force" },
+      { at: start - 9 * MINUTE, level: "info", module: "app", note: "opened", version: "0.2.0" },
+    ],
+    checkLibrary: async () => 0,
+    readReport: async () => "Cuebrook 0.2.0\nmacos x86_64\n",
+    saveReport: async () => true,
+    openFolder: async () => {},
+    listen(hear) {
+      ears.add(hear);
+      return () => ears.delete(hear);
+    },
+  };
+}

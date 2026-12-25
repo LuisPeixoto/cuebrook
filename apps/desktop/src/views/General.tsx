@@ -1,17 +1,16 @@
-import { Button, PageHeader, Panel, Segmented, Select, Toggle } from "@cuebrook/ui";
+import { Button, Panel, Segmented, Select, Toggle } from "@cuebrook/ui";
 import { useId } from "react";
 import { useText } from "../lib/i18n/index.tsx";
-import { choices, defaults, type Settings } from "../lib/settings.ts";
+import { useDesk, useRead } from "../lib/use-library.tsx";
+import { choices, type Settings } from "../lib/settings.ts";
 
 export function General({ settings, onChange }: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
   const text = useText();
   const t = text.general;
+  const { library, run } = useDesk();
+  const health = useRead((library) => library.readHealth(), "health").value;
   return (
     <>
-      <PageHeader
-        title={text.sections.general}
-        actions={<Button onClick={() => onChange(defaults)}>{t.restore}</Button>}
-      />
       <Panel title={t.theme}>
         <ThemeChoice value={settings.theme} onChange={(theme) => onChange({ theme })} />
       </Panel>
@@ -46,6 +45,26 @@ export function General({ settings, onChange }: { settings: Settings; onChange: 
           />
         </Panel>
       </div>
+      <Panel title={t.workspace}>
+        <div className="settings-pair">
+          <Select
+            label={t.startup}
+            options={choices.startup.map((value) => ({ value, label: t.startups[value] }))}
+            value={settings.startup}
+            onChange={(event) => onChange({ startup: event.target.value as Settings["startup"] })}
+          />
+          <div className="stack">
+            <h3 className="text-small quiet-title">{t.home}</h3>
+            {health && <p className="path">{health.home}</p>}
+            <p className="quiet text-small">{t.homeHint}</p>
+            <div>
+              <Button icon="folder" onClick={() => run(() => library.openFolder("home"))}>
+                {text.privacy.openHome}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Panel>
     </>
   );
 }

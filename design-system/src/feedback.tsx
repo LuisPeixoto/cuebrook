@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx, Icon, IconButton, Logo } from "./core";
 import type { IconName } from "./icons";
-import { useUiText } from "./text";
+import { fill, useUiText } from "./text";
 
 export interface DialogProps {
   open: boolean;
@@ -108,12 +108,24 @@ export interface DropZoneProps {
   title: string;
   hint?: ReactNode;
   accept?: string;
-  onFiles: (files: File[]) => void;
+  /** In a browser: the files themselves. */ onFiles?: (files: File[]) => void;
   multiple?: boolean;
+  /** In the desktop app: opens the window of the system. Dropped files arrive by the core, that says when they are `over`. */
+  onPick?: () => void;
+  over?: boolean;
 }
-export function DropZone({ title, hint, accept, onFiles, multiple = true }: DropZoneProps) {
+export function DropZone({ title, hint, accept, onFiles, multiple = true, onPick, over: outside }: DropZoneProps) {
   const text = useUiText();
-  const [over, setOver] = useState(false);
+  const [inside, setOver] = useState(false);
+  const over = outside ?? inside;
+  if (onPick)
+    return (
+      <button type="button" className={cx("cb-drop", over && "is-over")} onClick={onPick}>
+        <Icon name="down" size={28} />
+        <strong>{over ? text.dropToAdd : title}</strong>
+        {hint && <span>{hint}</span>}
+      </button>
+    );
   return (
     <label
       className={cx("cb-drop", over && "is-over")}
@@ -125,7 +137,7 @@ export function DropZone({ title, hint, accept, onFiles, multiple = true }: Drop
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        onFiles([...e.dataTransfer.files]);
+        onFiles?.([...e.dataTransfer.files]);
       }}
     >
       <input
@@ -133,7 +145,7 @@ export function DropZone({ title, hint, accept, onFiles, multiple = true }: Drop
         className="cb-hidden"
         {...{ accept, multiple }}
         onChange={(e) => {
-          onFiles([...(e.target.files ?? [])]);
+          onFiles?.([...(e.target.files ?? [])]);
           e.target.value = "";
         }}
       />
@@ -187,5 +199,83 @@ export function Menu({ label, items, onPick, onClose }: MenuProps) {
         </button>
       ))}
     </div>
+  );
+}
+
+export interface MenuButtonProps {
+  /** What the actions are about: the name of the project or of the file. */
+  name: string;
+  items: MenuItem[];
+  onPick: (id: string) => void;
+}
+/** Three dots that open a menu. The menu floats over everything, so a table never cuts it. */
+export function MenuButton({ name, items, onPick }: MenuButtonProps) {
+  const text = useUiText();
+  const button = useRef<HTMLButtonElement>(null);
+  const float = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const label = fill(text.moreActions, { name });
+  const close = (back: boolean) => {
+    setOpen(false);
+    if (back) button.current?.focus();
+  };
+  useEffect(() => {
+    const [b, f] = [button.current, float.current];
+    if (!open || !b || !f) return;
+    f.showPopover();
+    const [at, size] = [b.getBoundingClientRect(), f.getBoundingClientRect()];
+    const below = at.bottom + size.height + 8 <= innerHeight;
+    f.style.top = `${Math.max(8, below ? at.bottom + 4 : at.top - size.height - 4)}px`;
+    f.style.left = `${Math.max(8, Math.min(at.right - size.width, innerWidth - size.width - 8))}px`;
+    f.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+    const away = (e: Event) => {
+      if (!f.contains(e.target as Node) && !b.contains(e.target as Node)) setOpen(false);
+    };
+    addEventListener("pointerdown", away);
+    addEventListener("scroll", away, true);
+    addEventListener("resize", away);
+    return () => {
+      removeEventListener("pointerdown", away);
+      removeEventListener("scroll", away, true);
+      removeEventListener("resize", away);
+    };
+  }, [open]);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="cb-more"
+        aria-label={label}
+        title={text.actions}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(!open);
+        }}
+      >
+        <Icon name="more" />
+      </button>
+      {open && (
+        <div
+          ref={float}
+          popover="manual"
+          className="cb-float"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.key === "Tab" && close(false)}
+        >
+          <Menu
+            label={label}
+            items={items}
+            onClose={() => close(true)}
+            onPick={(id) => {
+              close(true);
+              onPick(id);
+            }}
+          />
+        </div>
+      )}
+    </>
   );
 }

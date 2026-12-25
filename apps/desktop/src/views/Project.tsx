@@ -1,0 +1,265 @@
+import {
+  Button,
+  Chip,
+  DataTable,
+  EmptyState,
+  fill,
+  KeyValues,
+  MenuButton,
+  PageHeader,
+  Panel,
+  Picture,
+  RadioCards,
+  Waveform,
+  type Column,
+  type MenuItem,
+} from "@cuebrook/ui";
+import { useState } from "react";
+import { Reading, Ready } from "../App.tsx";
+import { MediaDialog } from "../dialogs/MediaDialog.tsx";
+import { RemoveMedia } from "../dialogs/ProjectDialogs.tsx";
+import { mediaLine, trackLine, trackName } from "../lib/files.ts";
+import { useText } from "../lib/i18n/index.tsx";
+import type { Media } from "../lib/library.ts";
+import { go, hrefOf } from "../lib/router.ts";
+import { useDesk, useLibraryEvent, useRead } from "../lib/use-library.tsx";
+import { useWords } from "../lib/words.ts";
+
+type State = "ready" | "waiting" | "failed" | "pictureOnly" | "missing" | "changed";
+/** What matters most comes first: a file that is away says more than one that is ready. */
+export function stateOf(media: Media): State {
+  if (media.source !== "here") return media.source;
+  if (media.preparation === "waiting") return "waiting";
+  if (media.preparation === "failed") return "failed";
+  return media.chosen ? "ready" : "pictureOnly";
+}
+const tones = {
+  ready: "positive",
+  waiting: "info",
+  failed: "negative",
+  pictureOnly: "neutral",
+  missing: "negative",
+  changed: "warning",
+} as const;
+
+export function Project({ id, query }: { id: string; query: URLSearchParams }) {
+  const text = useText();
+  const t = text.project;
+  const words = useWords();
+  const { library, run } = useDesk();
+  const { value, problem } = useRead((library) => library.readProject(id), id);
+  const [chosen, setChosen] = useState<string | null>(query.get("media"));
+  const [dialog, setDialog] = useState<{ what: "trouble" | "remove"; media: Media } | null>(null);
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  useLibraryEvent((event) => {
+    if (event.kind === "preparing") setProgress((all) => ({ ...all, [event.media]: event.done }));
+  });
+  if (!value) return <Reading problem={problem} />;
+
+  const { project, media } = value;
+  const add = async (folder: boolean) => {
+    const title = folder ? text.importing.chooseFolder : text.importing.chooseFiles;
+    if (await run(() => library.chooseMedia(folder, true, title))) go({ page: "import", project: id });
+  };
+  if (!media.length) {
+    return (
+      <div className="alone">
+        <h1 className="cb-hidden">{project.name}</h1>
+        <EmptyState
+          title={t.emptyTitle}
+          actions={
+            <>
+              <Button variant="primary" icon="plus" onClick={() => add(false)}>
+                {t.choose}
+              </Button>
+              <Button icon="folder" onClick={() => add(true)}>
+                {text.importing.chooseFolder}
+              </Button>
+              <Button icon="gear" href={hrefOf({ page: "project-settings", project: id })}>
+                {t.settings}
+              </Button>
+            </>
+          }
+        >
+          {t.emptyBody} {t.originalsHint}
+        </EmptyState>
+        <Ready />
+      </div>
+    );
+  }
+
+  const selected = media.find((one) => one.id === chosen) ?? media[0];
+  const items = (one: Media): MenuItem[] => {
+    const state = stateOf(one);
+    return [
+      ...(state === "missing" || state === "changed" ? [{ id: "find", label: t.find }] : []),
+      ...(state === "failed" ? [{ id: "again", label: t.prepareAgain }] : []),
+      { id: "remove", label: t.removeMedia, danger: true },
+    ];
+  };
+  const find = async (one: Media) => {
+    await run(() => library.findMedia(one.id, fill(t.missingTitle, { name: one.name })));
+    setDialog(null);
+  };
+  const again = async (one: Media) => {
+    await run(() => library.prepareAgain(one.id));
+    setDialog(null);
+  };
+  const columns: Column<Media>[] = [
+    {
+      id: "media",
+      label: t.media,
+      width: 48,
+      render: (one) => (
+        <span className="media-name">
+          <MediaPicture media={one} />
+          <span>
+            <strong>{one.name}</strong>
+            <small className="quiet">{mediaLine(one, text, words)}</small>
+          </span>
+        </span>
+      ),
+    },
+    { id: "duration", label: t.duration, width: 16, render: (one) => words.duration(one.probe.duration) },
+    {
+      id: "state",
+      label: t.state,
+      width: 28,
+      render: (one) => {
+        const state = stateOf(one);
+        const done = progress[one.id];
+        const share =
+          state === "waiting" && done && one.probe.duration ? Math.min(99, (done / one.probe.duration) * 100) : 0;
+        return (
+          <Chip tone={tones[state]}>{share ? `${t.states[state]} ${words.number(share)}%` : t.states[state]}</Chip>
+        );
+      },
+    },
+    {
+      id: "actions",
+      label: "",
+      width: 8,
+      align: "end",
+      render: (one) => (
+        <MenuButton
+          name={one.name}
+          items={items(one)}
+          onPick={(what) => {
+            if (what === "find") void find(one);
+            if (what === "again") void again(one);
+            if (what === "remove") setDialog({ what: "remove", media: one });
+          }}
+        />
+      ),
+    },
+  ];
+  const total = media.reduce((sum, one) => sum + (one.probe.duration ?? 0), 0);
+  return (
+    <>
+      <PageHeader
+        title={project.name}
+        description={fill(t.summary, {
+          media: words.count(media.length, text.counts.media),
+          duration: words.duration(total),
+        })}
+        actions={
+          <>
+            <Button icon="gear" href={hrefOf({ page: "project-settings", project: id })}>
+              {t.settings}
+            </Button>
+            <Button variant="primary" icon="plus" href={hrefOf({ page: "import", project: id })}>
+              {t.addMedia}
+            </Button>
+          </>
+        }
+      />
+      <div className="with-side">
+        <div className="table-box">
+          <DataTable
+            caption={t.media}
+            columns={columns}
+            rows={media}
+            rowKey={(one) => one.id}
+            minWidth={620}
+            selected={selected.id}
+            onSelect={(key) => {
+              setChosen(key);
+              const one = media.find((item) => item.id === key)!;
+              if (["missing", "changed", "failed"].includes(stateOf(one))) setDialog({ what: "trouble", media: one });
+            }}
+          />
+        </div>
+        <div className="stack">
+          <Sound media={selected} />
+          <Panel title={t.originals}>
+            <p className="quiet text-small">{t.originalsBody}</p>
+            <KeyValues
+              items={[
+                { label: t.originalsSize, value: words.size(value.originals) },
+                { label: t.workingSize, value: words.size(value.working) },
+              ]}
+            />
+          </Panel>
+        </div>
+      </div>
+      {dialog?.what === "trouble" && (
+        <MediaDialog
+          media={dialog.media}
+          onFind={() => find(dialog.media)}
+          onAgain={() => again(dialog.media)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.what === "remove" && (
+        <RemoveMedia id={dialog.media.id} name={dialog.media.name} onClose={() => setDialog(null)} />
+      )}
+      <Ready />
+    </>
+  );
+}
+
+function MediaPicture({ media }: { media: Media }) {
+  const src = useRead(
+    async (library) => (media.probe.video ? library.readPicture(media.id) : null),
+    `${media.id} ${media.preparation}`,
+  ).value;
+  return <Picture src={src} icon={media.probe.video ? "film" : "wave"} />;
+}
+
+/** The sound of the selected media: its waveform, and the choice of track when there is more than one. */
+function Sound({ media }: { media: Media }) {
+  const text = useText();
+  const t = text.project;
+  const words = useWords();
+  const { library, run } = useDesk();
+  const duration = media.probe.duration ?? 0;
+  const wave = useRead(
+    (library) => library.readWaveform(media.id, 0, duration, 160),
+    `${media.id} ${media.preparation} ${media.chosen}`,
+  ).value;
+  return (
+    <Panel title={media.name}>
+      {wave?.length ? (
+        <Waveform
+          label={fill(t.waveform, { name: media.name })}
+          peaks={wave.map(([low, high]) => Math.max(-low, high) / 127)}
+          duration={duration / 1000}
+        />
+      ) : (
+        <p className="quiet text-small">{media.chosen ? t.noWaveform : t.noSound}</p>
+      )}
+      {media.tracks.length > 1 && (
+        <RadioCards
+          label={t.track}
+          value={media.chosen ?? ""}
+          onChange={(track) => void run(() => library.chooseTrack(media.id, track))}
+          options={media.tracks.map((track, index) => ({
+            value: track.id,
+            label: trackName(track, index, text),
+            hint: trackLine(track, text, words),
+          }))}
+        />
+      )}
+    </Panel>
+  );
+}

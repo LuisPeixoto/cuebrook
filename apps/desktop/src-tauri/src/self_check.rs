@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tauri::AppHandle;
 
-const PATIENCE: Duration = Duration::from_secs(120);
+const PATIENCE: Duration = Duration::from_secs(300);
 static DONE: AtomicBool = AtomicBool::new(false);
 
 pub fn report_file() -> Option<PathBuf> {

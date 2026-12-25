@@ -1,20 +1,30 @@
-import { AppShell, Button, Notice } from "@cuebrook/ui";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { AppShell, Button, Loading, Notice, useUiText } from "@cuebrook/ui";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { backend } from "./lib/backend.ts";
 import { TextProvider, useText } from "./lib/i18n/index.tsx";
-import { hrefOf, parseRoute, sections, useRoute, type Section } from "./lib/router.ts";
+import { problemOf, type Library, type LibraryState, type Problem as LibraryProblem } from "./lib/library.ts";
+import { go, hrefOf, parseRoute, useAddress, type Route } from "./lib/router.ts";
 import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
-import { About } from "./views/About.tsx";
-import { General } from "./views/General.tsx";
+import { LibraryProvider, useDesk, useLibraryEvent, useRead } from "./lib/use-library.tsx";
+import { Home } from "./views/Home.tsx";
+import { Import } from "./views/Import.tsx";
+import { Project } from "./views/Project.tsx";
+import { Projects } from "./views/Projects.tsx";
+import { ProjectSettings } from "./views/ProjectSettings.tsx";
+import { SettingsPages } from "./views/Settings.tsx";
+import { Trouble } from "./views/Trouble.tsx";
 
 const Components = lazy(() => import("./views/Components.tsx"));
 
 type Problem = { kind: "load" | "save"; detail: string };
 
-export function App({ initial, problem }: { initial: Settings; problem?: string }) {
-  const { section, query } = parseRoute(useRoute());
-  const [saved, setSaved] = useState(initial);
-  const [trouble, setTrouble] = useState<Problem | undefined>(problem ? { kind: "load", detail: problem } : undefined);
+export function App(props: { initial: Settings; problem?: string; library: Library }) {
+  const route = parseRoute(useAddress());
+  const { query } = route;
+  const [saved, setSaved] = useState(props.initial);
+  const [trouble, setTrouble] = useState<Problem | undefined>(
+    props.problem ? { kind: "load", detail: props.problem } : undefined,
+  );
   // The address can carry choices of its own, so the checks see a view in any state without touching what was saved.
   const settings = query.size ? readSettings({ ...saved, ...Object.fromEntries(query) }) : saved;
   const { theme, text, contrast, motion, language } = settings;
@@ -39,60 +49,172 @@ export function App({ initial, problem }: { initial: Settings; problem?: string 
       (error) => setTrouble({ kind: "save", detail: String(error) }),
     );
   };
+  const open = route.page === "project" ? route.project : undefined;
+  useEffect(() => {
+    if (open && open !== saved.lastProject) change({ lastProject: open });
+    // Only another project is a reason to write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   return (
     <TextProvider language={language} stretched={query.has("stretch")}>
-      <Frame section={section} trouble={trouble} onClose={() => setTrouble(undefined)}>
-        {section === "general" && <General settings={settings} onChange={change} />}
-        {section === "components" && (
-          <Suspense>
-            <Components />
-          </Suspense>
-        )}
-        {section === "about" && <About />}
-        {section !== "components" && <Ready />}
-      </Frame>
+      <LibraryProvider library={props.library}>
+        <Frame route={route}>
+          {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
+          <Failure />
+          <Page route={route} settings={settings} onChange={change} />
+        </Frame>
+      </LibraryProvider>
     </TextProvider>
   );
 }
 
-/** Tells the checks that the view of this address is on screen. */
+function Page(props: { route: Route; settings: Settings; onChange: (part: Partial<Settings>) => void }) {
+  const { route, settings, onChange } = props;
+  const state = useRead((library) => library.state(), "state");
+  if (route.page === "settings") {
+    return (
+      <SettingsPages section={route.section} settings={settings} onChange={onChange}>
+        <Suspense>
+          <Components />
+        </Suspense>
+      </SettingsPages>
+    );
+  }
+  if (state.problem) return <Trouble state={withProblem(state.problem)} onAgain={state.again} />;
+  if (!state.value) return null;
+  if (state.value.problem) return <Trouble state={state.value} onAgain={state.again} />;
+  return (
+    <>
+      {!state.value.hasTools && <NoTools />}
+      {route.page === "home" && <Home />}
+      {route.page === "projects" && <Projects query={route.query} />}
+      {route.page === "import" && <Import key={route.project} project={route.project} />}
+      {route.page === "project" && <Project key={route.project} id={route.project} query={route.query} />}
+      {route.page === "project-settings" && <ProjectSettings key={route.project} id={route.project} />}
+    </>
+  );
+}
+const withProblem = (problem: LibraryProblem): LibraryState => ({ problem, hasTools: true, backups: 0 });
+
+/** Tells the checks that the view of this address is on screen, with what it had to read. */
 export function Ready() {
-  const route = useRoute();
+  const address = useAddress();
   useEffect(() => {
-    document.documentElement.dataset.ready = route;
-  }, [route]);
+    document.documentElement.dataset.ready = address;
+  }, [address]);
   return null;
 }
 
-function Frame(props: { section: Section; trouble?: Problem; onClose: () => void; children: React.ReactNode }) {
-  const { section, trouble, onClose, children } = props;
+/** Content that is still being read. A fast answer shows nothing, so the screen does not blink. */
+export function Reading({ problem }: { problem?: LibraryProblem }) {
   const text = useText();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+  if (problem) {
+    return (
+      <>
+        <Notice
+          tone="negative"
+          title={text.failures.title}
+          actions={<Button onClick={() => go({ page: "projects" })}>{text.nav.projects}</Button>}
+        >
+          {sentenceOf(problem, text.failures)}
+        </Notice>
+        <Ready />
+      </>
+    );
+  }
+  return slow ? <Loading label={text.common.loading} lines={5} /> : null;
+}
+
+/** The sentence of a problem. A code that is not in the catalogue is an unexpected one. */
+export function sentenceOf(problem: LibraryProblem, failures: Record<string, string>): string {
+  const code = problem.code === "refused" ? String(problem.detail) : problem.code;
+  return failures[code] ?? failures.unexpected;
+}
+
+function Failure() {
+  const text = useText();
+  const { problem, clear } = useDesk();
+  if (!problem) return null;
+  return (
+    <Notice
+      tone="negative"
+      title={text.failures.title}
+      actions={<Button onClick={clear}>{text.problems.close}</Button>}
+    >
+      {sentenceOf(problem, text.failures)}
+    </Notice>
+  );
+}
+
+function NoTools() {
+  const text = useText().trouble;
+  return (
+    <Notice tone="negative" title={text.noTools}>
+      {text.noToolsBody}
+    </Notice>
+  );
+}
+
+function SettingsTrouble({ trouble, onClose }: { trouble: Problem; onClose: () => void }) {
+  const text = useText().problems;
+  return (
+    <Notice tone="warning" title={text[trouble.kind]} actions={<Button onClick={onClose}>{text.close}</Button>}>
+      {trouble.kind === "load" ? text.loadHint : text.saveHint} {trouble.detail}
+    </Notice>
+  );
+}
+
+function Frame({ route, children }: { route: Route; children: ReactNode }) {
+  const text = useText();
+  const kit = useUiText();
+  const [over, setOver] = useState(false);
+  const { run } = useDesk();
+  const project = "project" in route ? route.project : undefined;
+  const library = useRead((library) => library.read(), "library").value;
+  useLibraryEvent((event) => {
+    if (event.kind === "over") setOver(event.over);
+    if (event.kind !== "drop") return;
+    if (event.problem) void run(() => Promise.reject(problemOf(event.problem)));
+    else go({ page: "import", project });
+  });
+  const one = library?.projects.find((item) => item.id === project);
+  const folder = library?.folders.find((item) => item.id === one?.folder)?.name ?? text.nav.projects;
+  const where = {
+    home: () => text.nav.home,
+    projects: () => text.nav.projects,
+    import: () => (one ? `${folder} / ${one.name}` : text.importing.title),
+    project: () => (one ? `${folder} / ${one.name}` : text.nav.projects),
+    "project-settings": () => (one ? `${folder} / ${one.name}` : text.nav.projects),
+    settings: () => `${text.nav.settings} / ${text.sections[route.page === "settings" ? route.section : "general"]}`,
+  }[route.page]();
   return (
     <AppShell
-      nav={[{ id: "settings", label: text.nav.settings, icon: "gear", href: hrefOf("general") }]}
-      active="settings"
-      location={`${text.nav.settings} / ${text.sections[section]}`}
+      nav={[
+        { id: "home", label: text.nav.home, icon: "home", href: hrefOf({ page: "home" }) },
+        { id: "projects", label: text.nav.projects, icon: "folder", href: hrefOf({ page: "projects" }) },
+        {
+          id: "settings",
+          label: text.nav.settings,
+          icon: "gear",
+          href: hrefOf({ page: "settings", section: "general" }),
+        },
+      ]}
+      active={route.page === "settings" || route.page === "home" ? route.page : "projects"}
+      compact={project !== undefined}
+      location={where}
     >
-      {trouble && (
-        <Notice
-          tone="warning"
-          title={text.problems[trouble.kind]}
-          actions={<Button onClick={onClose}>{text.problems.close}</Button>}
-        >
-          {trouble.kind === "load" ? text.problems.loadHint : text.problems.saveHint} {trouble.detail}
-        </Notice>
+      {children}
+      {over && route.page !== "import" && (
+        <div className="over" aria-hidden="true">
+          <strong>{kit.dropToAdd}</strong>
+        </div>
       )}
-      <div className="settings">
-        <nav className="settings-nav" aria-label={text.sectionsLabel}>
-          {sections.map((id) => (
-            <a key={id} href={hrefOf(id)} aria-current={id === section ? "page" : undefined}>
-              {text.sections[id]}
-            </a>
-          ))}
-        </nav>
-        <div className="settings-body">{children}</div>
-      </div>
     </AppShell>
   );
 }

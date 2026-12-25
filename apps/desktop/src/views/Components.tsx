@@ -1,4 +1,4 @@
-import { fill, PageHeader, Panel } from "@cuebrook/ui";
+import { fill, Panel } from "@cuebrook/ui";
 import { examples } from "@cuebrook/ui/gallery";
 import { Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
@@ -8,10 +8,7 @@ export default function Components() {
   const text = useText();
   return (
     <>
-      <PageHeader
-        title={text.sections.components}
-        description={fill(text.components.description, { count: examples.length })}
-      />
+      <p className="quiet">{fill(text.components.description, { count: examples.length })}</p>
       {examples.map(({ name, summary, rules, Demo }) => (
         <Panel key={name} title={name}>
           <p lang="en">{summary}</p>

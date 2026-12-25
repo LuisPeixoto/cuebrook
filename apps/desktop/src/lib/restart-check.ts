@@ -9,24 +9,65 @@ function shown(): string {
   return `theme=${theme} text=${text} contrast=${contrast} motion=${motion} language=${document.documentElement.lang} notice=${notice}`;
 }
 
+async function until<T>(what: string, find: () => T | null | undefined | false): Promise<T> {
+  for (let tries = 0; tries < 1200; tries += 1) {
+    const found = find();
+    if (found) return found;
+    await pause(50);
+  }
+  throw new Error(`${what} did not appear: ${document.querySelector("main")?.innerText.slice(0, 600)}`);
+}
+const button = (kind: string) => document.querySelector<HTMLButtonElement>(`main .cb-button--${kind}:enabled`);
+const chips = (kind: string) => document.querySelectorAll(`main table .cb-chip--${kind}`).length;
+
+/** From the start screen to a project with everything ready, by the same buttons a person uses. */
+async function importAll(): Promise<string> {
+  (await until("the choice of files", () => location.hash.startsWith("#/home") && button("primary"))).click();
+  await until(
+    "the list of files",
+    () => document.querySelector("main table") && !document.querySelector(".cb-progress"),
+  );
+  const listed = document.querySelectorAll("main tbody tr").length;
+  (await until("the import", () => document.querySelector<HTMLButtonElement>("main .cb-button--full:enabled"))).click();
+  await until("the project", () => /^#\/project\/[^/]+$/.test(location.hash) && document.querySelector("main table"));
+  await until("the preparation", () => chips("positive") > 0 && chips("info") === 0);
+  return `listed=${listed} ${counted()}`;
+}
+
+/** What is there after the app was opened again. */
+async function openFirst(): Promise<string> {
+  (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
+  await until("the media", () => document.querySelector("main table") && chips("info") === 0);
+  await until("the pictures", () => document.querySelector("main .cb-picture img"));
+  await until("the waveform", () => document.querySelector("main .cb-wave"));
+  return counted();
+}
+const counted = () =>
+  `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
+
 /** Uses the controls of the settings, so the way from a click to the disk is the real one. */
 export async function restartCheck(backend: Backend, task: string): Promise<void> {
   let passed = true;
+  let extra = "";
   try {
     for (let tries = 0; tries < 200 && !document.documentElement.dataset.ready; tries += 1) await pause(50);
     if (task === "choose") {
+      location.hash = "#/settings/general";
+      await until("the themes", () => document.querySelector(".themes input"));
       const themes = document.querySelectorAll<HTMLInputElement>(".themes input");
       const languages = document.querySelector<HTMLSelectElement>("select");
-      if (!themes[2] || !languages) throw new Error("The controls are not on screen.");
-      themes[2].click();
+      if (!themes[1] || !languages) throw new Error("The controls are not on screen.");
+      themes[1].click();
       await pause(200);
       languages.value = "en";
       languages.dispatchEvent(new Event("change", { bubbles: true }));
       await pause(800);
     }
+    if (task === "import") extra = await importAll();
+    if (task === "library") extra = await openFirst();
   } catch (error) {
     passed = false;
-    console.error(error);
+    extra = error instanceof Error ? (error.stack ?? error.message) : String(error);
   }
-  await backend.finishSelfCheck(passed, `${shown()}\n`);
+  await backend.finishSelfCheck(passed, `${extra || shown()}\n`);
 }

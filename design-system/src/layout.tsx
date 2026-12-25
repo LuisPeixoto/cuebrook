@@ -199,15 +199,26 @@ export interface DataTableProps<T> {
   onSelect?: (key: string) => void;
   dense?: boolean;
   empty?: ReactNode;
+  /** The width, in px, where every column still fits. In less than that the table scrolls. */ minWidth?: number;
 }
-export function DataTable<T>({ caption, columns, rows, rowKey, selected, onSelect, dense, empty }: DataTableProps<T>) {
+export function DataTable<T>({
+  caption,
+  columns,
+  rows,
+  rowKey,
+  selected,
+  onSelect,
+  dense,
+  empty,
+  minWidth,
+}: DataTableProps<T>) {
   const text = useUiText();
   const [s, setS] = useState<{ id: string; down: boolean } | null>(null);
   const by = s && columns.find((c) => c.id === s.id)?.sort;
   const list = by ? [...rows].sort((a, b) => (s.down ? -by(a, b) : by(a, b))) : rows;
   return (
     <div className={cx("cb-table", dense && "cb-table--dense")} tabIndex={0} role="region" aria-label={caption}>
-      <table>
+      <table style={{ minWidth }}>
         <caption className="cb-hidden">{caption}</caption>
         <thead>
           <tr>

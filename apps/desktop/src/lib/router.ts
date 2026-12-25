@@ -1,18 +1,51 @@
 import { useSyncExternalStore } from "react";
 
-export const sections = ["general", "components", "about"] as const;
+export const sections = ["general", "privacy", "diagnostics", "components", "about"] as const;
 export type Section = (typeof sections)[number];
+
+export type Place =
+  | { page: "home" }
+  | { page: "projects" }
+  | { page: "import"; project?: string }
+  | { page: "project"; project: string }
+  | { page: "project-settings"; project: string }
+  | { page: "settings"; section: Section };
+export type Route = Place & { query: URLSearchParams };
 
 const listen = (changed: () => void) => {
   addEventListener("hashchange", changed);
   return () => removeEventListener("hashchange", changed);
 };
 /** The address after `#`, such as `/settings/general?theme=dark`. */
-export const useRoute = () => useSyncExternalStore(listen, () => location.hash.slice(1));
+export const useAddress = () => useSyncExternalStore(listen, () => location.hash.slice(1));
 
-export function parseRoute(route: string): { section: Section; query: URLSearchParams } {
-  const [path, query] = route.split("?");
-  const name = path.split("/")[2] as Section;
-  return { section: sections.includes(name) ? name : "general", query: new URLSearchParams(query) };
+export function parseRoute(address: string): Route {
+  const [path, rest] = address.split("?");
+  const [, page, second, third] = path.split("/");
+  const query = new URLSearchParams(rest);
+  if (page === "settings") {
+    return { page, section: sections.includes(second as Section) ? (second as Section) : "general", query };
+  }
+  if (page === "projects" || page === "import") return { page, query };
+  if (page === "project" && second) {
+    if (third === "import") return { page: "import", project: second, query };
+    return { page: third === "settings" ? "project-settings" : "project", project: second, query };
+  }
+  return { page: "home", query };
 }
-export const hrefOf = (section: Section) => `#/settings/${section}`;
+
+export function hrefOf(place: Place, query: Record<string, string> = {}): string {
+  const path = {
+    home: () => "/home",
+    projects: () => "/projects",
+    import: () => ("project" in place && place.project ? `/project/${place.project}/import` : "/import"),
+    project: () => `/project/${"project" in place && place.project}`,
+    "project-settings": () => `/project/${"project" in place && place.project}/settings`,
+    settings: () => `/settings/${"section" in place && place.section}`,
+  }[place.page]();
+  const rest = new URLSearchParams(query).toString();
+  return `#${path}${rest && `?${rest}`}`;
+}
+export const go = (place: Place, query?: Record<string, string>) => {
+  location.hash = hrefOf(place, query);
+};

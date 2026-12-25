@@ -1,7 +1,7 @@
 // The interface without a mouse and without eyes: the rules of WCAG 2.2 AA in every view, and the paths of the keyboard.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { open, sections, start } from "./browser.mjs";
+import { open, pages, project, start, withQuery } from "./browser.mjs";
 
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const { browser, address, stop } = await start();
@@ -134,11 +134,102 @@ const paths = {
     }
     return null;
   },
+  async "a project is created, renamed, moved to a folder and to the bin with the keyboard alone"() {
+    const page = await open(browser, address, "/projects?theme=light");
+    const type = async (text) => {
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type(text);
+    };
+    await page.getByRole("button", { name: "Novo projeto" }).focus();
+    await page.keyboard.press("Enter");
+    await type("Filme novo");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Este projeto ainda não tem mídia" }).waitFor();
+    await page.goBack();
+    /** Opens the menu of the project and goes down to an action. */
+    const act = async (name, action) => {
+      const button = page.getByRole("button", { name: `Ações de ${name}` });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      for (let i = 0; i < 9; i += 1) {
+        const on = await page.evaluate(() => document.activeElement?.textContent);
+        if (on === action) return page.keyboard.press("Enter");
+        await page.keyboard.press("ArrowDown");
+      }
+      throw new Error(`"${action}" was not reached`);
+    };
+    await act("Filme novo", "Renomear");
+    await type("Filme pronto");
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Filme pronto" }).waitFor();
+    await act("Filme pronto", "Mover para pasta");
+    await page.getByRole("dialog").getByRole("combobox").selectOption({ label: "Pessoal" });
+    await page.getByRole("dialog").getByRole("button", { name: "Mover para pasta" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Pessoal 1" }).waitFor();
+    await act("Filme pronto", "Mover para a lixeira");
+    await page.getByRole("link", { name: "Lixeira 2" }).waitFor();
+    return (await page.getByRole("link", { name: "Filme pronto" }).count()) ? "it is still in the list" : null;
+  },
+  async "Escape closes the menu of a row and gives the focus back"() {
+    const page = await open(browser, address, "/projects?theme=light");
+    const button = page.getByRole("button", { name: "Ações de Podcast Margem" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    if (
+      !(await page
+        .getByRole("menuitem")
+        .first()
+        .evaluate((e) => e === document.activeElement))
+    )
+      return "the first action has no focus";
+    await page.keyboard.press("Escape");
+    if (await page.getByRole("menu").count()) return "the menu stayed";
+    return (await button.evaluate((e) => e === document.activeElement)) ? null : "the focus was lost";
+  },
+  async "a lost file says what to do"() {
+    const page = await open(browser, address, `/project/${project}?theme=light`);
+    await page.getByRole("button", { name: /^Reunião de pauta/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "Não encontramos “Reunião de pauta”" }).waitFor();
+    await page.getByRole("button", { name: "Procurar arquivo" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    return (await page.getByText("Arquivo não encontrado").count()) ? "it is still lost" : null;
+  },
+  async "files are chosen, one is left out, and the rest enters the project"() {
+    const page = await open(browser, address, `/project/${project}/import?theme=light`);
+    await page.getByRole("checkbox", { name: "Imagens drone.ts" }).focus();
+    await page.keyboard.press("Space");
+    if (!(await page.getByRole("checkbox", { name: "Depoimento_final.mov" }).isDisabled()))
+      return "a damaged file enters";
+    await page.getByRole("button", { name: "Importar 3 arquivos" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText("12 mídias").waitFor();
+    return null;
+  },
+  async "a project is dragged to a folder"() {
+    const page = await open(browser, address, "/projects?theme=light");
+    const from = await page.getByRole("link", { name: "Podcast Margem" }).boundingBox();
+    const to = await page.getByRole("link", { name: /^Pessoal/ }).boundingBox();
+    await page.mouse.move(from.x + 10, from.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 40, to.y + 12, { steps: 6 });
+    await page.mouse.up();
+    await page.getByRole("link", { name: "Pessoal 1" }).waitFor();
+    return (await page.evaluate(() => location.hash)).startsWith("#/projects") ? null : "the drag opened the project";
+  },
 };
 
 try {
-  const routes = sections.flatMap((section) => variants.map((variant) => `/settings/${section}?${variant}`));
-  await Promise.all(routes.map(rules));
+  const routes = pages.flatMap((page) => variants.map((variant) => withQuery(page, variant)));
+  // Some at a time: a page for each view at once is more than a small computer can draw.
+  const left = [...routes];
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (let next; (next = left.shift());) await rules(next);
+    }),
+  );
   await Promise.all(
     Object.entries(paths).map(async ([name, run]) => {
       const problem = await run().catch((error) => error.message.split("\n")[0]);
