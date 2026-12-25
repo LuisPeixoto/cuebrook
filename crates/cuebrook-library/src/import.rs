@@ -8,7 +8,7 @@ use cuebrook_media::{Damage, Examined, Tools, scan};
 use cuebrook_storage::NewMedia;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Library, Problem, Result, lock};
+use crate::{Event, Library, Note, Problem, Result, lock};
 
 /// More files than anyone looks at in a list. The interface says that the list was cut.
 const MOST_FILES: usize = 5_000;
@@ -115,6 +115,7 @@ impl Library {
             picks.iter().map(|pick| import.accepted(*pick)).collect::<Result<Vec<_>>>()?
         };
         let ids = self.change(|store, now| store.add_media(project, &files, now))?;
+        self.journal.write(Note::Imported { files: ids.len() });
         self.cancel_import();
         self.worker.wake();
         Ok(ids)

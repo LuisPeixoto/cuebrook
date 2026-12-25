@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use cuebrook_core::{Folder, FolderId, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
-use cuebrook_library::{Event, ImportView, Library, Pick, Problem, ProjectView, Result};
+use cuebrook_library::{Event, Health, ImportView, Journal, Library, Line, Note, Pick, Problem, ProjectView, Result};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, ProjectEdit, ProjectSummary, Store};
 use serde::Serialize;
@@ -18,25 +18,42 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use crate::settings;
 
 /// The library, or why there is none. The app opens either way: the interface shows what can be done about it.
-pub struct Shelf(RwLock<Result<Arc<Library>>>);
+pub struct Shelf {
+    library: RwLock<Result<Arc<Library>>>,
+    journal: Arc<Journal>,
+}
 
 impl Shelf {
     fn get(&self) -> Result<Arc<Library>> {
-        self.0.read().unwrap_or_else(PoisonError::into_inner).clone()
+        self.library.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
 type Desk<'a> = State<'a, Shelf>;
 
 pub fn open_library<R: Runtime>(app: &AppHandle<R>) {
-    app.manage(Shelf(RwLock::new(open(app))));
+    // Without a folder for the data there is no library either, and the log goes nowhere.
+    let dir = settings::data_dir().unwrap_or_else(|| std::env::temp_dir().join("Cuebrook"));
+    let journal = Arc::new(Journal::open(&dir, env!("CARGO_PKG_VERSION")));
+    app.manage(Shelf { library: RwLock::new(open(app, &journal)), journal });
 }
 
-fn open<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Library>> {
+/// Stops what is being prepared and writes the last line of the log. It continues at the next opening.
+pub fn close_library<R: Runtime>(app: &AppHandle<R>) {
+    let shelf = app.state::<Shelf>();
+    *shelf.library.write().unwrap_or_else(PoisonError::into_inner) = Err(Problem::Cancelled);
+    shelf.journal.write(Note::Closed);
+}
+
+fn open<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Result<Arc<Library>> {
     let dir = settings::data_dir().ok_or(Problem::NoPermission)?;
     let app = app.clone();
     let tell = move |event: Event| drop(app.emit("cuebrook", event));
-    Library::open(&dir, Tools::beside_the_app().ok(), tell).map(Arc::new)
+    let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(Arc::new);
+    if let Err(problem) = &library {
+        journal.write(Note::LibraryProblem { code: problem.code() });
+    }
+    library
 }
 
 #[derive(Serialize)]
@@ -62,14 +79,15 @@ pub fn library_state(shelf: Desk) -> LibraryState {
 /// Puts the newest copy in the place of a library that does not open. One that opens is never replaced.
 #[tauri::command(async)]
 pub fn restore_backup<R: Runtime>(app: AppHandle<R>, shelf: Desk) -> Result<()> {
-    let mut place = shelf.0.write().unwrap_or_else(PoisonError::into_inner);
+    let mut place = shelf.library.write().unwrap_or_else(PoisonError::into_inner);
     if !matches!(*place, Err(Problem::LibraryDamaged)) {
         return Err(Problem::NotFound);
     }
     let dir = settings::data_dir().ok_or(Problem::NoPermission)?;
     let newest = Store::backups(&dir)?.into_iter().next().ok_or(Problem::NotFound)?;
     drop(Store::restore(&dir, &newest)?);
-    *place = open(&app);
+    shelf.journal.write(Note::Restored);
+    *place = open(&app, &shelf.journal);
     place.as_ref().map(|_| ()).map_err(Clone::clone)
 }
 
@@ -261,6 +279,64 @@ pub fn read_picture(shelf: Desk, id: MediaId) -> Result<Option<String>> {
 #[tauri::command(async)]
 pub fn read_cover(shelf: Desk, id: ProjectId) -> Result<Option<String>> {
     Ok(data_url(shelf.get()?.cover(id)?))
+}
+
+#[tauri::command(async)]
+pub fn read_health(shelf: Desk) -> Result<Health> {
+    shelf.get()?.health()
+}
+
+/// The log answers even when the library did not open: that is when it matters most.
+#[tauri::command(async)]
+pub fn read_log(shelf: Desk) -> Vec<Line> {
+    shelf.journal.read(500)
+}
+
+#[tauri::command(async)]
+pub fn check_library(shelf: Desk) -> Result<usize> {
+    shelf.get()?.check()
+}
+
+#[tauri::command(async)]
+pub fn read_report(shelf: Desk) -> Result<String> {
+    shelf.get()?.report()
+}
+
+/// Saves what the user has just read, where the user says. Nothing is sent to anyone.
+#[tauri::command(async)]
+pub fn save_report<R: Runtime>(app: AppHandle<R>, shelf: Desk, title: String) -> Result<bool> {
+    let report = shelf.get()?.report()?;
+    let dialog = app.dialog().file().set_title(title).set_file_name("cuebrook-report.txt");
+    let Some(path) = dialog.blocking_save_file().and_then(|path| path.into_path().ok()) else { return Ok(false) };
+    std::fs::write(path, report)?;
+    Ok(true)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OwnFolder {
+    Home,
+    Logs,
+}
+
+/// Shows one of the folders of the app in the file manager. The interface says which, never a path.
+#[tauri::command(async)]
+pub fn open_folder(shelf: Desk, folder: OwnFolder) -> Result<()> {
+    let path = match folder {
+        OwnFolder::Home => settings::data_dir().ok_or(Problem::NoPermission)?,
+        OwnFolder::Logs => shelf.journal.dir().to_owned(),
+    };
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut shown = std::process::Command::new(program).arg(path).spawn()?;
+    // Someone has to read how it ended, or a finished process stays in the list of the system.
+    std::thread::spawn(move || shown.wait());
+    Ok(())
 }
 
 /// Files are over the window, or left it. Only that is told, never which files.

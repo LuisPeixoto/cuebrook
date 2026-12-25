@@ -17,6 +17,7 @@ pub use media::{MediaEntry, NewMedia, StoredTrack};
 pub struct Store {
     connection: Connection,
     path: PathBuf,
+    found: u32,
 }
 
 impl Store {
@@ -29,15 +30,20 @@ impl Store {
         let mut connection = Connection::open(&path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
-        schema::bring_up_to_date(&mut connection, &path)?;
+        let found = schema::bring_up_to_date(&mut connection, &path)?;
         // Only after the version is known to be ours: these two write to the file.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
-        Ok(Self { connection, path })
+        Ok(Self { connection, path, found })
     }
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The version the file had before it was opened, or zero when it was created now.
+    pub fn found_version(&self) -> u32 {
+        self.found
     }
 
     pub fn version(&self) -> Result<u32> {

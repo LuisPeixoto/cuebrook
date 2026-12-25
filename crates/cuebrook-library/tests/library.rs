@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use cuebrook_core::{Check, Millis, Name, Preparation, ProjectId};
-use cuebrook_library::{Event, ImportView, Library, Pick, Problem, Source};
+use cuebrook_library::{Event, ImportView, Journal, Library, Pick, Problem, Source};
 use cuebrook_media::Tools;
 use cuebrook_storage::NewProject;
 use tempfile::TempDir;
@@ -26,9 +27,14 @@ fn tools() -> Tools {
     Tools::inside(&dir, &found.expect("run tools/build-ffmpeg.sh before the tests")).unwrap()
 }
 
+fn journal(home: &TempDir) -> Arc<Journal> {
+    Arc::new(Journal::open(home.path(), "test"))
+}
+
 fn open(home: &TempDir) -> (Library, Receiver<Event>) {
     let (send, events) = channel();
-    let library = Library::open(home.path(), Some(tools()), move |event| drop(send.send(event))).unwrap();
+    let library =
+        Library::open(home.path(), Some(tools()), journal(home), move |event| drop(send.send(event))).unwrap();
     (library, events)
 }
 
@@ -199,9 +205,48 @@ fn lost_working_files_are_made_again_and_nobody_s_are_swept() {
 fn only_one_app_opens_the_library() {
     let home = tempfile::tempdir().unwrap();
     let (first, _events) = open(&home);
-    assert_eq!(Library::open(home.path(), None, |_| {}).err(), Some(Problem::AlreadyOpen));
+    assert_eq!(Library::open(home.path(), None, journal(&home), |_| {}).err(), Some(Problem::AlreadyOpen));
     drop(first);
-    let second = Library::open(home.path(), None, |_| {}).unwrap();
+    let second = Library::open(home.path(), None, journal(&home), |_| {}).unwrap();
     assert!(!second.has_tools());
     assert_eq!(second.start_import(vec![fixtures()], true), Err(Problem::ToolsMissing));
+}
+
+#[test]
+fn the_log_and_the_report_say_nothing_about_the_user() {
+    let (home, files) = (tempfile::tempdir().unwrap(), copy_of_fixtures());
+    let secret = files.path().join("Segredo da Helena");
+    fs::create_dir(&secret).unwrap();
+    let source = secret.join("Depoimento sigiloso.mp4");
+    fs::copy(fixtures().join("clip.mp4"), &source).unwrap();
+    let (library, _events) = open(&home);
+    let id = project(&library, "Projeto sigiloso");
+    let view = import(&library, vec![source.clone()]);
+    let media = library.accept_import(id, &acceptable(&view)).unwrap()[0];
+    wait("the preparation", || all_done(&library, id).then_some(()));
+    // A failure too, because errors are where a path would leak.
+    fs::remove_file(&source).unwrap();
+    library.prepare_again(media).unwrap();
+    wait("the failure", || {
+        (library.store().one_media(media).unwrap().media.preparation == Preparation::Failed).then_some(())
+    });
+    assert_eq!(library.check().unwrap(), 0);
+    let report = library.report().unwrap();
+    for word in ["prepared", "not-prepared", "imported", "checked-library", "opened"] {
+        assert!(report.contains(&format!("\"note\":\"{word}\"")), "{word} is missing from {report}");
+    }
+    let logs: String = fs::read_dir(home.path().join("logs"))
+        .unwrap()
+        .flatten()
+        .map(|entry| fs::read_to_string(entry.path()).unwrap())
+        .collect();
+    let user = home.path().to_string_lossy().into_owned();
+    for text in [&report, &logs] {
+        for private in ["Segredo", "sigiloso", "Helena", "clip", ".mp4", user.as_str()] {
+            assert!(!text.contains(private), "{private} is in {text}");
+        }
+    }
+    let health = library.health().unwrap();
+    assert_eq!(health.folders, [secret.to_string_lossy()]);
+    assert_eq!((health.projects, health.media, health.has_tools), (1, 1, true));
 }
