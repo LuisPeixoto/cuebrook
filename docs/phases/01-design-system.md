@@ -1,5 +1,8 @@
 # Phase 1: Design system (v0.1.0)
 
+**Finished on 2026-12-25.** What stayed open: the picture of the states waits for approval ([#15](https://github.com/LuisPeixoto/cuebrook/issues/15)), and
+nobody who uses a screen reader every day has tried it ([#14](https://github.com/LuisPeixoto/cuebrook/issues/14)).
+
 **Goal.** Every screen of the product is built from one kit, and the kit exists before the first feature. The app opens on the three systems, changes theme, scale, contrast, motion and language, and remembers it.
 
 **Depends on.** Nothing.
@@ -64,17 +67,17 @@
 
 ## Branches, in order
 
-1. `docs/project-setup`
+1. `docs/project-setup`, `docs/design-reference`, `docs/roadmap`, `chore/workspace`
 2. `ci/workflows`
 3. `feat/design-system`
-4. `feat/text-catalogues`
+4. `feat/text-catalogues`, merged with the kit and the shell
 5. `feat/desktop-shell`
-6. `feat/appearance-settings`
-7. `test/self-check`
+6. `feat/appearance-settings`, merged with the shell
+7. `test/self-check`, merged with the shell
 8. `test/access`: axe on every component, in both themes, and a run with the keyboard alone
-9. `test/likeness`: the kit beside the reference, with the differences accepted by name
+9. `test/likeness`, merged with `test/access`: the kit beside the reference, with the differences accepted by name
 10. `design/states`: hover, focus, loading, empty, error and disabled states of each component, drawn and approved
-11. `docs/screenshots-0.1.0`
+11. `ci/installers` and `docs/screenshots-0.1.0`
 12. `release/0.1.0`
 
 ## Windows, macOS and Linux
