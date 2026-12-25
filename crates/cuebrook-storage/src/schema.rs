@@ -63,7 +63,7 @@ fn back_up(connection: &Connection, path: &Path, version: u32) -> Result<()> {
     if fresh.exists() {
         fs::remove_file(&fresh)?;
     }
-    connection.backup("main", &fresh, None)?;
+    connection.backup("main", &fresh, None::<fn(rusqlite::backup::Progress)>)?;
     fs::rename(&fresh, &ready)?;
     for old in backups(path)?.iter().skip(BACKUPS_KEPT) {
         fs::remove_file(old)?;
