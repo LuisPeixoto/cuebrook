@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+*.woff2 binary
+*.icns binary
+*.ico binary
+design/screens/*.html linguist-documentation
