@@ -68,7 +68,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "library") extra = await openFirst();
   } catch (error) {
     passed = false;
-    extra = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    extra = error instanceof Error ? `${error.message}\n${error.stack}` : String(error);
   }
   await backend.finishSelfCheck(passed, `${extra || shown()}\n`);
 }

@@ -172,7 +172,7 @@ export interface Library {
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
 
-const core: Library = {
+const core: Omit<Library, "listen"> = {
   state: () => invoke("library_state"),
   restoreBackup: () => invoke("restore_backup"),
   read: () => invoke("read_library"),
@@ -209,19 +209,30 @@ const core: Library = {
   readReport: () => invoke("read_report"),
   saveReport: (title) => invoke("save_report", { title }),
   openFolder: (folder) => invoke("open_folder", { folder }),
-  listen(hear) {
-    const ends = [
-      listenToCore<LibraryEvent>("cuebrook", (event) => hear(event.payload)),
-      listenToCore<boolean>("cuebrook-drag", (event) => hear({ kind: "over", over: event.payload })),
-      listenToCore<Problem | null>("cuebrook-drop", (event) => hear({ kind: "drop", problem: event.payload })),
-    ];
-    return () => ends.forEach((end) => void end.then((stop) => stop()));
-  },
 };
+
+type Subscribe = <T>(name: string, hear: (event: { payload: T }) => void) => Promise<unknown>;
+/**
+ * Hears the core from before the first screen until the app closes, and passes on to who is on screen. Asking the core to be heard
+ * takes a moment: a screen that asked by itself could read, miss the last event during that moment, and wait for ever.
+ */
+export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]> {
+  const ears = new Set<(event: LibraryEvent) => void>();
+  const tell = (event: LibraryEvent) => [...ears].forEach((hear) => hear(event));
+  await Promise.all([
+    subscribe<LibraryEvent>("cuebrook", (event) => tell(event.payload)),
+    subscribe<boolean>("cuebrook-drag", (event) => tell({ kind: "over", over: event.payload })),
+    subscribe<Problem | null>("cuebrook-drop", (event) => tell({ kind: "drop", problem: event.payload })),
+  ]);
+  return (hear) => {
+    ears.add(hear);
+    return () => ears.delete(hear);
+  };
+}
 
 /** A browser and the frames of the checks have no core. An example library answers there, and is not loaded by the app. */
 export async function openLibrary(query: URLSearchParams): Promise<Library> {
-  if (isApp) return core;
+  if (isApp) return { ...core, listen: await hearCore(listenToCore) };
   const { sampleLibrary } = await import("./sample.ts");
   return sampleLibrary(query.has("empty"), query.get("trouble"));
 }
