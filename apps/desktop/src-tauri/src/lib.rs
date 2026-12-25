@@ -16,8 +16,8 @@ fn save_settings(text: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn self_check_wanted() -> bool {
-    self_check::report_file().is_some()
+fn self_check_task() -> Option<String> {
+    self_check::task()
 }
 
 #[tauri::command]
@@ -28,7 +28,7 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 /// Opens the app and returns when its window closes.
 pub fn run() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_settings, save_settings, self_check_wanted, finish_self_check])
+        .invoke_handler(tauri::generate_handler![load_settings, save_settings, self_check_task, finish_self_check])
         .setup(|app| {
             self_check::watch(app.handle());
             Ok(())
