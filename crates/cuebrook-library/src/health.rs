@@ -21,6 +21,9 @@ pub struct Health {
     /// Bytes of the database, of the working files, of the copies made before migrations and of the log.
     pub database: u64,
     pub working: u64,
+    pub models: u64,
+    /// Sound of the tasks that run. Each one removes its own, and what a crash leaves goes away at the next opening.
+    pub temporary: u64,
     pub backups: u64,
     pub logs: u64,
     pub home: PathBuf,
@@ -47,6 +50,8 @@ impl Library {
             media: paths.len(),
             database: size("library.db") + size("library.db-wal") + size("library.db-shm"),
             working: size_of(&self.dir.join("projects")),
+            models: size_of(&self.dir.join("models")),
+            temporary: size_of(&self.dir.join("temporary")),
             backups: size_of(&self.dir.join("backups")),
             logs: size_of(self.journal.dir()),
             home: self.dir.clone(),

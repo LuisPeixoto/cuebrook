@@ -26,7 +26,7 @@ use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
 
-pub use acceleration::{Acceleration, AccelerationView, Proof, Trial};
+pub use acceleration::{Acceleration, AccelerationView, Measure, Proof, Trial};
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use hardware::{Hardware, hardware};

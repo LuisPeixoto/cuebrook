@@ -9,7 +9,7 @@ use cuebrook_engine::Worker;
 use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue};
 use serde::Serialize;
 
-use crate::acceleration::{Acceleration, Trial};
+use crate::acceleration::{Acceleration, Measure, Trial};
 use crate::hardware::{Hardware, hardware};
 use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
 
@@ -274,6 +274,14 @@ impl Local {
         let file = self.models.file(model)?;
         let engine = self.acceleration.engine(self.sure()?, model, &file);
         self.acceleration.listen(engine.as_ref(), &file, Duration::from_secs(10 * 60))
+    }
+}
+
+impl Local {
+    /// Measures a model with the sample, and keeps the numbers.
+    pub fn measure(&self, model: &str) -> Result<Measure> {
+        let trial = self.try_sample(model)?;
+        self.acceleration.note(model, &trial)
     }
 }
 
