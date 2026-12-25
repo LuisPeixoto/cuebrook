@@ -1,0 +1,74 @@
+name: Release
+
+# A tag such as `v0.1.0` builds the installers of the three systems and leaves them in a draft release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_INCREMENTAL: 0
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  installers:
+    name: Installers (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS with Apple silicon, os: macos-latest, target: aarch64-apple-darwin, args: --target aarch64-apple-darwin }
+          - { name: macOS with Intel, os: macos-latest, target: x86_64-apple-darwin, args: --target x86_64-apple-darwin }
+          - { name: Linux, os: ubuntu-22.04, target: "", args: "" }
+          - { name: Windows, os: windows-latest, target: "", args: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag is the version of the project
+        shell: bash
+        working-directory: apps/desktop
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Install the packages Tauri needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - name: Install the packages of the interface
+        run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: Cuebrook ${{ github.ref_name }}
+          releaseBody: See the [changelog](https://github.com/LuisPeixoto/cuebrook/blob/main/CHANGELOG.md).
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  checksums:
+    name: Checksums
+    needs: installers
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write SHA256SUMS for every file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir files
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir files
+          (cd files && rm -f SHA256SUMS && sha256sum * > ../SHA256SUMS)
+          gh release upload "$TAG" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
