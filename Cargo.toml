@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 cuebrook-core = { path = "crates/cuebrook-core" }
+cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
 dirs = "6"
