@@ -397,6 +397,9 @@ export const en: Messages = {
     doneBody: "{name}, {duration}.",
     failedBody: "{name}: {problem}",
     saved: "What was ready is kept.",
+    fell: "The video card stopped in the middle",
+    fellBody:
+      "{device} stopped with the model {model}. The processor went on from the same point, and does the next ones.",
     open: "Open",
     details: "Details",
     empty: "No notifications",
@@ -576,6 +579,8 @@ export const en: Messages = {
     noCardHint: "Cuebrook found no card it can use. Everything runs on the processor.",
     fallback: "If the card fails in the middle, the processor goes on from where it stopped.",
     limits: "Limits",
+    tasks: "Transcriptions at once",
+    tasksHint: "Each one loads the model in memory. On the processor, one at a time usually ends everything sooner.",
     taskCores: "Cores for a transcription",
     ownCores: "Choose how many cores to use",
     ownCoresHint:
@@ -589,7 +594,7 @@ export const en: Messages = {
     result: "Result",
     seconds: "{time} s",
     unfinished: "Did not finish",
-    results: { used: "Uses the card", wrong: "Wrong text", slow: "Slower" },
+    results: { used: "Uses the card", wrong: "Wrong text", slow: "Slower", fell: "Stopped in the middle" },
     none: "No model was tried on the card yet.",
     again: "Try again",
     forgotten: "Each model will be tried again at the next transcription.",

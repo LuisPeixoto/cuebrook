@@ -51,6 +51,9 @@ pub struct Proof {
     pub device: String,
     pub model: String,
     pub right: bool,
+    /// When it gave up in the middle of a task. The processor finished it, and does the next ones.
+    #[serde(default)]
+    pub fell: Option<Moment>,
     /// Milliseconds for the sample. Without a time, the card did not finish.
     pub card: Option<u64>,
     pub processor: u64,
@@ -59,7 +62,7 @@ pub struct Proof {
 impl Proof {
     /// Right, and worth it.
     pub fn trusted(&self) -> bool {
-        self.right && self.card.is_some_and(|card| card < self.processor)
+        self.right && self.fell.is_none() && self.card.is_some_and(|card| card < self.processor)
     }
 }
 
@@ -69,13 +72,14 @@ struct Kept {
     allowed: bool,
     /// What the user allows a task to take. None follows the computer.
     cores: Option<usize>,
+    tasks: usize,
     proofs: BTreeMap<String, Proof>,
     measures: BTreeMap<String, Measure>,
 }
 
 impl Default for Kept {
     fn default() -> Self {
-        Self { allowed: true, cores: None, proofs: BTreeMap::new(), measures: BTreeMap::new() }
+        Self { allowed: true, cores: None, tasks: 1, proofs: BTreeMap::new(), measures: BTreeMap::new() }
     }
 }
 
@@ -87,6 +91,9 @@ pub struct AccelerationView {
     /// What a task takes when nobody chooses, and the most it can.
     pub automatic_cores: usize,
     pub most_cores: usize,
+    /// How many transcriptions run at once, and the most that can.
+    pub tasks: usize,
+    pub most_tasks: usize,
     pub device: Option<Device>,
     pub proofs: Vec<Proof>,
     pub measures: Vec<Measure>,
@@ -105,6 +112,9 @@ pub struct Acceleration {
     device: OnceLock<Option<Device>>,
     journal: Arc<Journal>,
 }
+
+/// Each one has the whole model in memory. One is the best for the processor: two share the same cores, and none ends sooner.
+pub const MOST_TASKS: usize = 4;
 
 /// Another version of the app has another engine, and is proved again.
 fn proof_key(device: &Device, model: &str) -> String {
@@ -157,6 +167,8 @@ impl Acceleration {
             cores: kept.cores,
             automatic_cores: threads_for(hardware().cores, 1),
             most_cores: most_cores(),
+            tasks: kept.tasks.clamp(1, MOST_TASKS),
+            most_tasks: MOST_TASKS,
             device: self.device(),
             proofs: kept.proofs.into_values().collect(),
             measures: kept.measures.into_values().collect(),
@@ -166,6 +178,15 @@ impl Acceleration {
     /// It counts from the next task: the one that runs goes on as it started.
     pub fn set(&self, allowed: bool, cores: Option<usize>) -> Result<()> {
         self.change(|kept| (kept.allowed, kept.cores) = (allowed, cores.map(|cores| cores.clamp(1, most_cores()))))
+    }
+
+    /// It counts from the next task. The ones that run go on.
+    pub fn set_tasks(&self, tasks: usize) -> Result<()> {
+        self.change(|kept| kept.tasks = tasks.clamp(1, MOST_TASKS))
+    }
+
+    pub(crate) fn tasks(&self) -> usize {
+        lock(&self.kept).tasks.clamp(1, MOST_TASKS)
     }
 
     /// The cores of a task: what the user allows, or what is best here.
@@ -278,7 +299,7 @@ impl Acceleration {
             this.journal.write(Note::CardFell);
             let _ = this.change(|kept| {
                 if let Some(proof) = kept.proofs.get_mut(&key) {
-                    proof.right = false;
+                    proof.fell = Some(now());
                 }
             });
         };
@@ -293,6 +314,7 @@ impl Acceleration {
         let proof = Proof {
             device: device.name.clone(),
             model: name.to_owned(),
+            fell: None,
             right: card.as_ref().is_some_and(|trial| trial.right),
             card: card.map(|trial| trial.took),
             processor,
@@ -308,8 +330,10 @@ mod tests {
 
     #[test]
     fn only_a_card_that_is_right_and_faster_is_trusted() {
-        let proof = |right, card| Proof { device: "a".into(), model: "b".into(), right, card, processor: 1_000 };
+        let proof =
+            |right, card| Proof { device: "a".into(), model: "b".into(), right, fell: None, card, processor: 1_000 };
         assert!(proof(true, Some(400)).trusted());
+        assert!(!Proof { fell: Some(Moment(1)), ..proof(true, Some(400)) }.trusted(), "it fell once");
         for bad in [proof(false, Some(400)), proof(true, Some(1_500)), proof(true, None)] {
             assert!(!bad.trusted(), "{bad:?}");
         }
@@ -323,7 +347,9 @@ mod tests {
             Acceleration::new(dir.path(), None, PathBuf::new(), PathBuf::new(), journal)
         };
         assert!(open().view().allowed && open().view().device.is_none());
-        assert_eq!(open().threads(3), 3);
+        assert_eq!((open().threads(3), open().tasks()), (3, 1));
+        open().set_tasks(90).unwrap();
+        assert_eq!(open().tasks(), MOST_TASKS);
         open().set(false, Some(1)).unwrap();
         assert!(!open().view().allowed);
         assert_eq!(open().threads(3), 1);

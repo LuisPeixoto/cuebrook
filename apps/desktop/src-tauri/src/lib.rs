@@ -89,6 +89,7 @@ pub fn run() {
             speech::measure_model,
             speech::read_acceleration,
             speech::set_acceleration,
+            speech::set_tasks,
             speech::forget_proofs,
             speech::read_models,
             speech::download_model,

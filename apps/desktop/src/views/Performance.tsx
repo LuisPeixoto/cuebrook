@@ -1,4 +1,4 @@
-import { Button, Chip, DataTable, fill, KeyValues, Panel, RadioCards, Slider, Toggle } from "@cuebrook/ui";
+import { Button, Chip, DataTable, fill, KeyValues, Panel, RadioCards, Select, Slider, Toggle } from "@cuebrook/ui";
 import { useRef, useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
@@ -32,6 +32,7 @@ export function Performance() {
   const cores = moving ?? value.cores ?? value.automaticCores;
   const time = (milliseconds: number) => fill(t.seconds, { time: words.number(milliseconds / 1000, 1) });
   const resultOf = (proof: Proof) => {
+    if (proof.fell) return "fell";
     if (!proof.right) return "wrong";
     return proof.card !== null && proof.card < proof.processor ? "used" : "slow";
   };
@@ -73,6 +74,20 @@ export function Performance() {
           )}
         </Panel>
         <Panel title={t.limits}>
+          <Select
+            label={t.tasks}
+            hint={t.tasksHint}
+            value={String(value.tasks)}
+            options={Array.from({ length: value.mostTasks }, (_, at) => ({
+              value: String(at + 1),
+              label: String(at + 1),
+            }))}
+            onChange={async (event) => {
+              const tasks = Number(event.target.value);
+              await run(() => library.setTasks(tasks));
+              again();
+            }}
+          />
           <Toggle
             label={t.ownCores}
             hint={t.ownCoresHint}
@@ -142,7 +157,13 @@ export function Performance() {
                 label: t.result,
                 width: 24,
                 render: (proof) => (
-                  <Chip tone={{ used: "positive", wrong: "warning", slow: "neutral" }[resultOf(proof)] as "neutral"}>
+                  <Chip
+                    tone={
+                      { used: "positive", wrong: "warning", fell: "warning", slow: "neutral" }[
+                        resultOf(proof)
+                      ] as "neutral"
+                    }
+                  >
                     {t.results[resultOf(proof)]}
                   </Chip>
                 ),

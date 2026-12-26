@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, Measure, Models, ModelsView,
-    Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault, hardware,
+    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
+    ModelsView, Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault,
+    hardware,
 };
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -16,9 +17,6 @@ use crate::commands::Desk;
 use crate::settings;
 
 type Rack<'a> = State<'a, Arc<Models>>;
-
-/// One at a time until the settings of performance arrive: two transcriptions share the same cores, and none ends sooner.
-const TASKS: usize = 1;
 
 pub fn open_models<R: Runtime>(app: &AppHandle<R>, journal: Arc<Journal>) -> Arc<Models> {
     let dir = settings::data_dir().unwrap_or_else(std::env::temp_dir).join("models");
@@ -69,6 +67,11 @@ pub fn read_acceleration(acceleration: State<'_, Arc<Acceleration>>) -> Accelera
 #[tauri::command(async)]
 pub fn set_acceleration(acceleration: State<'_, Arc<Acceleration>>, allowed: bool, cores: Option<usize>) -> Result<()> {
     acceleration.set(allowed, cores)
+}
+
+#[tauri::command(async)]
+pub fn set_tasks(acceleration: State<'_, Arc<Acceleration>>, tasks: usize) -> Result<()> {
+    acceleration.set_tasks(tasks)
 }
 
 /// The next task tries the card again.
@@ -277,7 +280,7 @@ pub fn start_queue<R: Runtime>(
 ) {
     let motors =
         Arc::new(Motors { local: engines(app, Arc::clone(&models), journal), providers: providers_of(app, &models) });
-    match library.start_queue(motors, TASKS) {
+    match library.start_queue(motors, MOST_TASKS) {
         Ok(()) | Err(Problem::ToolsMissing) => {}
         Err(problem) => eprintln!("The queue did not start: {problem}"),
     }

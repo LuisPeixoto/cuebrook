@@ -50,7 +50,12 @@ export function useNotices(tasks: Task[] | undefined, settings: Settings): numbe
       library.notify(title, body).catch(() => {});
     }
   });
-  return noticesOf(tasks ?? []).filter((task) => task.finished! > (settings.seen ?? 0)).length;
+  const proofs = useRead((library) => library.readAcceleration(), "acceleration", "tasks").value?.proofs ?? [];
+  const seen = settings.seen ?? 0;
+  return (
+    noticesOf(tasks ?? []).filter((task) => task.finished! > seen).length +
+    proofs.filter((proof) => (proof.fell ?? 0) > seen).length
+  );
 }
 
 export function Notices({ settings, onChange }: Choice) {
@@ -60,9 +65,13 @@ export function Notices({ settings, onChange }: Choice) {
   const sentence = useSentence();
   const { library, run } = useDesk();
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
+  const proofs = useRead((library) => library.readAcceleration(), "acceleration", "tasks").value?.proofs ?? [];
+  const models = useRead((library) => library.readModels(), "models").value?.models;
   if (!value) return <Reading problem={problem} />;
   const all = noticesOf(value);
-  const fresh = all.filter((task) => task.finished! > (settings.seen ?? 0)).length;
+  const fell = proofs.filter((proof) => proof.fell);
+  const seen = settings.seen ?? 0;
+  const fresh = all.filter((task) => task.finished! > seen).length + fell.filter((proof) => proof.fell! > seen).length;
   const today = new Date().setHours(0, 0, 0, 0);
   const groups = [
     { title: t.today, tasks: all.filter((task) => task.finished! >= today) },
@@ -74,15 +83,11 @@ export function Notices({ settings, onChange }: Choice) {
       <PageHeader
         title={t.title}
         description={fresh ? fill(t.news, { count: fresh }) : t.noNews}
-        actions={
-          fresh > 0 && (
-            <Button onClick={() => onChange({ seen: Math.max(all[0].finished!, Date.now()) })}>{t.read}</Button>
-          )
-        }
+        actions={fresh > 0 && <Button onClick={() => onChange({ seen: Date.now() })}>{t.read}</Button>}
       />
       <div className="with-side">
         <div className="stack">
-          {!all.length && (
+          {!all.length && !fell.length && (
             <EmptyState
               title={t.empty}
               actions={
@@ -94,6 +99,22 @@ export function Notices({ settings, onChange }: Choice) {
               {t.emptyBody}
             </EmptyState>
           )}
+          {fell.map((proof) => (
+            <Notice
+              key={proof.model}
+              tone="warning"
+              title={t.fell}
+              actions={
+                <Button href={hrefOf({ page: "settings", section: "performance" })}>{text.sections.performance}</Button>
+              }
+            >
+              {fill(t.fellBody, {
+                device: proof.device,
+                model: models?.find((model) => model.id === proof.model)?.name ?? proof.model,
+              })}{" "}
+              {words.when(proof.fell!)}
+            </Notice>
+          ))}
           {groups.map(
             ({ title, tasks }) =>
               tasks.length > 0 && (
