@@ -23,12 +23,28 @@ pub enum Service {
     Deepgram,
     AssemblyAi,
     Google,
+    /// It only translates.
+    DeepL,
     /// Any service that speaks as the transcription of OpenAI did with whisper-1, in an address the user gives.
     Compatible,
 }
 
 impl Service {
-    pub const ALL: [Self; 5] = [Self::OpenAi, Self::Deepgram, Self::AssemblyAi, Self::Google, Self::Compatible];
+    pub const ALL: [Self; 6] =
+        [Self::OpenAi, Self::Deepgram, Self::AssemblyAi, Self::Google, Self::DeepL, Self::Compatible];
+
+    pub fn transcribes(self) -> bool {
+        self != Self::DeepL
+    }
+
+    pub fn translates(self) -> bool {
+        !matches!(self, Self::Deepgram | Self::AssemblyAi)
+    }
+
+    /// It writes what is asked, and not only translations.
+    pub fn writes(self) -> bool {
+        matches!(self, Self::OpenAi | Self::Compatible)
+    }
 
     pub fn id(self) -> &'static str {
         match self {
@@ -36,6 +52,7 @@ impl Service {
             Self::Deepgram => "deepgram",
             Self::AssemblyAi => "assemblyai",
             Self::Google => "google",
+            Self::DeepL => "deepl",
             Self::Compatible => "compatible",
         }
     }
@@ -46,6 +63,7 @@ impl Service {
             Self::Deepgram => "Deepgram",
             Self::AssemblyAi => "AssemblyAI",
             Self::Google => "Google",
+            Self::DeepL => "DeepL",
             Self::Compatible => "",
         }
     }
@@ -58,7 +76,16 @@ impl Service {
             Self::Deepgram => "nova-3",
             Self::AssemblyAi => "assemblyai-stt-3-7",
             Self::Google => "latest_long",
+            Self::DeepL => "",
             Self::Compatible => "whisper-1",
+        }
+    }
+
+    /// The model of text to begin with. The ones that only translate choose it by themselves.
+    pub fn text_model(self) -> &'static str {
+        match self {
+            Self::OpenAi => "gpt-6.1-terra",
+            _ => "",
         }
     }
 
@@ -68,6 +95,7 @@ impl Service {
             Self::Deepgram => "https://api.deepgram.com/v1",
             Self::AssemblyAi => "https://api.assemblyai.com/v2",
             Self::Google => "https://speech.googleapis.com/v1",
+            Self::DeepL => "https://api.deepl.com",
             Self::Compatible => "",
         }
     }
@@ -197,11 +225,16 @@ fn encoded(text: &str) -> String {
 }
 
 impl Provider {
-    fn url(&self, path: &str) -> String {
+    pub(crate) fn url(&self, path: &str) -> String {
         let base = match self.service {
             Service::Compatible => self.address.as_deref().unwrap_or_default().trim().trim_end_matches('/'),
             // The tests have their own server.
-            other => self.address.as_deref().unwrap_or(other.address()),
+            other => match self.address.as_deref() {
+                Some(address) => address,
+                // The keys of the free plan say so, and have a server of their own.
+                None if other == Service::DeepL && self.key.reveal().ends_with(":fx") => "https://api-free.deepl.com",
+                None => other.address(),
+            },
         };
         format!("{base}{path}")
     }
@@ -213,13 +246,18 @@ impl Provider {
             Service::Deepgram => ("authorization", format!("Token {key}")),
             Service::AssemblyAi => ("authorization", key.to_owned()),
             Service::Google => ("x-goog-api-key", key.to_owned()),
+            Service::DeepL => ("authorization", format!("DeepL-Auth-Key {key}")),
         }
     }
 
     fn call(&self, method: &str, path: &str, kind: &str, body: &[u8], purpose: Purpose) -> Result<Answer> {
+        self.call_at(method, &self.url(path), kind, body, purpose)
+    }
+
+    fn call_at(&self, method: &str, url: &str, kind: &str, body: &[u8], purpose: Purpose) -> Result<Answer> {
         let (name, value) = self.authorization();
         let headers = [(name, value.as_str()), ("content-type", kind)];
-        let call = Call { method, url: &self.url(path), headers: &headers, body, purpose };
+        let call = Call { method, url, headers: &headers, body, purpose };
         self.network.call(&call).map_err(|error| match error {
             NetworkError::Offline => EngineError::Offline,
             NetworkError::NoAnswer => EngineError::NoAnswer,
@@ -229,9 +267,21 @@ impl Provider {
 
     /// Asks, and insists when the service is busy or does not answer.
     fn ask(&self, method: &str, path: &str, kind: &str, body: &[u8], cancel: &AtomicBool) -> Result<Value> {
+        self.insist(method, &self.url(path), kind, body, Purpose::Audio, cancel)
+    }
+
+    pub(crate) fn insist(
+        &self,
+        method: &str,
+        url: &str,
+        kind: &str,
+        body: &[u8],
+        purpose: Purpose,
+        cancel: &AtomicBool,
+    ) -> Result<Value> {
         let mut turn = 0;
         loop {
-            let answer = self.call(method, path, kind, body, Purpose::Audio).and_then(|answer| judge(&answer));
+            let answer = self.call_at(method, url, kind, body, purpose).and_then(|answer| judge(&answer));
             turn += 1;
             match answer {
                 Err(EngineError::Busy | EngineError::NoAnswer) if turn < TRIES => {
@@ -249,6 +299,7 @@ impl Provider {
                 self.call("GET", "/models", "application/json", b"", Purpose::KeyTest)
             }
             Service::Deepgram => self.call("GET", "/projects", "application/json", b"", Purpose::KeyTest),
+            Service::DeepL => self.call("GET", "/v2/usage", "application/json", b"", Purpose::KeyTest),
             Service::AssemblyAi => self.call("GET", "/transcript?limit=1", "application/json", b"", Purpose::KeyTest),
             // It has no question without sound, so it is asked with nothing: with a good key, the complaint is another.
             Service::Google => {
@@ -269,6 +320,7 @@ impl Provider {
             Service::Deepgram => self.deepgram(cut, language, prompt, cancel),
             Service::AssemblyAi => self.assemblyai(cut, language, prompt, cancel),
             Service::Google => self.google(cut, language, prompt, cancel),
+            Service::DeepL => Err(EngineError::Refused),
         }
     }
 
@@ -443,6 +495,8 @@ fn judge(answer: &Answer) -> Result<Value> {
         400 if answer.text.contains("API_KEY_INVALID") => Err(EngineError::Key),
         // The money is over: asking again does not help, and OpenAI says it with the number of who asks too much.
         402 => Err(EngineError::NoCredit),
+        // DeepL says this when the letters of the month are over.
+        456 => Err(EngineError::NoCredit),
         429 if answer.text.contains("insufficient_quota") => Err(EngineError::NoCredit),
         408 | 429 | 500..=599 => Err(EngineError::Busy),
         _ => Err(EngineError::Refused),

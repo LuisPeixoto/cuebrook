@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cuebrook_engine::{Engine, EngineError, Heard, Passage, Request};
+use cuebrook_language::{Job, Tone, Translator};
 use cuebrook_network::Network;
 use cuebrook_providers::{Key, Provider, Service};
 use tempfile::TempDir;
@@ -284,4 +285,80 @@ fn offline_and_cancelled_ask_nothing_more() {
     });
     assert_eq!(answer, Err(EngineError::Cancelled));
     assert_eq!(server.asked.lock().unwrap().len(), 1);
+}
+
+fn translate(provider: &Provider, job: &Job) -> (Result<(), EngineError>, Vec<(usize, String)>) {
+    let mut lines = Vec::new();
+    let answer = provider.translate(job, &AtomicBool::new(false), &mut |at, text| lines.push((at, text)));
+    (answer, lines)
+}
+
+fn job(lines: &[&str]) -> Job {
+    let lines: Vec<_> = lines.iter().map(|line| (*line).to_owned()).collect();
+    Job { from: Some("en".into()), to: "pt-BR".into(), done: vec![None; lines.len()], lines, ..Job::default() }
+}
+
+#[test]
+fn a_model_of_language_is_asked_again_for_the_line_it_left_out() {
+    let server = serve(|asked, turn| {
+        assert_eq!(
+            (asked.line.as_str(), asked.key.as_str()),
+            ("POST /chat/completions HTTP/1.1", "Bearer sk-very-secret-key")
+        );
+        let text = if turn == 1 { "1| um\\n3| tres" } else { "2| dois" };
+        (200, format!(r#"{{"choices":[{{"message":{{"content":"{text}"}}}}]}}"#))
+    });
+    let provider = Provider { model: "m".into(), ..provider(Service::Compatible, &server) };
+    let (answer, lines) = translate(&provider, &job(&["one", "two", "three"]));
+    assert_eq!((answer, lines), (Ok(()), vec![(0, "um".into()), (2, "tres".into()), (1, "dois".into())]));
+    let asked = server.asked.lock().unwrap();
+    assert!(asked[1].body.contains("1| um") && asked.len() == 2, "{:?}", asked[1].body);
+}
+
+#[test]
+fn a_model_that_never_answers_in_lines_is_not_asked_for_ever() {
+    let server = serve(|_, _| (200, r#"{"choices":[{"message":{"content":"I cannot do that."}}]}"#.into()));
+    let provider = Provider { model: "m".into(), ..provider(Service::Compatible, &server) };
+    assert_eq!(translate(&provider, &job(&["one", "two"])), (Ok(()), vec![]));
+    assert_eq!(server.asked.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn deepl_and_google_get_lists_in_the_language_of_each_country() {
+    let server = serve(|asked, _| {
+        let google = asked.line.contains("/language/translate/v2");
+        let list = r#"[{"text":"um","translatedText":"um"},{"text":" dois ","translatedText":"dois"}]"#;
+        (
+            200,
+            if google {
+                format!(r#"{{"data":{{"translations":{list}}}}}"#)
+            } else {
+                format!(r#"{{"translations":{list}}}"#)
+            },
+        )
+    });
+    let job = Job { tone: Tone::Formal, ..job(&["one", "two"]) };
+    for service in [Service::DeepL, Service::Google] {
+        let (answer, lines) = translate(&provider(service, &server), &job);
+        assert_eq!((answer, lines), (Ok(()), vec![(0, "um".into()), (1, "dois".into())]), "{service:?}");
+    }
+    let asked = server.asked.lock().unwrap();
+    assert!(
+        asked[0].body.contains(r#""target_lang":"PT-BR""#) && asked[0].body.contains("prefer_more"),
+        "{}",
+        asked[0].body
+    );
+    assert_eq!(asked[0].key, "DeepL-Auth-Key sk-very-secret-key");
+    assert!(
+        asked[1].body.contains(r#""target":"pt""#) && asked[1].body.contains(r#""source":"en""#),
+        "{}",
+        asked[1].body
+    );
+}
+
+#[test]
+fn a_list_of_another_size_is_refused() {
+    let server = serve(|_, _| (200, r#"{"translations":[{"text":"um"}]}"#.into()));
+    let (answer, lines) = translate(&provider(Service::DeepL, &server), &job(&["one", "two"]));
+    assert!(matches!(answer, Err(EngineError::Unexpected(_))) && lines.is_empty());
 }
