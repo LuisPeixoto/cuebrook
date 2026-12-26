@@ -10,6 +10,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001-library.sql"),
     include_str!("../migrations/0002-tasks.sql"),
     include_str!("../migrations/0003-text.sql"),
+    include_str!("../migrations/0004-editor.sql"),
 ];
 
 /// "Cueb": marks the file as ours, so another program's database is never migrated by mistake.

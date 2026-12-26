@@ -16,7 +16,7 @@ pub use error::{Result, StorageError};
 pub use library::{NewProject, ProjectEdit, ProjectSummary};
 pub use media::{MediaEntry, NewMedia, StoredTrack};
 pub use tasks::{NewTask, Task, TaskKind};
-pub use text::{Edit, NewLayer};
+pub use text::{Edit, Found, NewLayer};
 
 pub struct Store {
     connection: Connection,

@@ -1,5 +1,6 @@
 use cuebrook_core::{
-    Glossary, GlossaryId, Layer, LayerId, LayerKind, MediaId, Moment, Origin, ProjectId, Segment, SegmentId, Term,
+    Glossary, GlossaryId, Layer, LayerId, LayerKind, MediaId, Moment, Origin, ProjectId, Segment, SegmentId, Speaker,
+    SpeakerId, Term,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -28,6 +29,20 @@ pub struct Edit {
     pub before: Vec<Segment>,
     pub after: Vec<Segment>,
     pub undone: bool,
+}
+
+/// A segment that has what was searched, and where it is.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub segment: Segment,
+    pub layer: LayerId,
+    pub kind: LayerKind,
+    pub language: String,
+    pub media: MediaId,
+    pub media_name: String,
+    pub project: ProjectId,
+    pub project_name: String,
 }
 
 /// How many changes of a layer can be undone. The older ones are forgotten first.
@@ -120,6 +135,29 @@ pub(crate) fn segments(connection: &Connection, layer: LayerId) -> Result<Vec<Se
     let mut statement = connection.prepare_cached(sql)?;
     let rows = statement.query_map([layer.to_string()], read_segment)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn speakers(connection: &Connection, media: MediaId) -> Result<Vec<(Speaker, Moment)>> {
+    let mut statement = connection.prepare_cached("SELECT * FROM speakers WHERE media = ?1 ORDER BY created, id")?;
+    let rows = statement.query_map([media.to_string()], |row| {
+        let speaker = Speaker {
+            id: parsed(row, "id")?,
+            name: row.get("name")?,
+            role: from_word(row, "role")?,
+            tone: row.get("tone")?,
+        };
+        Ok((speaker, Moment(row.get("created")?)))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn save_speaker(connection: &Connection, media: MediaId, speaker: &Speaker, now: Moment) -> Result<()> {
+    connection.execute(
+        "INSERT INTO speakers (id, media, name, role, tone, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role, tone = excluded.tone",
+        params![speaker.id.to_string(), media.to_string(), speaker.name, word(&speaker.role)?, speaker.tone, now.0],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn add_layer(connection: &Connection, new: &NewLayer, now: Moment) -> Result<LayerId> {
@@ -268,6 +306,58 @@ impl Store {
     pub fn edit_counts(&self, layer: LayerId) -> Result<(u32, u32)> {
         let sql = "SELECT coalesce(sum(undone = 0), 0), coalesce(sum(undone), 0) FROM edits WHERE layer = ?1";
         Ok(self.connection.query_row(sql, [layer.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))?)
+    }
+
+    pub fn speakers(&self, media: MediaId) -> Result<Vec<Speaker>> {
+        Ok(speakers(&self.connection, media)?.into_iter().map(|(speaker, _)| speaker).collect())
+    }
+
+    /// Writes a speaker: a new one, or in the place of the one with its id.
+    pub fn save_speaker(&mut self, media: MediaId, speaker: &Speaker, now: Moment) -> Result<()> {
+        save_speaker(&self.connection, media, speaker, now)
+    }
+
+    pub fn remove_speaker(&mut self, id: SpeakerId) -> Result<()> {
+        one(self.connection.execute("DELETE FROM speakers WHERE id = ?1", [id.to_string()])?)
+    }
+
+    /// Looks for words in every text of every project that is not in the bin. The last word can be only the start of one. Accents and
+    /// capitals make no difference.
+    pub fn search(&self, text: &str, project: Option<ProjectId>, most: u32) -> Result<Vec<Found>> {
+        let words: Vec<_> =
+            text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).take(12).collect();
+        if words.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Languages without spaces are one long word for the index, so the text itself is read.
+        let joined = text.chars().any(|c| matches!(u32::from(c), 0x0E00..=0x0EFF | 0x3040..=0x30FF | 0x3400..=0x9FFF));
+        let (find, asked) = if joined {
+            ("instr(s.text, ?1) > 0", text.trim().to_owned())
+        } else {
+            let list: Vec<_> = words.iter().map(|word| format!("\"{word}\"")).collect();
+            ("s.rowid IN (SELECT rowid FROM words WHERE words MATCH ?1)", format!("{}*", list.join(" ")))
+        };
+        let sql = format!(
+            "SELECT s.*, l.id AS layer_id, l.kind, l.language, m.id AS media_id, m.name AS media_name, p.id AS project_id,
+               p.name AS project_name
+             FROM segments s JOIN layers l ON l.id = s.layer JOIN media m ON m.id = l.media JOIN projects p ON p.id = m.project
+             WHERE {find} AND p.deleted IS NULL AND l.chosen = 1 AND (?2 IS NULL OR p.id = ?2)
+             ORDER BY l.kind = 'transcript' DESC, p.changed DESC, m.id, s.start LIMIT ?3"
+        );
+        let mut statement = self.connection.prepare(&sql)?;
+        let rows = statement.query_map(params![asked, project.map(|id| id.to_string()), most], |row| {
+            Ok(Found {
+                segment: read_segment(row)?,
+                layer: parsed(row, "layer_id")?,
+                kind: from_word(row, "kind")?,
+                language: row.get("language")?,
+                media: parsed(row, "media_id")?,
+                media_name: row.get("media_name")?,
+                project: parsed(row, "project_id")?,
+                project_name: row.get("project_name")?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn glossaries(&self) -> Result<Vec<Glossary>> {
