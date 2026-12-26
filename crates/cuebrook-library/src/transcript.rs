@@ -3,10 +3,10 @@ use std::fs;
 use std::path::Path;
 
 use cuebrook_core::{MediaId, Passage, ProjectId, TaskId, TaskState};
-use cuebrook_storage::Task;
+use cuebrook_storage::{Task, TaskKind};
 use serde::{Deserialize, Serialize};
 
-use crate::{Library, Options, Problem, Result};
+use crate::{Library, Problem, Result};
 
 /// A task as the lists show it.
 #[derive(Debug, Clone, Serialize)]
@@ -127,7 +127,7 @@ impl Library {
     pub fn transcript(&self, id: TaskId) -> Result<Transcript> {
         let store = self.store();
         let task = store.task(id)?;
-        let passages = store.passages(task.layer)?;
+        let passages = store.passages(task.layer.ok_or(Problem::NotFound)?)?;
         let passages = (0..passages.len())
             .map(|at| Heard { doubt: doubt(&passages[..at], &passages[at]), passage: passages[at].clone() })
             .collect();
@@ -136,7 +136,7 @@ impl Library {
 
     pub fn text_of(&self, id: TaskId, format: Format, times: bool) -> Result<String> {
         let store = self.store();
-        let layer = store.task(id)?.layer;
+        let layer = store.task(id)?.layer.ok_or(Problem::NotFound)?;
         Ok(write(&store.passages(layer)?, format, times))
     }
 
@@ -156,25 +156,36 @@ impl Library {
     /// The last transcript of each media, for the page of the project.
     pub fn latest_task(&self, media: MediaId) -> Result<Option<TaskId>> {
         let tasks = self.store().tasks()?;
-        let mut mine: Vec<_> = tasks.into_iter().filter(|task| task.media == media).collect();
+        let mut mine: Vec<_> =
+            tasks.into_iter().filter(|task| task.media == media && task.kind == TaskKind::Transcribe).collect();
         mine.sort_by_key(|task| (task.state != TaskState::Cancelled, task.id));
         Ok(mine.last().map(|task| task.id))
     }
 }
 
+/// What every kind of task says in its options.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Asked {
+    model: String,
+    service: Option<String>,
+    language: Option<String>,
+    to: Option<String>,
+}
+
 fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
     let media = store.one_media(task.media)?.media;
     let project = store.project(media.project)?;
-    let options: Options =
-        serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
-    let language = store.layer_language(task.layer)?.filter(|language| language != "und").or(options.language);
+    let asked: Asked = serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
+    let written = task.layer.map(|layer| store.layer_language(layer)).transpose()?.flatten();
+    let language = written.filter(|language| language != "und").or(asked.to).or(asked.language);
     Ok(TaskView {
         name: media.name.into(),
         project: project.id,
         project_name: project.name.into(),
         duration: media.probe.duration.map_or(0, |duration| duration.0),
-        model: options.model,
-        service: options.service,
+        model: asked.model,
+        service: asked.service,
         language,
         task,
     })

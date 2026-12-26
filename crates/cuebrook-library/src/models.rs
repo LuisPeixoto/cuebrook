@@ -6,7 +6,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cuebrook_engine::Worker;
-use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue};
+use cuebrook_language::{Family, LocalTranslator, Translator};
+use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue, family_of};
 use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
@@ -56,7 +57,13 @@ pub struct ModelsView {
     pub free: u64,
     pub hardware: Hardware,
     pub suggested: String,
+    pub suggested_translator: String,
     pub offline: bool,
+}
+
+/// The translator to begin with: the best one that leaves half of the memory free.
+fn suggest_translator(memory: u64) -> &'static str {
+    if find("hy-mt3-7b").is_ok_and(|model| model.memory <= memory / 4) { "hy-mt3-7b" } else { "hy-mt3-1.8b" }
 }
 
 /// The best model that is comfortable here. Without a trusted GPU everything runs on the processor, so the cores say how large it
@@ -116,6 +123,7 @@ impl Models {
             folder: self.dir.clone(),
             free: self.folder.free_space()?,
             suggested: suggest(hardware.memory, hardware.cores).to_owned(),
+            suggested_translator: suggest_translator(hardware.memory).to_owned(),
             hardware,
             offline: self.network.is_offline(),
         })
@@ -261,6 +269,28 @@ pub struct Local {
 }
 
 impl Local {
+    /// A model that translates or that writes what is asked.
+    pub fn translator(&self, model: &str, threads: usize) -> Result<Box<dyn Translator>> {
+        Ok(Box::new(self.language_model(model, threads)?))
+    }
+
+    pub(crate) fn language_model(&self, model: &str, threads: usize) -> Result<LocalTranslator> {
+        let file = self.models.file(model)?;
+        let family = catalogue().iter().find(|one| one.id == model).map(|one| one.family.as_str());
+        let family = match family.unwrap_or_else(|| family_of(&file)) {
+            "hy" => Family::Hy,
+            "gemma" => Family::Gemma,
+            "madlad" => Family::Madlad,
+            _ => Family::ChatMl,
+        };
+        let program = self.program.with_file_name(format!("cuebrook-writer{}", std::env::consts::EXE_SUFFIX));
+        if !program.is_file() {
+            return Err(Problem::ToolsMissing);
+        }
+        let writer = self.acceleration.writer(program, model, &file, family, threads);
+        Ok(LocalTranslator { writer, model: file, family, threads })
+    }
+
     fn sure(&self) -> Result<Worker> {
         // Without the detector, the model writes sentences where nobody speaks. Better no text than invented text.
         if !self.voice.is_file() || !self.program.is_file() {

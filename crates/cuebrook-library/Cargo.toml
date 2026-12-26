@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 cuebrook-core.workspace = true
 cuebrook-engine.workspace = true
+cuebrook-language.workspace = true
 cuebrook-media.workspace = true
 cuebrook-models.workspace = true
 cuebrook-network.workspace = true

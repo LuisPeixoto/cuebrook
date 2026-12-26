@@ -1,0 +1,291 @@
+//! Translation in the queue, with a translator that writes the language before each passage, so what is kept, repeated or lost is seen.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use cuebrook_core::{
+    AudioTrack, Format, Glossary, GlossaryId, LayerId, LayerKind, MediaId, Moment, Name, Origin, Probe, Rule, Segment,
+    Signature, TaskId, TaskState, Term, TermId,
+};
+use cuebrook_engine::EngineError;
+use cuebrook_language::{Job, Translator};
+use cuebrook_library::{
+    Amount, Chosen, Engines, Journal, Library, Options, Problem, TranslateAsk, TranslatedLine, Translation,
+};
+use cuebrook_media::Tools;
+use cuebrook_storage::{NewLayer, NewMedia, NewProject, Task};
+use tempfile::TempDir;
+
+#[derive(Default)]
+struct Desk {
+    /// What was asked, in order: the language, and the texts that were not ready.
+    asked: Mutex<Vec<(String, Vec<String>)>>,
+    /// Stop after this many passages, as a power cut would.
+    cut: Mutex<Option<usize>>,
+    away: AtomicBool,
+}
+
+struct Writer(Arc<Desk>, bool);
+
+impl Translator for Writer {
+    fn external(&self) -> bool {
+        self.1
+    }
+
+    fn translate(&self, job: &Job, _: &AtomicBool, hear: &mut dyn FnMut(usize, String)) -> Result<(), EngineError> {
+        if self.1 && self.0.away.load(Ordering::SeqCst) {
+            return Err(EngineError::NoAnswer);
+        }
+        let missing: Vec<_> = (0..job.lines.len()).filter(|at| job.done[*at].is_none()).collect();
+        self.0.asked.lock().unwrap().push((job.to.clone(), missing.iter().map(|at| job.lines[*at].clone()).collect()));
+        for (turn, at) in missing.into_iter().enumerate() {
+            if self.0.cut.lock().unwrap().take_if(|cut| *cut == turn).is_some() {
+                return Err(EngineError::Refused);
+            }
+            hear(at, format!("{}: {}", job.to, job.lines[at]));
+        }
+        Ok(())
+    }
+}
+
+struct Motor(Arc<Desk>);
+
+impl Engines for Motor {
+    fn choose(&self, _: &Options) -> Result<Chosen, Problem> {
+        Err(Problem::ModelMissing)
+    }
+
+    fn translator(&self, options: &Translation, _: usize) -> Result<Box<dyn Translator>, Problem> {
+        Ok(Box::new(Writer(Arc::clone(&self.0), options.service.is_some())))
+    }
+
+    fn cost(&self, _: &str, what: Amount) -> u64 {
+        let (Amount::Sound(amount) | Amount::Letters(amount)) = what;
+        amount
+    }
+
+    fn allow(&self, _: &str, spent: u64, more: u64) -> Result<(), Problem> {
+        if spent + more > 20 { Err(Problem::LimitReached) } else { Ok(()) }
+    }
+}
+
+struct Here {
+    _home: TempDir,
+    library: Library,
+    desk: Arc<Desk>,
+    media: MediaId,
+    source: LayerId,
+}
+
+/// A library with a file that already has a transcript, of these lines.
+fn here(lines: &[&str]) -> Here {
+    let home = tempfile::tempdir().unwrap();
+    let binaries = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/src-tauri/binaries");
+    let name = std::fs::read_dir(&binaries)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .find(|name| name.starts_with(&format!("cuebrook-ffprobe-{}-", std::env::consts::ARCH)))
+        .expect("run tools/build-ffmpeg.sh before the tests");
+    let after = name.trim_end_matches(std::env::consts::EXE_SUFFIX).trim_start_matches("cuebrook-ffprobe").to_owned();
+    let tools = Tools::inside(&binaries, &after).unwrap();
+    let journal = Arc::new(Journal::open(home.path(), "test"));
+    let mut library = Library::open(home.path(), Some(tools), journal, |_| {}).unwrap();
+    let track = AudioTrack {
+        stream: 0,
+        codec: "mp3".into(),
+        sample_rate: 48_000,
+        channels: 1,
+        bits: None,
+        bit_rate: None,
+        language: None,
+        title: None,
+    };
+    let file = NewMedia {
+        name: Name::new("Interview").unwrap(),
+        path: "/nowhere.mp3".into(),
+        size: 1,
+        modified: Moment(0),
+        signature: Signature("a".into()),
+        format: Format::Mp3,
+        probe: Probe { audio: vec![track], ..Probe::default() },
+        stream: None,
+    };
+    let (media, source) = {
+        let mut store = library.store();
+        let new = NewProject { name: Name::new("Rio").unwrap(), folder: None };
+        let project = store.create_project(&new, Moment(0)).unwrap();
+        let media = store.add_media(project, &[file], Moment(0)).unwrap()[0];
+        let layer = NewLayer {
+            media,
+            kind: LayerKind::Transcript,
+            language: "en".into(),
+            source: None,
+            name: String::new(),
+            engine: String::new(),
+        };
+        let source = store.add_layer(&layer, Moment(1)).unwrap();
+        let segments: Vec<_> = lines
+            .iter()
+            .zip(0..)
+            .map(|(text, at)| Segment::new(at * 1_000, at * 1_000 + 900, text, Origin::Machine))
+            .collect();
+        store.add_segments(source, &segments).unwrap();
+        (media, source)
+    };
+    let desk = Arc::new(Desk::default());
+    library.start_queue(Arc::new(Motor(Arc::clone(&desk))), 1).unwrap();
+    Here { _home: home, library, desk, media, source }
+}
+
+fn ask(languages: &[&str], service: Option<&str>) -> TranslateAsk {
+    serde_json::from_value(serde_json::json!({ "languages": languages, "model": "m", "service": service })).unwrap()
+}
+
+impl Here {
+    fn until(&self, id: TaskId, state: TaskState) -> Task {
+        let start = Instant::now();
+        loop {
+            let task = self.library.store().task(id).unwrap();
+            if task.state == state {
+                return task;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "{task:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn translate(&self, languages: &[&str]) -> Vec<LayerId> {
+        let ids = self.library.translate(&[self.media], &ask(languages, None)).unwrap();
+        ids.into_iter().map(|id| self.until(id, TaskState::Done).layer.unwrap()).collect()
+    }
+
+    fn lines(&self, layer: LayerId) -> Vec<TranslatedLine> {
+        self.library.text_view(layer).unwrap().lines
+    }
+
+    fn texts(&self, layer: LayerId) -> Vec<String> {
+        self.library.store().segments(layer).unwrap().into_iter().map(|one| one.text).collect()
+    }
+
+    fn write(&self, layer: LayerId, at: usize, change: impl FnOnce(&mut Segment)) {
+        let mut store = self.library.store();
+        let mut one = store.segments(layer).unwrap()[at].clone();
+        change(&mut one);
+        store.change_text(layer, "write", &[one.id], &[one.clone()], Moment(9)).unwrap();
+    }
+}
+
+#[test]
+fn five_languages_come_with_the_times_of_the_original() {
+    let here = here(&["One.", "Two.", "Three."]);
+    let languages = ["pt-BR", "pt-PT", "es", "fr", "de"];
+    let layers = here.translate(&languages);
+    let times = |layer| -> Vec<_> {
+        here.library.store().segments(layer).unwrap().iter().map(|one| (one.from, one.to)).collect()
+    };
+    for (layer, language) in layers.iter().zip(languages) {
+        assert_eq!(here.texts(*layer), ["One.", "Two.", "Three."].map(|text| format!("{language}: {text}")));
+        assert_eq!(times(*layer), times(here.source));
+    }
+    let views = here.library.layer_views(here.media).unwrap();
+    assert_eq!(views.iter().map(|one| (one.segments, one.missing, one.outdated)).collect::<Vec<_>>(), [(3, 0, 0); 6]);
+}
+
+#[test]
+fn only_the_translation_of_what_changed_is_outdated_and_a_locked_one_is_never_written() {
+    let here = here(&["One.", "Two.", "Three."]);
+    let layers = here.translate(&["es", "fr"]);
+    here.write(here.source, 1, |one| one.text = "2.".into());
+    here.write(here.source, 2, |one| one.text = "3.".into());
+    for layer in &layers {
+        assert_eq!(here.lines(*layer).iter().map(|line| line.outdated).collect::<Vec<_>>(), [false, true, true]);
+    }
+    here.write(layers[0], 2, |one| (one.text, one.locked) = ("Tres, revisado.".into(), true));
+    let task = here.library.translate_again(layers[0], &[]).unwrap();
+    here.until(task, TaskState::Done);
+    assert_eq!(here.texts(layers[0]), ["es: One.", "es: 2.", "Tres, revisado."]);
+    assert_eq!(here.desk.asked.lock().unwrap().last().unwrap(), &("es".to_owned(), vec!["2.".to_owned()]));
+    assert_eq!(here.texts(layers[1])[1], "fr: Two.", "the other language waits for its turn");
+    // What a machine writes over another text can be undone too.
+    here.library.store().undo_text(layers[0], false).unwrap();
+    assert_eq!(here.texts(layers[0])[1], "es: Two.");
+}
+
+#[test]
+fn chosen_passages_are_translated_again_and_no_others() {
+    let here = here(&["One.", "Two.", "Three."]);
+    let layer = here.translate(&["es"])[0];
+    let second = here.library.store().segments(here.source).unwrap()[1].id;
+    here.until(here.library.translate_again(layer, &[second]).unwrap(), TaskState::Done);
+    assert_eq!(here.desk.asked.lock().unwrap().last().unwrap().1, ["Two."]);
+}
+
+#[test]
+fn a_task_that_is_cut_goes_on_from_what_it_had() {
+    let here = here(&["One.", "Two.", "Three."]);
+    *here.desk.cut.lock().unwrap() = Some(2);
+    let id = here.library.translate(&[here.media], &ask(&["es"], None)).unwrap()[0];
+    let stopped = here.until(id, TaskState::Failed);
+    assert_eq!((stopped.problem.as_deref(), stopped.saved), (Some("service-refused"), 1_900));
+    here.library.retry_task(id).unwrap();
+    let layer = here.until(id, TaskState::Done).layer.unwrap();
+    assert_eq!(here.texts(layer), ["es: One.", "es: Two.", "es: Three."]);
+    assert_eq!(here.desk.asked.lock().unwrap()[1].1, ["Three."]);
+}
+
+#[test]
+fn a_service_stops_at_the_limit_and_the_model_of_this_computer_goes_on_when_asked() {
+    let here = here(&["Twelve chars", "Twelve more."]);
+    let id = here.library.translate(&[here.media], &ask(&["es"], Some("openai"))).unwrap()[0];
+    assert_eq!(here.until(id, TaskState::Failed).problem.as_deref(), Some("limit-reached"));
+    assert!(here.desk.asked.lock().unwrap().is_empty(), "nothing was sent");
+    here.desk.away.store(true, Ordering::SeqCst);
+    let other = TranslateAsk { otherwise: Some("local".into()), ..ask(&["fr"], Some("openai")) };
+    let done = here.until(here.library.translate(&[here.media], &other).unwrap()[0], TaskState::Done);
+    assert_eq!((here.texts(done.layer.unwrap()).len(), done.spent), (2, 0));
+}
+
+#[test]
+fn a_term_of_the_glossary_that_did_not_come_out_is_listed() {
+    let here = here(&["The supply chain.", "NATO."]);
+    let term = |text: &str, rule, to: &[(&str, &str)]| Term {
+        id: TermId::new(),
+        text: text.into(),
+        rule,
+        translations: to
+            .iter()
+            .map(|(language, text)| ((*language).to_owned(), (*text).to_owned()))
+            .collect::<BTreeMap<_, _>>(),
+        wrong: Vec::new(),
+        note: String::new(),
+    };
+    let glossary = Glossary {
+        id: GlossaryId::new(),
+        name: "General".into(),
+        projects: Vec::new(),
+        terms: vec![
+            term("supply chain", Rule::Translate, &[("es", "cadena de suministro"), ("de", "Lieferkette")]),
+            term("NATO", Rule::Keep, &[]),
+        ],
+    };
+    here.library.store().save_glossary(&glossary, Moment(1)).unwrap();
+    let layer = here.translate(&["es"])[0];
+    let missing: Vec<_> = here
+        .lines(layer)
+        .into_iter()
+        .map(|line| line.terms.into_iter().map(|one| one.to).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(missing, [vec!["cadena de suministro".to_owned()], vec![]]);
+}
+
+#[test]
+fn a_language_is_not_translated_into_itself_and_a_country_is_a_language() {
+    let here = here(&["One."]);
+    assert_eq!(here.library.translate(&[here.media], &ask(&["en"], None)), Err(Problem::SameLanguage));
+    assert!(here.library.translate(&[here.media], &ask(&["en-GB"], None)).is_ok());
+    assert!(matches!(here.library.translate(&[here.media], &ask(&["../x"], None)), Err(Problem::Unexpected(_))));
+}

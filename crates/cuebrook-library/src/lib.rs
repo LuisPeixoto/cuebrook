@@ -14,6 +14,7 @@ mod project;
 mod providers;
 mod queue;
 mod transcript;
+mod translation;
 mod worker;
 
 use std::fs::{self, File};
@@ -37,8 +38,9 @@ pub use models::{Local, ModelView, Models, ModelsView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
-pub use queue::{Chosen, Engines, Options};
+pub use queue::{Amount, Chosen, Engines, Options};
 pub use transcript::{Doubt, Format, Heard, TaskView, Transcript, write};
+pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
 
 /// What the interface is told while it does something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

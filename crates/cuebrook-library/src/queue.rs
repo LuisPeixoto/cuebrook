@@ -7,13 +7,14 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
-use cuebrook_core::{MediaId, Moment, Passage, TaskId, TaskState};
+use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState};
 use cuebrook_engine::{Engine, EngineError, Heard, Request};
+use cuebrook_language::Translator;
 use cuebrook_media::Tools;
-use cuebrook_storage::{Store, Task};
+use cuebrook_storage::{NewTask, Store, Task, TaskKind};
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Journal, Library, Note, Problem, Result, Tell, lock, now, work_dir};
+use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, lock, now, work_dir};
 
 /// What a person chooses for a transcription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,12 +44,29 @@ pub struct Chosen {
     pub voice: Option<PathBuf>,
 }
 
+/// What goes to an outside service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Amount {
+    /// In milliseconds.
+    Sound(u64),
+    Letters(u64),
+}
+
 /// Who knows which engine and which file answer to the choice of a person.
 pub trait Engines: Send + Sync {
     fn choose(&self, options: &Options) -> Result<Chosen>;
 
-    /// Whether a service can still get this much sound, in milliseconds, after what it got since the start of the month.
-    fn allow(&self, _service: &str, _sent: u64, _more: u64) -> Result<()> {
+    fn translator(&self, _options: &Translation, _threads: usize) -> Result<Box<dyn Translator>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// What a service asks for this, by its published price, in millionths of a dollar.
+    fn cost(&self, _service: &str, _what: Amount) -> u64 {
+        0
+    }
+
+    /// Whether a service can still cost this much, after what was spent since the start of the month.
+    fn allow(&self, _service: &str, _spent: u64, _more: u64) -> Result<()> {
         Ok(())
     }
 
@@ -81,13 +99,13 @@ pub(crate) struct Queue {
 
 type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
 
-struct Runner {
+pub(crate) struct Runner {
     dir: PathBuf,
-    store: Arc<Mutex<Store>>,
+    pub(crate) store: Arc<Mutex<Store>>,
     tools: Tools,
-    engines: Arc<dyn Engines>,
-    journal: Arc<Journal>,
-    tell: Tell,
+    pub(crate) engines: Arc<dyn Engines>,
+    pub(crate) journal: Arc<Journal>,
+    pub(crate) tell: Tell,
     running: Running,
     closing: Arc<AtomicBool>,
     most: usize,
@@ -192,6 +210,7 @@ impl Runner {
     fn settle(&self, task: &Task, answer: Result<()>, stopped: bool) {
         let mut store = lock(&self.store);
         let mut go = |to| store.move_task(task.id, &[TaskState::Running], to, now());
+        let mut over = false;
         let written = match answer {
             Ok(()) => go(TaskState::Done),
             // Paused or cancelled by a person: the state is already there, and nothing is running to change. Closing the app
@@ -207,6 +226,7 @@ impl Runner {
                             | Problem::Network
                             | Problem::Unexpected(_)
                     );
+                over = !again;
                 let to = if again { TaskState::Waiting } else { TaskState::Failed };
                 let moved = go(to);
                 let noted = store.note_problem(task.id, &problem.code());
@@ -214,6 +234,9 @@ impl Runner {
                 moved.and(noted)
             }
         };
+        if over {
+            let _ = store.drop_followers(task.id, now());
+        }
         // Its media was removed while it ran. There is nobody left to tell.
         let _ = written;
     }
@@ -222,7 +245,19 @@ impl Runner {
         self.dir.join("temporary").join(format!("{}.raw", task.id))
     }
 
+    pub(crate) fn threads(&self) -> usize {
+        self.engines.threads(threads_for(self.cores, self.engines.tasks(self.most)))
+    }
+
     fn run(&self, task: &Task, cancel: &AtomicBool) -> Result<()> {
+        match task.kind {
+            TaskKind::Transcribe => self.transcribe(task, cancel),
+            TaskKind::Translate => self.translate(task, cancel),
+        }
+    }
+
+    fn transcribe(&self, task: &Task, cancel: &AtomicBool) -> Result<()> {
+        let layer = task.layer.ok_or(Problem::NotFound)?;
         let entry = lock(&self.store).one_media(task.media)?;
         let options: Options =
             serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
@@ -237,14 +272,14 @@ impl Runner {
             voice: chosen.voice,
             language: options.language,
             prompt: options.prompt,
-            threads: self.engines.threads(threads_for(self.cores, self.engines.tasks(self.most))),
+            threads: self.threads(),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
             offset: task.saved.min(total),
         };
         if let Some(service) = &options.service {
-            let sent = lock(&self.store).sent(service, self.engines.month_start())?;
-            self.engines.allow(service, sent, total - request.offset)?;
+            let spent = lock(&self.store).spent(service, self.engines.month_start())?;
+            self.engines.allow(service, spent, self.engines.cost(service, Amount::Sound(total - request.offset)))?;
         }
         let mut lost = None;
         let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
@@ -255,13 +290,14 @@ impl Runner {
                     // Written as it goes: what was sent was sent, also when the rest fails.
                     let sent = task.sent + done - request.offset;
                     let month = self.engines.month_start();
-                    lost = lock(&self.store).set_sent(task.id, service, month, sent).err().map(Problem::from);
+                    let spent = self.engines.cost(service, Amount::Sound(sent));
+                    lost = lock(&self.store).set_sent(task.id, service, month, sent, spent).err().map(Problem::from);
                 }
                 (self.tell)(Event::Transcribing { task: task.id, done, total });
             }
             Heard::Passage(passage) => {
                 if lost.is_none() && !cancel.load(Ordering::Relaxed) {
-                    lost = self.save(task, &passage).err();
+                    lost = self.save(task.id, layer, &passage).err();
                     if lost.is_some() {
                         // Without a place to write, every minute more is lost work.
                         cancel.store(true, Ordering::Relaxed);
@@ -274,16 +310,18 @@ impl Runner {
             return Err(problem);
         }
         if let Some(language) = language? {
-            lock(&self.store).set_language(task.layer, &language)?;
+            lock(&self.store).set_language(layer, &language)?;
         }
+        // From here on people can change the text. What was heard stays as it is.
+        lock(&self.store).begin_text(layer)?;
         self.journal
             .write(Note::Transcribed { seconds: (total - request.offset) / 1000, took: start.elapsed().as_secs() });
         Ok(())
     }
 
-    fn save(&self, task: &Task, passage: &Passage) -> Result<()> {
-        lock(&self.store).save_passage(task.layer, passage)?;
-        (self.tell)(Event::Passage { task: task.id });
+    fn save(&self, task: TaskId, layer: LayerId, passage: &Passage) -> Result<()> {
+        lock(&self.store).save_passage(layer, passage)?;
+        (self.tell)(Event::Passage { task });
         Ok(())
     }
 }
@@ -332,7 +370,7 @@ impl Library {
         Ok(())
     }
 
-    fn tasks_changed(&self) {
+    pub(crate) fn tasks_changed(&self) {
         (self.tell)(Event::Tasks);
         self.wake_queue();
     }
@@ -346,7 +384,8 @@ impl Library {
     /// Puts files in the queue. All of them enter or none does.
     pub fn transcribe(&self, media: &[MediaId], options: &Options, priority: i64) -> Result<Vec<TaskId>> {
         let text = serde_json::to_string(options).map_err(|_| Problem::Unexpected("task: options".into()))?;
-        let ids = self.store().add_tasks(media, &text, options.service.as_deref(), priority, now())?;
+        let new = |media: &MediaId| NewTask::transcription(*media, &text, options.service.as_deref(), priority);
+        let ids = self.store().add_tasks(&media.iter().map(new).collect::<Vec<_>>(), now())?;
         self.tasks_changed();
         Ok(ids)
     }
@@ -362,6 +401,9 @@ impl Library {
     /// First the library and then the engine: what stops finds its new state already written.
     fn leave(&self, id: TaskId, from: &[TaskState], to: TaskState) -> Result<()> {
         self.store().move_task(id, from, to, now())?;
+        if to == TaskState::Cancelled {
+            self.store().drop_followers(id, now())?;
+        }
         if let Some(queue) = &self.queue {
             queue.stop(|task, _| task == id);
         }

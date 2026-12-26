@@ -10,7 +10,9 @@ use cuebrook_network::{Connection, Network};
 use cuebrook_providers::{Key, KeyError, Provider, Service, Vault};
 use serde::{Deserialize, Serialize};
 
-use crate::{Chosen, Engines, Library, Local, Options, Problem, Result, lock, now};
+use cuebrook_language::Translator;
+
+use crate::{Amount, Chosen, Engines, Library, Local, Options, Problem, Result, Translation, lock, now};
 
 /// What the user decided about a service. The key is not here: only that there is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,13 +21,21 @@ struct Config {
     has_key: bool,
     model: String,
     address: String,
+    /// The model for translating and for what understands a text.
+    text_model: String,
     /// For each month, in millionths of a dollar. Zero sends nothing.
     limit: u64,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { has_key: false, model: String::new(), address: String::new(), limit: 10_000_000 }
+        Self {
+            has_key: false,
+            model: String::new(),
+            address: String::new(),
+            text_model: String::new(),
+            limit: 10_000_000,
+        }
     }
 }
 
@@ -44,10 +54,15 @@ pub struct ProviderView {
     pub name: &'static str,
     pub has_key: bool,
     pub model: String,
+    pub text_model: String,
+    pub transcribes: bool,
+    pub translates: bool,
     pub address: String,
     pub limit: u64,
     /// Millionths of a dollar for a minute, when the service publishes it.
     pub price: Option<u64>,
+    /// The same for a million letters to translate.
+    pub text_price: Option<u64>,
     /// Since the first day of the month, by the published price.
     pub spent: u64,
     pub word_times: bool,
@@ -62,8 +77,24 @@ fn price(service: Service) -> Option<u64> {
         Service::Deepgram => Some(5_200),
         Service::AssemblyAi => Some(3_500),
         Service::Google => Some(24_000),
-        Service::Compatible => None,
+        Service::DeepL | Service::Compatible => None,
     }
+}
+
+/// The same for text, in millionths of a dollar for a million letters. OpenAI charges for tokens, of about four letters, going and
+/// coming, and each request takes the instructions and the lines around: twice the text is what the measures gave.
+fn text_price(service: Service) -> Option<u64> {
+    match service {
+        Service::OpenAi => Some(3_000_000),
+        Service::Google => Some(20_000_000),
+        Service::DeepL => Some(25_000_000),
+        Service::Deepgram | Service::AssemblyAi | Service::Compatible => None,
+    }
+}
+
+/// What some letters cost, rounded up.
+fn text_cost(service: Service, letters: u64) -> u64 {
+    text_price(service).map_or(0, |price| (letters * price).div_ceil(1_000_000))
 }
 
 /// What some milliseconds cost, rounded up.
@@ -130,12 +161,14 @@ impl Providers {
         self.change(service, |config| config.has_key = false)
     }
 
-    pub fn set(&self, id: &str, model: &str, address: &str, limit: u64) -> Result<()> {
-        let (model, address) = (model.trim().to_owned(), address.trim().to_owned());
-        if model.len() > 200 || address.len() > 500 {
+    pub fn set(&self, id: &str, model: &str, text_model: &str, address: &str, limit: u64) -> Result<()> {
+        let [model, text_model, address] = [model, text_model, address].map(|text| text.trim().to_owned());
+        if model.len() > 200 || text_model.len() > 200 || address.len() > 500 {
             return Err(Problem::ServiceRefused);
         }
-        self.change(service(id)?, |config| *config = Config { has_key: config.has_key, model, address, limit })
+        self.change(service(id)?, |config| {
+            *config = Config { has_key: config.has_key, model, text_model, address, limit }
+        })
     }
 
     fn provider(&self, service: Service) -> Result<Provider> {
@@ -151,6 +184,14 @@ impl Providers {
             network: Arc::clone(&self.network),
             patience: Duration::from_secs(1),
         })
+    }
+
+    /// The same service, to translate and to write.
+    fn writer(&self, service: Service) -> Result<Provider> {
+        let mut provider = self.provider(service)?;
+        let chosen = self.config(service).text_model;
+        provider.model = if chosen.is_empty() { service.text_model().to_owned() } else { chosen };
+        Ok(provider)
     }
 
     /// Asks the service whether it knows the key, and says how long it took. No sound is sent.
@@ -178,11 +219,19 @@ impl Library {
                     id: service.id(),
                     name: service.name(),
                     has_key: config.has_key,
+                    text_model: if config.text_model.is_empty() {
+                        service.text_model().to_owned()
+                    } else {
+                        config.text_model
+                    },
+                    transcribes: service.transcribes(),
+                    translates: service.translates(),
                     model: if config.model.is_empty() { service.model().to_owned() } else { config.model },
                     address: config.address,
                     limit: config.limit,
                     price: price(service),
-                    spent: cost(service, self.store().sent(service.id(), since)?),
+                    text_price: text_price(service),
+                    spent: self.store().spent(service.id(), since)?,
                     word_times: service.abilities().word_times,
                     finds_language: service.abilities().finds_language,
                 })
@@ -217,11 +266,24 @@ impl Engines for Motors {
         }
     }
 
-    fn allow(&self, id: &str, sent: u64, more: u64) -> Result<()> {
-        let service = service(id)?;
-        let limit = self.providers.config(service).limit;
+    fn translator(&self, options: &Translation, threads: usize) -> Result<Box<dyn Translator>> {
+        match &options.service {
+            None => self.local.translator(&options.model, threads),
+            Some(id) => Ok(Box::new(self.providers.writer(service(id)?)?)),
+        }
+    }
+
+    fn cost(&self, id: &str, what: Amount) -> u64 {
+        let Ok(service) = service(id) else { return 0 };
+        match what {
+            Amount::Sound(milliseconds) => cost(service, milliseconds),
+            Amount::Letters(letters) => text_cost(service, letters),
+        }
+    }
+
+    fn allow(&self, id: &str, spent: u64, more: u64) -> Result<()> {
         // Without a published price there is nothing to count, and the account is of who gave the address.
-        if price(service).is_some() && cost(service, sent + more) > limit { Err(Problem::LimitReached) } else { Ok(()) }
+        if spent + more > self.providers.config(service(id)?).limit { Err(Problem::LimitReached) } else { Ok(()) }
     }
 
     fn tasks(&self, most: usize) -> usize {
@@ -267,8 +329,8 @@ mod tests {
         let providers = open();
         assert_eq!(providers.provider(Service::Deepgram).err(), Some(Problem::KeyMissing));
         assert_eq!(providers.save_key("openai", "two words").err(), Some(Problem::KeyRefused));
-        providers.set("deepgram", " nova-3 ", "", 5_000_000).unwrap();
-        assert_eq!(providers.set("nobody", "", "", 0), Err(Problem::NotFound));
+        providers.set("deepgram", " nova-3 ", "", "", 5_000_000).unwrap();
+        assert_eq!(providers.set("nobody", "", "", "", 0), Err(Problem::NotFound));
         assert_eq!(
             open().config(Service::Deepgram),
             Config { model: "nova-3".into(), limit: 5_000_000, ..Config::default() }

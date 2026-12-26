@@ -2,6 +2,17 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+/// What a model is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModelKind {
+    #[default]
+    Speech,
+    Translation,
+    /// It reads and writes what is asked: summaries, reviews, and translations too.
+    Language,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Model {
     pub id: String,
@@ -15,10 +26,15 @@ pub struct Model {
     pub memory: u64,
     /// From one to six, to put them in order.
     pub accuracy: u8,
-    /// None is every language of Whisper.
+    /// None is about a hundred, and every one that the app offers.
     pub languages: Option<Vec<String>>,
     pub licence: String,
     pub version: String,
+    #[serde(default)]
+    pub kind: ModelKind,
+    /// How the program of its kind has to talk with it.
+    #[serde(default)]
+    pub family: String,
 }
 
 /// The models the app offers. It ships with the app: reading it opens no connection.
