@@ -1,0 +1,21 @@
+[package]
+name = "cuebrook-audio"
+description = "Plays the light copy of a sound, from any moment and at any speed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal.workspace = true
+symphonia.workspace = true
+
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
