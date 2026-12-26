@@ -11,7 +11,9 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+cuebrook-core.workspace = true
 cuebrook-engine.workspace = true
+cuebrook-language.workspace = true
 cuebrook-network.workspace = true
 keyring.workspace = true
 serde.workspace = true

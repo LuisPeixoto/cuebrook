@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
-    Acceleration, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers, Vault,
+    Acceleration, Amount, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers,
+    Vault,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, Task};
@@ -144,6 +145,11 @@ impl Engines for Counting {
         Ok(Chosen { engine: Box::new(Shared(Arc::clone(&self.0))), model: PathBuf::new(), voice: None })
     }
 
+    fn cost(&self, _: &str, what: Amount) -> u64 {
+        let (Amount::Sound(amount) | Amount::Letters(amount)) = what;
+        amount
+    }
+
     fn allow(&self, _: &str, sent: u64, more: u64) -> Result<(), Problem> {
         if sent + more > ALLOWED { Err(Problem::LimitReached) } else { Ok(()) }
     }
@@ -161,7 +167,7 @@ fn until(library: &Library, id: TaskId, state: TaskState) -> Task {
 
 fn text(library: &Library, id: TaskId) -> String {
     let store = library.store();
-    store.passages(store.task(id).unwrap().layer).unwrap().into_iter().map(|passage| passage.text).collect()
+    store.passages(store.task(id).unwrap().layer.unwrap()).unwrap().into_iter().map(|passage| passage.text).collect()
 }
 
 fn all(seconds: u64) -> String {
@@ -321,7 +327,7 @@ fn a_key_is_nowhere_but_in_the_keychain() {
     let models = Arc::new(Models::new(&home.path().join("models"), Arc::clone(&journal), |_| {}));
     let vault = Vault::named(&format!("Cuebrook test {}", std::process::id()));
     let providers = Arc::new(Providers::new(home.path(), models.network(), vault));
-    providers.set("compatible", "", &address, 0).unwrap();
+    providers.set("compatible", "", "", &address, 0).unwrap();
     providers.save_key("compatible", SECRET).unwrap();
     let none = PathBuf::new;
     let acceleration = Arc::new(Acceleration::new(home.path(), None, none(), none(), Arc::clone(&journal)));
@@ -421,7 +427,7 @@ fn killed_in_the_middle_it_goes_on_and_loses_less_than_thirty_seconds() {
     assert!(library.store().task(id).unwrap().saved >= u64::try_from(before).unwrap(), "nothing saved was lost");
     wait("the end", 280, || (library.store().task(id).unwrap().state == TaskState::Done).then_some(()));
     let store = library.store();
-    let passages = store.passages(store.task(id).unwrap().layer).unwrap();
+    let passages = store.passages(store.task(id).unwrap().layer.unwrap()).unwrap();
     for pair in passages.windows(2) {
         assert!(pair[1].from + 50 >= pair[0].to, "nothing is said twice: {pair:?}");
         assert!(pair[1].from < pair[0].to + 5_000, "nothing is missing: {pair:?}");

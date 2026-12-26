@@ -4,6 +4,7 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod export;
 mod hardware;
 mod health;
 mod import;
@@ -13,7 +14,10 @@ mod problem;
 mod project;
 mod providers;
 mod queue;
+mod subtitles;
+mod text;
 mod transcript;
+mod translation;
 mod worker;
 
 use std::fs::{self, File};
@@ -21,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cuebrook_core::{MediaId, Millis, Moment, ProjectId, TaskId};
+use cuebrook_core::{LayerId, MediaId, Millis, Moment, ProjectId, TaskId};
 use cuebrook_media::Tools;
 use cuebrook_storage::Store;
 use serde::Serialize;
@@ -29,6 +33,8 @@ use serde::Serialize;
 pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proof, Trial};
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
+pub use cuebrook_subtitles::SubtitleFormat;
+pub use export::Export;
 pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
@@ -37,8 +43,11 @@ pub use models::{Local, ModelView, Models, ModelsView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
-pub use queue::{Chosen, Engines, Options};
-pub use transcript::{Doubt, Format, Heard, TaskView, Transcript, write};
+pub use queue::{Amount, Chosen, Engines, Options};
+pub use subtitles::{Kept, OpenedView};
+pub use text::Change;
+pub use transcript::{Doubt, Heard, TaskView, Transcript};
+pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
 
 /// What the interface is told while it does something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -66,6 +75,10 @@ pub enum Event {
         done: u64,
         total: u64,
     },
+    /// A person changed a text, or undid a change.
+    Text {
+        layer: LayerId,
+    },
     /// A passage was saved.
     Passage {
         task: TaskId,
@@ -80,6 +93,7 @@ pub struct Library {
     tools: Option<Tools>,
     tell: Tell,
     import: Arc<import::Desk>,
+    tray: subtitles::Tray,
     worker: worker::Worker,
     /// Before the store and the lock, so it stops while both are still there.
     queue: Option<queue::Queue>,
@@ -116,6 +130,7 @@ impl Library {
             tools,
             tell,
             import: Arc::default(),
+            tray: subtitles::Tray::default(),
             worker,
             queue: None,
             journal,

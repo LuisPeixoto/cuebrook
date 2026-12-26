@@ -1,21 +1,9 @@
-import {
-  Button,
-  Checkbox,
-  Chip,
-  fill,
-  formatTime,
-  KeyValues,
-  Notice,
-  PageHeader,
-  Panel,
-  Progress,
-  Segmented,
-  Waveform,
-} from "@cuebrook/ui";
+import { Button, Chip, fill, formatTime, KeyValues, Notice, PageHeader, Panel, Progress, Waveform } from "@cuebrook/ui";
 import { useState } from "react";
 import { Reading, Ready, sentenceOf } from "../App.tsx";
+import { ExportText } from "../dialogs/ExportText.tsx";
 import { useText } from "../lib/i18n/index.tsx";
-import type { Passage, Task, TextFormat } from "../lib/library.ts";
+import type { Passage, Task } from "../lib/library.ts";
 import { hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
@@ -30,6 +18,7 @@ export function Transcript({ id }: { id: string }) {
   const share = useShare();
   const nameOf = useModelNames();
   const { value, problem } = useRead((library) => library.readTranscript(id), id, "tasks", "passage", "library");
+  const [exporting, setExporting] = useState(false);
   if (!value) return <Reading problem={problem} />;
 
   const { task, passages } = value;
@@ -106,7 +95,25 @@ export function Transcript({ id }: { id: string }) {
           {doubts && <p className="quiet text-small">{t.doubtsHint}</p>}
         </Panel>
         <div className="stack">
-          {passages.length > 0 && <Export task={task} />}
+          {passages.length > 0 && task.layer && (
+            <Panel title={t.export}>
+              <div className="cb-row">
+                <Button variant="strong" icon="down" onClick={() => setExporting(true)}>
+                  {t.export}
+                </Button>
+                {task.state === "done" && (
+                  <Button icon="edit" href={hrefOf({ page: "media", media: task.media, step: "transcript" })}>
+                    {text.translation.write}
+                  </Button>
+                )}
+                {task.state === "done" && (
+                  <Button icon="globe" href={hrefOf({ page: "translate", media: task.media })}>
+                    {text.translation.translate}
+                  </Button>
+                )}
+              </div>
+            </Panel>
+          )}
           <Panel title={t.about}>
             <KeyValues
               items={[
@@ -120,6 +127,13 @@ export function Transcript({ id }: { id: string }) {
           {task.state === "running" && <Resources />}
         </div>
       </div>
+      {exporting && task.layer && (
+        <ExportText
+          layer={{ id: task.layer, media: task.media, language: task.language ?? "und" }}
+          name={task.name}
+          onClose={() => setExporting(false)}
+        />
+      )}
       <Ready />
     </>
   );
@@ -154,50 +168,5 @@ function Passages({ passages }: { passages: Passage[] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-const formats = ["txt", "srt", "vtt"] as const;
-
-function Export({ task }: { task: Task }) {
-  const t = useText().task;
-  const { library, run } = useDesk();
-  const [format, setFormat] = useState<TextFormat>("txt");
-  const [times, setTimes] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-  const copy = () =>
-    run(async () => {
-      await navigator.clipboard.writeText(await library.readText(task.id, format, times));
-      setSaid(t.copied);
-    });
-  const save = () =>
-    run(async () => {
-      setSaid((await library.exportText(task.id, format, times, t.save)) ? t.exported : null);
-    });
-  return (
-    <Panel title={t.export}>
-      <Segmented
-        label={t.format}
-        showLabel
-        value={format}
-        onChange={(value) => {
-          setFormat(value as TextFormat);
-          setSaid(null);
-        }}
-        options={formats.map((value) => ({ value, label: value.toUpperCase() }))}
-      />
-      {format === "txt" && <Checkbox label={t.times} checked={times} onChange={setTimes} />}
-      <div className="cb-row">
-        <Button variant="strong" icon="down" onClick={save}>
-          {t.save}
-        </Button>
-        <Button icon="copy" onClick={copy}>
-          {t.copy}
-        </Button>
-      </div>
-      <p role="status" className="quiet text-small">
-        {said}
-      </p>
-    </Panel>
   );
 }

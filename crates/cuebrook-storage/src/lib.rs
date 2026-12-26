@@ -5,6 +5,7 @@ mod library;
 mod media;
 mod schema;
 mod tasks;
+mod text;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -14,7 +15,8 @@ use rusqlite::Connection;
 pub use error::{Result, StorageError};
 pub use library::{NewProject, ProjectEdit, ProjectSummary};
 pub use media::{MediaEntry, NewMedia, StoredTrack};
-pub use tasks::Task;
+pub use tasks::{NewTask, Task, TaskKind};
+pub use text::{Edit, NewLayer};
 
 pub struct Store {
     connection: Connection,

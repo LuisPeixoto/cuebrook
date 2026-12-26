@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use cuebrook_core::Moment;
 use cuebrook_engine::{Careful, Device, Engine, EngineError, Heard, Request, Worker, proves, word_errors};
+use cuebrook_language::{Family, Job, LocalTranslator, Translator, Writer};
 use serde::{Deserialize, Serialize};
 
 use crate::hardware::hardware;
@@ -304,6 +305,65 @@ impl Acceleration {
             });
         };
         Box::new(Careful { fast: Box::new(fast), sure: Box::new(sure), fell: Box::new(fell) })
+    }
+
+    /// The program that writes, with the card when it proved itself with this model. The proof is a sentence with a number and a
+    /// negation: a driver that computes wrong writes neither.
+    pub(crate) fn writer(&self, program: PathBuf, name: &str, model: &Path, family: Family, threads: usize) -> Writer {
+        let sure = Writer { program: program.clone(), gpu: false, scratch: self.scratch.clone() };
+        // The program for cards has the same name of the one for speech, and is where that one is.
+        let card = self.program.as_ref().map(|speech| {
+            let name = speech.file_name().unwrap_or_default().to_string_lossy().replace("worker", "writer");
+            speech.with_file_name(name)
+        });
+        let (Some(card), true) = (card.filter(|card| card.is_file()), lock(&self.kept).allowed) else { return sure };
+        let Some(device) = self.device() else { return sure };
+        let fast = Writer { program: card, gpu: true, ..sure.clone() };
+        let key = proof_key(&device, name);
+        let known = lock(&self.kept).proofs.get(&key).cloned();
+        let proof = known.or_else(|| {
+            let job = Job {
+                from: Some("en".into()),
+                to: "pt-BR".into(),
+                lines: vec!["The river is 320 kilometres long, and nobody owns it.".into()],
+                ..Job::default()
+            };
+            let run = |writer: &Writer, patience: Duration| {
+                let (mut text, start) = (String::new(), Instant::now());
+                let cancel = Arc::new(AtomicBool::new(false));
+                let (stop, over) = (Arc::clone(&cancel), Arc::new(AtomicBool::new(false)));
+                let done = Arc::clone(&over);
+                let watch = std::thread::spawn(move || {
+                    while !done.load(Ordering::Relaxed) && start.elapsed() < patience {
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                    stop.store(true, Ordering::Relaxed);
+                });
+                let translator = LocalTranslator { writer: writer.clone(), model: model.to_owned(), family, threads };
+                let answer = translator.translate(&job, &cancel, &mut |_, line| text = line);
+                let took = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+                over.store(true, Ordering::Relaxed);
+                let _ = watch.join();
+                let plain = text.to_lowercase();
+                let right =
+                    plain.contains("320") && ["ninguém", "não", "nenhum"].iter().any(|word| plain.contains(word));
+                answer.ok().map(|()| (right, took))
+            };
+            let (_, processor) = run(&sure, Duration::from_secs(10 * 60))?;
+            let card = run(&fast, Duration::from_millis(processor) + Duration::from_secs(60));
+            let proof = Proof {
+                device: device.name.clone(),
+                model: name.to_owned(),
+                right: card.is_some_and(|(right, _)| right),
+                fell: None,
+                card: card.map(|(_, took)| took),
+                processor,
+            };
+            self.journal.write(Note::CardTried { right: proof.right, card: proof.card.unwrap_or(0), processor });
+            let _ = self.change(|kept| drop(kept.proofs.insert(key, proof.clone())));
+            Some(proof)
+        });
+        if proof.is_some_and(|proof| proof.trusted()) { fast } else { sure }
     }
 
     fn prove(&self, fast: &Worker, sure: &Worker, device: &Device, name: &str, model: &Path) -> Result<Proof> {

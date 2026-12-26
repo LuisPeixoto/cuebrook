@@ -10,6 +10,8 @@ export const choices = {
   /** Notices of the system, when the window is not in front. */
   notifyDone: ["yes", "no"],
   notifyFailed: ["yes", "no"],
+  /** The computer does not sleep while something is being made. */
+  awake: ["yes", "no"],
   /** Whether the first run was seen, to the end or not. */
   welcomed: ["no", "yes"],
 } as const;
@@ -34,6 +36,7 @@ export const defaults: Settings = {
   offline: "no",
   notifyDone: "yes",
   notifyFailed: "yes",
+  awake: "yes",
   welcomed: "no",
 };
 

@@ -92,7 +92,7 @@ function Choose(props: {
   const { model } = props;
   // The suggestion first, then one that is more careful and one that is lighter, among those that fit.
   const wanted = models.find((one) => one.id === suggested)!;
-  const fit = models.filter((one) => one.fits && !one.languages);
+  const fit = models.filter((one) => one.kind === "speech" && one.fits && !one.languages);
   const offers = [
     wanted,
     fit.filter((one) => one.size > wanted.size && one.accuracy >= wanted.accuracy).at(-1),

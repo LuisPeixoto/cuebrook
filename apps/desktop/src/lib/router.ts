@@ -3,6 +3,9 @@ import { useSyncExternalStore } from "react";
 export const sections = ["general", "performance", "privacy", "diagnostics", "components", "about"] as const;
 export type Section = (typeof sections)[number];
 
+export const steps = ["transcript", "translation", "languages", "compare"] as const;
+export type Step = (typeof steps)[number];
+
 export type Place =
   | { page: "home" }
   | { page: "projects" }
@@ -16,6 +19,10 @@ export type Place =
   | { page: "providers" }
   | { page: "history" }
   | { page: "notices" }
+  | { page: "glossaries" }
+  | { page: "subtitles" }
+  | { page: "translate"; media: string }
+  | { page: "media"; media: string; step: Step }
   | { page: "tasks" }
   | { page: "transcribe" }
   | { page: "task"; task: string }
@@ -38,6 +45,10 @@ export function parseRoute(address: string): Route {
   }
   if (page === "models" && second === "benchmark") return { page: "benchmark", query };
   if (page === "models" && second) return { page: "model", model: decodeURIComponent(second), query };
+  if (page === "media" && second) {
+    if (third === "translate") return { page: "translate", media: second, query };
+    return { page, media: second, step: steps.includes(third as Step) ? (third as Step) : "transcript", query };
+  }
   if (page === "task" && second) return { page, task: second, query };
   if (
     page === "projects" ||
@@ -46,6 +57,8 @@ export function parseRoute(address: string): Route {
     page === "models" ||
     page === "providers" ||
     page === "history" ||
+    page === "glossaries" ||
+    page === "subtitles" ||
     page === "notices" ||
     page === "tasks" ||
     page === "transcribe"
@@ -70,6 +83,10 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     providers: () => "/providers",
     history: () => "/history",
     notices: () => "/notices",
+    glossaries: () => "/glossaries",
+    subtitles: () => "/subtitles",
+    translate: () => `/media/${(place as { media: string }).media}/translate`,
+    media: () => `/media/${(place as { media: string }).media}/${(place as { step: Step }).step}`,
     tasks: () => "/tasks",
     transcribe: () => "/transcribe",
     task: () => `/task/${"task" in place && place.task}`,

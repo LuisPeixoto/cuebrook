@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-17120F" alt="Windows, macOS and Linux" />
 </p>
 
-Cuebrook is a desktop studio for transcription and, in the next versions, translation and subtitles. It works offline with free models, asks for no account and
+Cuebrook is a desktop studio for transcription, translation and, in the next phases, subtitles and video. It works offline with free models, asks for no account and
 no key, and will take a recording from import to the finished video without another program.
 
 > **It is being built.** What is below is in the source code and goes out in version 1.0, with [the next phases](docs/roadmap.md). The last release, 0.2, keeps
@@ -23,7 +23,9 @@ no key, and will take a recording from import to the finished video without anot
 - **A time and a confidence for each word**, and a mark on what the model was unsure of. The text is what it heard, with no correction.
 - **Nothing is lost**: after a crash or a power cut, a task goes on from the last saved passage.
 - **Video cards only when they earn it**: a card has to transcribe a sample right, and faster than the processor.
-- **TXT, SRT and VTT**, and the clipboard.
+- **Translation in context** into many languages at once, on this computer or with a service, with glossaries and Brazilian and European Portuguese apart.
+- **What a person approved is never replaced**, and a change in the original marks what is outdated.
+- **Eight formats of subtitles**, to open and to save, alone or in two languages.
 - **Outside services are optional.** The key stays in the keychain of the system, and a question with the price comes before anything is sent.
 - **Projects** for seventeen formats of audio and video. The originals are never touched.
 
@@ -41,7 +43,6 @@ These are pictures of the approved design, not of the running app.
 
 ## What it will do
 
-- **Translate** in context into many languages, with glossaries and Brazilian and European Portuguese apart.
 - **Edit** by clicking words and hearing them, with the whole review possible from the keyboard.
 - **Subtitle** with reading rules, styles, word highlights, and export to every common format.
 - **Render** the finished videos, one for each language.
@@ -67,6 +68,7 @@ git clone https://github.com/LuisPeixoto/cuebrook.git
 cd cuebrook
 npm ci
 tools/build-worker.sh   # once, a minute
+tools/build-writer.sh   # once, a minute
 tools/build-ffmpeg.sh   # once, some minutes
 npm run tauri dev
 ```
@@ -76,6 +78,7 @@ npm run tauri dev
 | Document | What it is for |
 |---|---|
 | [Transcription](docs/guides/transcription.md) | Models, video cards, outside services and what to do when something goes wrong |
+| [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
 | [Screens](docs/screens.md) | The approved design of every screen |

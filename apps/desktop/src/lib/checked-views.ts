@@ -1,5 +1,5 @@
 import { sections } from "./router.ts";
-import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning } from "./sample-ids.ts";
+import { sampleDone, sampleEmptyProject, sampleMedia, sampleProject, sampleRunning } from "./sample-ids.ts";
 import type { View } from "./self-check.ts";
 
 const [wide, normal, small, smallest] = [
@@ -42,6 +42,15 @@ export const pages = [
   "/history?empty=1",
   "/notices",
   "/notices?empty=1",
+  "/glossaries",
+  "/glossaries?empty=1",
+  "/subtitles",
+  "/subtitles?empty=1",
+  `/media/${sampleMedia}/transcript`,
+  `/media/${sampleMedia}/translation`,
+  `/media/${sampleMedia}/languages`,
+  `/media/${sampleMedia}/compare`,
+  `/media/${sampleMedia}/translate`,
   "/providers",
   "/providers?empty=1",
   "/settings/performance?empty=1",

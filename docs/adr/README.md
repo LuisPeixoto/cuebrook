@@ -10,11 +10,10 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0004](0004-ffmpeg.md) | FFmpeg is built by this project, as a separate LGPL program with no network | 2 |
 | [0005](0005-storage.md) | One SQLite database, working files beside it, originals only read | 2 |
 | [0006](0006-engine-process.md) | Each engine is a program of its own, and proves itself before it is used | 3 |
+| [0007](0007-local-translation.md) | Local translation with a model made for it, in numbered lines | 4 |
 
 ## Still open
 
 | Question | Decided in |
 |---|---|
-| How the engine processes talk, and which builds of whisper.cpp ship | Phase 3, first branch |
-| Which local model translates with context | Phase 4, first branch, by measurement |
 | Which model finds speakers without asking for an account | Phase 8, first branch, by measurement |

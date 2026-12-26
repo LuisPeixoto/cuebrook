@@ -7,6 +7,7 @@ import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
+import { taskHref } from "./Tasks.tsx";
 
 type Choice = { settings: Settings; onChange: (part: Partial<Settings>) => void };
 
@@ -22,9 +23,12 @@ function useSentence() {
   const words = useWords();
   return (task: Task) =>
     task.state === "done"
-      ? { title: t.done, body: fill(t.doneBody, { name: task.name, duration: words.duration(task.duration) }) }
+      ? {
+          title: task.kind === "translate" ? t.translated : t.done,
+          body: fill(t.doneBody, { name: task.name, duration: words.duration(task.duration) }),
+        }
       : {
-          title: t.failed,
+          title: task.kind === "translate" ? t.untranslated : t.failed,
           body: fill(t.failedBody, {
             name: task.name,
             problem: sentenceOf({ code: task.problem ?? "unexpected" }, text.failures),
@@ -67,8 +71,10 @@ export function Notices({ settings, onChange }: Choice) {
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
   const proofs = useRead((library) => library.readAcceleration(), "acceleration", "tasks").value?.proofs ?? [];
   const models = useRead((library) => library.readModels(), "models").value?.models;
+  const providers = useRead((library) => library.readProviders(), "providers", "tasks").value;
   if (!value) return <Reading problem={problem} />;
   const all = noticesOf(value);
+  const near = (providers ?? []).filter((one) => one.hasKey && one.limit > 0 && one.spent >= one.limit * 0.9);
   const fell = proofs.filter((proof) => proof.fell);
   const seen = settings.seen ?? 0;
   const fresh = all.filter((task) => task.finished! > seen).length + fell.filter((proof) => proof.fell! > seen).length;
@@ -87,7 +93,7 @@ export function Notices({ settings, onChange }: Choice) {
       />
       <div className="with-side">
         <div className="stack">
-          {!all.length && !fell.length && (
+          {!all.length && !fell.length && !near.length && (
             <EmptyState
               title={t.empty}
               actions={
@@ -99,6 +105,18 @@ export function Notices({ settings, onChange }: Choice) {
               {t.emptyBody}
             </EmptyState>
           )}
+          {near.map((one) => (
+            <Notice
+              key={one.id}
+              tone="warning"
+              title={fill(one.spent >= one.limit ? t.limitReached : t.limitNear, {
+                name: one.name || text.providers.compatible,
+              })}
+              actions={<Button href={hrefOf({ page: "providers" })}>{t.changeLimit}</Button>}
+            >
+              {fill(t.limitBody, { spent: words.money(one.spent), limit: words.money(one.limit) })}
+            </Notice>
+          ))}
           {fell.map((proof) => (
             <Notice
               key={proof.model}
@@ -121,7 +139,7 @@ export function Notices({ settings, onChange }: Choice) {
                 <Panel key={title} title={title}>
                   {tasks.map((task) => {
                     const { title, body } = sentence(task);
-                    const page = hrefOf({ page: "task", task: task.id });
+                    const page = taskHref(task);
                     return (
                       <Notice
                         key={task.id}

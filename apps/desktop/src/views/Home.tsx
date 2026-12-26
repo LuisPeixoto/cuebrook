@@ -74,6 +74,12 @@ export function Home() {
           hint={text.tasks.emptyBody}
           href={hrefOf({ page: "transcribe" })}
         />
+        <ActionCard
+          icon="captions"
+          title={text.subtitles.title}
+          hint={text.subtitles.description}
+          href={hrefOf({ page: "subtitles" })}
+        />
         <ActionCard icon="film" title={t.importMedia} hint={t.importHint} onClick={() => choose(false)} />
         <ActionCard icon="down" title={t.importFolder} hint={t.importFolderHint} onClick={() => choose(true)} />
         <ActionCard icon="plus" title={t.newProject} hint={t.newProjectHint} onClick={() => setCreating(true)} />

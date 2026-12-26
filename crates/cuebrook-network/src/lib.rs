@@ -38,6 +38,7 @@ pub struct Connection {
 pub enum Purpose {
     Model,
     Audio,
+    Text,
     KeyTest,
 }
 

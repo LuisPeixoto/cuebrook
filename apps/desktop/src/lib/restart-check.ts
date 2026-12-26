@@ -85,14 +85,46 @@ async function transcribeAll(outside = false): Promise<string> {
     return location.hash.startsWith("#/task/") && document.querySelector(".passages li");
   });
   await until("the end", () => !document.querySelector(".big-progress"));
+  document.querySelector<HTMLButtonElement>("main .cb-button--strong")!.click();
   for (const format of ["txt", "srt"]) {
-    const labels = [...document.querySelectorAll<HTMLElement>("main .cb-segmented label")];
+    await until("the formats", () => document.querySelector("dialog[open] .cb-segmented"));
+    const labels = [...document.querySelectorAll<HTMLElement>("dialog[open] .cb-segmented label")];
     labels.find((label) => label.textContent?.toLowerCase() === format)!.click();
     await pause(100);
-    document.querySelector<HTMLButtonElement>("main .cb-button--strong")!.click();
-    await until(`the ${format} file`, () => document.querySelector("main p[role=status]")?.textContent);
+    document.querySelector<HTMLButtonElement>("dialog[open] .cb-button--primary")!.click();
+    await until(`the ${format} file`, () => document.querySelector("dialog[open] p[role=status]")?.textContent);
   }
   return [...document.querySelectorAll(".passages .text-transcript")].map((part) => part.textContent).join(" ");
+}
+/** From a transcript that is ready to its translation, with the model of this computer. */
+async function translateAll(): Promise<string> {
+  (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
+  (await until("the transcript", () => document.querySelector<HTMLAnchorElement>('main a[href*="/task/"]'))).click();
+  (await until("the way in", () => document.querySelector<HTMLAnchorElement>('main a[href$="/translate"]'))).click();
+  (await until("the start", () => document.querySelector<HTMLButtonElement>("main .cb-button--full:enabled"))).click();
+  await until("the translation", () => {
+    const trouble = document.querySelector("main .cb-notice--negative");
+    if (trouble) throw new Error(trouble.textContent ?? "");
+    return location.hash.includes("/translation") && document.querySelector(".cb-segment--two");
+  });
+  const texts = () =>
+    [...document.querySelectorAll<HTMLElement>(".cb-segment--two .cb-segment__text:nth-of-type(2)")].map(
+      (part) => part.innerText,
+    );
+  await until("every passage", () => texts().length > 0 && texts().every((text) => text.trim()));
+  // It is corrected by hand, and then the change is undone.
+  const field = () => document.querySelector<HTMLTextAreaElement>(".cb-segment textarea");
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  const box = await until("the field", field);
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  set.call(box, "Escrito à mão.");
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  await pause(50);
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await until("the change", () => texts()[0].includes("Escrito à mão."));
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+  await until("the text of before", () => !texts()[0].includes("Escrito à mão."));
+  return texts().join(" ");
 }
 const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
@@ -119,6 +151,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "library") extra = await openFirst();
     if (task === "welcome") extra = await firstRun();
     if (task === "service") extra = await transcribeAll(true);
+    if (task === "translate") extra = await translateAll();
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;

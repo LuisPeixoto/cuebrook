@@ -91,11 +91,13 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
 
   const selected = media.find((one) => one.id === chosen) ?? media[0];
   /** The last transcription of a media that was not given up. */
-  const taskOf = (one: Media) => tasks?.filter((task) => task.media === one.id && task.state !== "cancelled").at(-1);
+  const taskOf = (one: Media) =>
+    tasks?.filter((task) => task.media === one.id && task.kind === "transcribe" && task.state !== "cancelled").at(-1);
   const items = (one: Media): MenuItem[] => {
     const state = stateOf(one);
     return [
       ...(taskOf(one) ? [{ id: "transcript", label: t.transcript }] : []),
+      ...(taskOf(one)?.state === "done" || !one.chosen ? [{ id: "translate", label: text.translation.translate }] : []),
       ...(one.chosen ? [{ id: "transcribe", label: t.transcribe }] : []),
       ...(state === "missing" || state === "changed" ? [{ id: "find", label: t.find }] : []),
       ...(state === "failed" ? [{ id: "again", label: t.prepareAgain }] : []),
@@ -166,6 +168,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
           items={items(one)}
           onPick={(what) => {
             if (what === "transcript") go({ page: "task", task: taskOf(one)!.id });
+            if (what === "translate") go({ page: "media", media: one.id, step: "languages" });
             if (what === "transcribe") go({ page: "transcribe" }, { project: id, media: one.id });
             if (what === "find") void find(one);
             if (what === "again") void again(one);

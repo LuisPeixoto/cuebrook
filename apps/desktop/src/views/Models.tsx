@@ -57,7 +57,10 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
         <span className="stacked">
           <a href={hrefOf({ page: "model", model: model.id })}>{model.name}</a>
           <small className="quiet">
-            {fill(t.detail, { level: t.levels[model.accuracy - 1], licence: model.licence })}
+            {fill(t.detail, {
+              level: model.kind === "speech" ? t.levels[model.accuracy - 1] : t.kinds[model.kind],
+              licence: model.licence,
+            })}
           </small>
         </span>
       ),

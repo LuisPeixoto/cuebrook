@@ -13,7 +13,7 @@ The first phase is the [design system](design-system.md): every later phase is b
 | ✅ [1. Design system](phases/01-design-system.md) | v0.1.0 | 5 | 0 | 15 | [#1](https://github.com/LuisPeixoto/cuebrook/issues/1) |
 | ✅ [2. Foundation](phases/02-foundation.md) | v0.2.0 | 9 | 1 | 60 | [#2](https://github.com/LuisPeixoto/cuebrook/issues/2) |
 | ✅ [3. Transcription](phases/03-transcription.md) | v1.0.0 | 15 | 8 | 137 | [#3](https://github.com/LuisPeixoto/cuebrook/issues/3) |
-| [4. Translation](phases/04-translation.md) | v1.0.0 | 7 | 12 | 44 | [#4](https://github.com/LuisPeixoto/cuebrook/issues/4) |
+| ✅ [4. Translation](phases/04-translation.md) | v1.0.0 | 7 | 12 | 44 | [#4](https://github.com/LuisPeixoto/cuebrook/issues/4) |
 | [5. Editor](phases/05-editor.md) | v1.0.0 | 7 | 8 | 58 | [#5](https://github.com/LuisPeixoto/cuebrook/issues/5) |
 | [6. Subtitles](phases/06-subtitles.md) | v1.0.0 | 3 | 9 | 57 | [#6](https://github.com/LuisPeixoto/cuebrook/issues/6) |
 | [7. Video](phases/07-video.md) | v1.0.0 | 1 | 7 | 22 | [#7](https://github.com/LuisPeixoto/cuebrook/issues/7) |

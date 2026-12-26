@@ -79,6 +79,10 @@ pub enum Note {
         model: Code,
         code: Code,
     },
+    Translated {
+        lines: usize,
+        took: u64,
+    },
     /// A card transcribed the sample: whether it was right, and the milliseconds of each one.
     CardTried {
         right: bool,
@@ -129,7 +133,10 @@ impl Note {
             | Self::CheckedLibrary { .. } => Module::Library,
             Self::ModelArrived { .. } | Self::ModelNotArrived { .. } => Module::Models,
             Self::CardTried { .. } | Self::CardFell => Module::Models,
-            Self::Transcribed { .. } | Self::NotTranscribed { .. } | Self::TasksRecovered { .. } => Module::Tasks,
+            Self::Translated { .. }
+            | Self::Transcribed { .. }
+            | Self::NotTranscribed { .. }
+            | Self::TasksRecovered { .. } => Module::Tasks,
             Self::Imported { .. } => Module::Import,
             Self::NoTools | Self::Prepared { .. } | Self::NotPrepared { .. } => Module::Media,
         }

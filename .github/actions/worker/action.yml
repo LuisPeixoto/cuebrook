@@ -1,5 +1,5 @@
-name: Worker
-description: Builds the program that runs Whisper models, or takes it from the cache when its recipe did not change
+name: Engines
+description: Builds the programs that run Whisper and language models, or takes them from the cache when their recipes did not change
 inputs:
   target:
     description: The target triple
@@ -7,7 +7,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - id: cache
+    - id: worker
       uses: actions/cache@v4
       with:
         path: |
@@ -15,10 +15,22 @@ runs:
           apps/desktop/src-tauri/binaries/voice.bin
           apps/desktop/src-tauri/binaries/WHISPER-LICENCE.txt
         key: worker-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'worker/**') }}
-    - if: steps.cache.outputs.cache-hit != 'true'
+    - if: steps.worker.outputs.cache-hit != 'true'
       shell: bash
       run: tools/build-worker.sh ${{ inputs.target }}
-    # The same program for video cards. Only Windows and Linux need it: on Apple silicon the first one already uses the card.
+    - id: writer
+      uses: actions/cache@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-writer-${{ inputs.target }}*
+          apps/desktop/src-tauri/binaries/LLAMA-LICENCE.txt
+        key: writer-${{ inputs.target }}-${{ hashFiles('tools/build-writer.sh', 'writer/**') }}
+    - if: steps.writer.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WRITER_WORK=/d/w; fi
+        tools/build-writer.sh ${{ inputs.target }}
+    # The same programs for video cards. Only Windows and Linux need them: on Apple silicon the first ones already use the card.
     - if: runner.os == 'Linux'
       shell: bash
       run: sudo apt-get install -y libvulkan-dev
@@ -26,13 +38,16 @@ runs:
       if: runner.os != 'macOS'
       uses: actions/cache@v4
       with:
-        path: apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-*
-        key: worker-vulkan-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'tools/get-vulkan.sh', 'worker/**') }}
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-*
+          apps/desktop/src-tauri/binaries/cuebrook-writer-vulkan-*
+        key: engines-vulkan-${{ inputs.target }}-${{ hashFiles('tools/build-worker.sh', 'tools/build-writer.sh', 'tools/get-vulkan.sh', 'worker/**', 'writer/**') }}
     - if: runner.os != 'macOS' && steps.vulkan.outputs.cache-hit != 'true'
       shell: bash
       run: |
         VULKAN_SDK="$(tools/get-vulkan.sh)"
         export VULKAN_SDK CMAKE_PREFIX_PATH="$VULKAN_SDK"
-        if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WORKER_WORK=/d/w; fi
+        if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WORKER_WORK=/d/w CUEBROOK_WRITER_WORK=/d/w; fi
         tools/build-worker.sh ${{ inputs.target }} vulkan
+        tools/build-writer.sh ${{ inputs.target }} vulkan
         ls -l apps/desktop/src-tauri/binaries

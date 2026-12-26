@@ -86,7 +86,9 @@
     "sha256": "ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26",
     "memory": 2200000000,
     "accuracy": 5,
-    "languages": ["en"],
+    "languages": [
+      "en"
+    ],
     "licence": "MIT",
     "version": "2025-03-19"
   },
@@ -102,5 +104,65 @@
     "languages": null,
     "licence": "MIT",
     "version": "2024-10-29"
+  },
+  {
+    "id": "hy-mt3-1.8b",
+    "name": "Hy-MT3 1.8B",
+    "file": "hy-mt3-1.8b-q4_k_m.gguf",
+    "url": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
+    "size": 1348432160,
+    "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+    "memory": 2000000000,
+    "accuracy": 4,
+    "languages": null,
+    "licence": "Apache-2.0",
+    "version": "2026-11-24",
+    "kind": "translation",
+    "family": "hy"
+  },
+  {
+    "id": "hy-mt3-7b",
+    "name": "Hy-MT3 7B",
+    "file": "hy-mt3-7b-q4_k_m.gguf",
+    "url": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf",
+    "size": 5145531232,
+    "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9",
+    "memory": 6500000000,
+    "accuracy": 6,
+    "languages": null,
+    "licence": "Apache-2.0",
+    "version": "2026-11-24",
+    "kind": "translation",
+    "family": "hy"
+  },
+  {
+    "id": "madlad400-3b",
+    "name": "MADLAD-400 3B",
+    "file": "madlad400-3b-mt-q4_k_m.gguf",
+    "url": "https://huggingface.co/hs-hf/madlad400-3b-mt-gguf/resolve/15a0654f1611cdac1a3d0c5c8bfd31dd6f63f36b/madlad400-3b-mt-q4_k_m.gguf",
+    "size": 1858129696,
+    "sha256": "fa4f14073b53bdadfa843cd986dc7e778cff2d65298fdb83b1fb5c6dcd0085d6",
+    "memory": 2400000000,
+    "accuracy": 2,
+    "languages": null,
+    "licence": "Apache-2.0",
+    "version": "2023-11-27",
+    "kind": "translation",
+    "family": "madlad"
+  },
+  {
+    "id": "gemma-4-e4b",
+    "name": "Gemma 4 E4B",
+    "file": "gemma-4-e4b-it-q4_0.gguf",
+    "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf",
+    "size": 4590807392,
+    "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+    "memory": 6000000000,
+    "accuracy": 5,
+    "languages": null,
+    "licence": "Apache-2.0",
+    "version": "2026-04-02",
+    "kind": "language",
+    "family": "gemma"
   }
 ]

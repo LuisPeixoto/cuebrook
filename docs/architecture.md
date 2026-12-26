@@ -12,10 +12,12 @@ crates/cuebrook-library   what the app does with projects and files, and the log
 crates/cuebrook-process   runs the programs beside the app, with limits                   exists
 crates/cuebrook-engine    the contract of engines, and the local one                    exists
 worker                    the program that runs a Whisper model, over whisper.cpp       exists
+crates/cuebrook-language  language models: translation, and what understands a text        exists
+writer                     the program that runs a language model, over llama.cpp          exists
 crates/cuebrook-models    catalogue, downloads, integrity, licences                    exists
 crates/cuebrook-network   the only door to the internet, that offline mode closes          exists
 crates/cuebrook-providers external services, and the keys in the keychain of the system   exists
-crates/cuebrook-subtitles segmentation, reading rules, formats                         phase 6
+crates/cuebrook-subtitles formats, and later segmentation and the rules of reading     exists
 crates/cuebrook-cli       the command line                                             phase 10
 ```
 

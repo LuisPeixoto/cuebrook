@@ -1,0 +1,364 @@
+use cuebrook_core::{
+    Glossary, GlossaryId, Layer, LayerId, LayerKind, MediaId, Moment, Origin, ProjectId, Segment, SegmentId, Term,
+};
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
+
+use crate::library::{from_word, one, parsed, parsed_or_none, word};
+use crate::{Result, StorageError, Store};
+
+#[derive(Debug, Clone)]
+pub struct NewLayer {
+    pub media: MediaId,
+    pub kind: LayerKind,
+    pub language: String,
+    pub source: Option<LayerId>,
+    pub name: String,
+    pub engine: String,
+}
+
+/// A change of a text, for the history.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Edit {
+    pub id: i64,
+    pub at: Moment,
+    /// The name of what was done, that the interface puts in words.
+    pub what: String,
+    pub before: Vec<Segment>,
+    pub after: Vec<Segment>,
+    pub undone: bool,
+}
+
+/// How many changes of a layer can be undone. The older ones are forgotten first.
+const EDITS_KEPT: i64 = 5_000;
+
+fn json<T: Serialize>(value: &T) -> Result<String> {
+    serde_json::to_string(value).map_err(|error| StorageError::Unexpected(error.to_string()))
+}
+
+fn from_json<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
+    serde_json::from_str(&row.get::<_, String>(column)?)
+        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
+}
+
+fn signed(value: u64) -> Result<i64> {
+    i64::try_from(value).map_err(|_| StorageError::Unexpected(value.to_string()))
+}
+
+fn read_layer(row: &Row<'_>) -> rusqlite::Result<Layer> {
+    Ok(Layer {
+        id: parsed(row, "id")?,
+        media: parsed(row, "media")?,
+        kind: from_word(row, "kind")?,
+        language: row.get("language")?,
+        source: parsed_or_none(row, "source")?,
+        name: row.get("name")?,
+        engine: row.get("engine")?,
+        chosen: row.get("chosen")?,
+        created: Moment(row.get("created")?),
+    })
+}
+
+fn read_segment(row: &Row<'_>) -> rusqlite::Result<Segment> {
+    Ok(Segment {
+        id: parsed(row, "id")?,
+        from: row.get::<_, i64>("start")?.unsigned_abs(),
+        to: row.get::<_, i64>("finish")?.unsigned_abs(),
+        text: row.get("text")?,
+        words: from_json(row, "words")?,
+        source: parsed_or_none(row, "source")?,
+        source_text: row.get("source_text")?,
+        speaker: parsed_or_none(row, "speaker")?,
+        reviewed: row.get("reviewed")?,
+        locked: row.get("locked")?,
+        favorite: row.get("favorite")?,
+        note: row.get("note")?,
+        origin: from_word(row, "origin")?,
+    })
+}
+
+pub(crate) fn put(connection: &Connection, layer: LayerId, segments: &[Segment]) -> Result<()> {
+    let mut statement = connection.prepare_cached(
+        "INSERT INTO segments (id, layer, start, finish, text, words, source, source_text, speaker, reviewed, locked, favorite,
+           note, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+    )?;
+    for one in segments {
+        statement.execute(params![
+            one.id.to_string(),
+            layer.to_string(),
+            signed(one.from)?,
+            signed(one.to)?,
+            one.text,
+            json(&one.words)?,
+            one.source.map(|id| id.to_string()),
+            one.source_text,
+            one.speaker.map(|id| id.to_string()),
+            one.reviewed,
+            one.locked,
+            one.favorite,
+            one.note,
+            word(&one.origin)?,
+        ])?;
+    }
+    Ok(())
+}
+
+/// Takes these out and gives them back as they were. One that is not there is a mistake of who asks, and nothing changes.
+fn take(connection: &Connection, layer: LayerId, ids: &[SegmentId]) -> Result<Vec<Segment>> {
+    let mut statement = connection.prepare_cached("DELETE FROM segments WHERE id = ?1 AND layer = ?2 RETURNING *")?;
+    ids.iter()
+        .map(|id| {
+            let found = statement.query_row(params![id.to_string(), layer.to_string()], read_segment).optional()?;
+            found.ok_or(StorageError::NotFound)
+        })
+        .collect()
+}
+
+pub(crate) fn segments(connection: &Connection, layer: LayerId) -> Result<Vec<Segment>> {
+    let sql = "SELECT * FROM segments WHERE layer = ?1 ORDER BY start, finish, id";
+    let mut statement = connection.prepare_cached(sql)?;
+    let rows = statement.query_map([layer.to_string()], read_segment)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn add_layer(connection: &Connection, new: &NewLayer, now: Moment) -> Result<LayerId> {
+    let id = LayerId::new();
+    // The newest version of a language is the one in use. There is one transcript in use, whatever its language.
+    connection.execute(
+        "UPDATE layers SET chosen = 0 WHERE media = ?1 AND kind = ?2 AND (language = ?3 OR kind = 'transcript')",
+        params![new.media.to_string(), word(&new.kind)?, new.language],
+    )?;
+    connection.execute(
+        "INSERT INTO layers (id, media, kind, language, source, name, engine, chosen, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)",
+        params![
+            id.to_string(),
+            new.media.to_string(),
+            word(&new.kind)?,
+            new.language,
+            new.source.map(|id| id.to_string()),
+            new.name,
+            new.engine,
+            now.0
+        ],
+    )?;
+    Ok(id)
+}
+
+impl Store {
+    pub fn add_layer(&mut self, new: &NewLayer, now: Moment) -> Result<LayerId> {
+        let transaction = self.connection.transaction()?;
+        let id = add_layer(&transaction, new, now)?;
+        transaction.commit()?;
+        Ok(id)
+    }
+
+    pub fn layer(&self, id: LayerId) -> Result<Layer> {
+        Ok(self.connection.query_row("SELECT * FROM layers WHERE id = ?1", [id.to_string()], read_layer)?)
+    }
+
+    pub fn layers(&self, media: MediaId) -> Result<Vec<Layer>> {
+        let mut statement = self.connection.prepare("SELECT * FROM layers WHERE media = ?1 ORDER BY id")?;
+        let rows = statement.query_map([media.to_string()], read_layer)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Puts a version in use, in the place of the others of its language.
+    pub fn choose_layer(&mut self, id: LayerId) -> Result<()> {
+        let sql = "UPDATE layers SET chosen = (id = ?1) FROM (SELECT media AS m, kind AS k, language AS l FROM layers WHERE id = ?1)
+          WHERE media = m AND kind = k AND (language = l OR kind = 'transcript')";
+        one(self.connection.execute(sql, [id.to_string()])?)
+    }
+
+    pub fn rename_layer(&mut self, id: LayerId, name: &str) -> Result<()> {
+        let sql = "UPDATE layers SET name = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![id.to_string(), name])?)
+    }
+
+    pub fn remove_layer(&mut self, id: LayerId) -> Result<()> {
+        one(self.connection.execute("DELETE FROM layers WHERE id = ?1", [id.to_string()])?)
+    }
+
+    pub fn segments(&self, layer: LayerId) -> Result<Vec<Segment>> {
+        segments(&self.connection, layer)
+    }
+
+    /// Gives a transcript the text that people change, made of what was heard. It happens once.
+    pub fn begin_text(&mut self, layer: LayerId) -> Result<()> {
+        let started =
+            "SELECT EXISTS (SELECT 1 FROM segments WHERE layer = ?1) OR EXISTS (SELECT 1 FROM edits WHERE layer = ?1)";
+        if self.connection.query_row(started, [layer.to_string()], |row| row.get(0))? {
+            return Ok(());
+        }
+        let segments: Vec<_> = self
+            .passages(layer)?
+            .into_iter()
+            .map(|passage| Segment {
+                words: passage.words,
+                ..Segment::new(passage.from, passage.to, &passage.text, Origin::Machine)
+            })
+            .collect();
+        let transaction = self.connection.transaction()?;
+        put(&transaction, layer, &segments)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Adds text that a machine or a file wrote. It is not a change to undo.
+    pub fn add_segments(&mut self, layer: LayerId, segments: &[Segment]) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        put(&transaction, layer, segments)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Puts segments in the place of others, as one change that can be undone. What was undone before can no longer be redone.
+    pub fn change_text(
+        &mut self,
+        layer: LayerId,
+        what: &str,
+        before: &[SegmentId],
+        after: &[Segment],
+        now: Moment,
+    ) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        let left = take(&transaction, layer, before)?;
+        put(&transaction, layer, after)?;
+        transaction.execute("DELETE FROM edits WHERE layer = ?1 AND undone = 1", [layer.to_string()])?;
+        transaction.execute(
+            "INSERT INTO edits (layer, at, what, before, after) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![layer.to_string(), now.0, what, json(&left)?, json(&after)?],
+        )?;
+        transaction.execute(
+            "DELETE FROM edits WHERE layer = ?1 AND id <= (SELECT max(id) FROM edits WHERE layer = ?1) - ?2",
+            params![layer.to_string(), EDITS_KEPT],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// The newest change is undone, or the oldest undone is done again. Says what it was, or that there is none.
+    pub fn undo_text(&mut self, layer: LayerId, redo: bool) -> Result<Option<String>> {
+        let sql = if redo {
+            "SELECT * FROM edits WHERE layer = ?1 AND undone = 1 ORDER BY id LIMIT 1"
+        } else {
+            "SELECT * FROM edits WHERE layer = ?1 AND undone = 0 ORDER BY id DESC LIMIT 1"
+        };
+        let Some(edit) = self.connection.query_row(sql, [layer.to_string()], read_edit).optional()? else {
+            return Ok(None);
+        };
+        let (out, back) = if redo { (&edit.before, &edit.after) } else { (&edit.after, &edit.before) };
+        let transaction = self.connection.transaction()?;
+        take(&transaction, layer, &out.iter().map(|one| one.id).collect::<Vec<_>>())?;
+        put(&transaction, layer, back)?;
+        transaction.execute("UPDATE edits SET undone = ?2 WHERE id = ?1", params![edit.id, !redo])?;
+        transaction.commit()?;
+        Ok(Some(edit.what))
+    }
+
+    /// The changes of a layer, newest first.
+    pub fn edits(&self, layer: LayerId, most: u32) -> Result<Vec<Edit>> {
+        let sql = "SELECT * FROM edits WHERE layer = ?1 ORDER BY id DESC LIMIT ?2";
+        let mut statement = self.connection.prepare(sql)?;
+        let rows = statement.query_map(params![layer.to_string(), most], read_edit)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How many changes can be undone and redone.
+    pub fn edit_counts(&self, layer: LayerId) -> Result<(u32, u32)> {
+        let sql = "SELECT coalesce(sum(undone = 0), 0), coalesce(sum(undone), 0) FROM edits WHERE layer = ?1";
+        Ok(self.connection.query_row(sql, [layer.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))?)
+    }
+
+    pub fn glossaries(&self) -> Result<Vec<Glossary>> {
+        let mut statement =
+            self.connection.prepare("SELECT id, name FROM glossaries ORDER BY name COLLATE NOCASE, id")?;
+        let rows = statement.query_map([], |row| Ok((parsed(row, "id")?, row.get("name")?)))?;
+        let list = rows.collect::<rusqlite::Result<Vec<(GlossaryId, String)>>>()?;
+        list.into_iter()
+            .map(|(id, name)| {
+                let key = id.to_string();
+                let mut projects =
+                    self.connection.prepare_cached("SELECT project FROM glossary_projects WHERE glossary = ?1")?;
+                let mut terms = self
+                    .connection
+                    .prepare_cached("SELECT * FROM terms WHERE glossary = ?1 ORDER BY text COLLATE NOCASE, id")?;
+                let projects =
+                    projects.query_map([&key], |row| parsed(row, "project"))?.collect::<rusqlite::Result<_>>()?;
+                let terms = terms
+                    .query_map([&key], |row| {
+                        Ok(Term {
+                            id: parsed(row, "id")?,
+                            text: row.get("text")?,
+                            rule: from_word(row, "rule")?,
+                            translations: from_json(row, "translations")?,
+                            wrong: from_json(row, "wrong")?,
+                            note: row.get("note")?,
+                        })
+                    })?
+                    .collect::<rusqlite::Result<_>>()?;
+                Ok(Glossary { id, name, projects, terms })
+            })
+            .collect()
+    }
+
+    /// Writes a glossary whole: a new one, or in the place of the one with its id.
+    pub fn save_glossary(&mut self, glossary: &Glossary, now: Moment) -> Result<()> {
+        let id = glossary.id.to_string();
+        let transaction = self.connection.transaction()?;
+        transaction.execute(
+            "INSERT INTO glossaries (id, name, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET name = excluded.name",
+            params![id, glossary.name, now.0],
+        )?;
+        transaction.execute("DELETE FROM glossary_projects WHERE glossary = ?1", [&id])?;
+        transaction.execute("DELETE FROM terms WHERE glossary = ?1", [&id])?;
+        for project in &glossary.projects {
+            transaction.execute(
+                "INSERT OR IGNORE INTO glossary_projects (glossary, project) VALUES (?1, ?2)",
+                params![id, project.to_string()],
+            )?;
+        }
+        for term in &glossary.terms {
+            transaction.execute(
+                "INSERT INTO terms (id, glossary, text, rule, translations, wrong, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    term.id.to_string(),
+                    id,
+                    term.text,
+                    word(&term.rule)?,
+                    json(&term.translations)?,
+                    json(&term.wrong)?,
+                    term.note
+                ],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_glossary(&mut self, id: GlossaryId) -> Result<()> {
+        one(self.connection.execute("DELETE FROM glossaries WHERE id = ?1", [id.to_string()])?)
+    }
+
+    /// What a project chose for its steps, as who asked wrote it.
+    pub fn choices(&self, project: ProjectId) -> Result<String> {
+        let sql = "SELECT choices FROM projects WHERE id = ?1";
+        Ok(self.connection.query_row(sql, [project.to_string()], |row| row.get(0))?)
+    }
+
+    pub fn set_choices(&mut self, project: ProjectId, choices: &str) -> Result<()> {
+        let sql = "UPDATE projects SET choices = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![project.to_string(), choices])?)
+    }
+}
+
+fn read_edit(row: &Row<'_>) -> rusqlite::Result<Edit> {
+    Ok(Edit {
+        id: row.get("id")?,
+        at: Moment(row.get("at")?),
+        what: row.get("what")?,
+        before: from_json(row, "before")?,
+        after: from_json(row, "after")?,
+        undone: row.get("undone")?,
+    })
+}

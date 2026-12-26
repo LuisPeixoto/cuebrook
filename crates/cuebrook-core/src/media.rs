@@ -115,6 +115,12 @@ pub struct Layer {
     pub language: String,
     /// The layer this one was made from.
     pub source: Option<LayerId>,
+    /// Two translations into the same language are told apart by this.
+    pub name: String,
+    /// The model or the service that made it.
+    pub engine: String,
+    /// The one in use when its language has more than one.
+    pub chosen: bool,
     pub created: Moment,
 }
 

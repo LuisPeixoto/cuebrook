@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-engine = { path = "crates/cuebrook-engine" }
+cuebrook-language = { path = "crates/cuebrook-language" }
 cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
 cuebrook-models = { path = "crates/cuebrook-models" }
@@ -21,8 +22,11 @@ cuebrook-network = { path = "crates/cuebrook-network" }
 cuebrook-process = { path = "crates/cuebrook-process" }
 cuebrook-providers = { path = "crates/cuebrook-providers" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
+cuebrook-subtitles = { path = "crates/cuebrook-subtitles" }
 base64 = "0.22"
+chardetng = "1"
 dirs = "6"
+encoding_rs = "0.8"
 fs4 = "1"
 # The keychain of each system. On Linux, the Secret Service by libdbus: the other way brings crates without a maintainer.
 keyring = { version = "3", features = ["apple-native", "crypto-rust", "sync-secret-service", "vendored", "windows-native"] }
@@ -34,6 +38,7 @@ sha2 = "0.10"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+whatlang = "0.16"
 uuid = { version = "1", features = ["serde", "v7"] }
 
 [workspace.lints.rust]

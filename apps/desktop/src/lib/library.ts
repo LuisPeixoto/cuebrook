@@ -136,6 +136,8 @@ export interface Model {
   arriving: number | null;
   problem: Problem | null;
   fits: boolean;
+  kind: "speech" | "translation" | "language";
+  family: string;
 }
 export interface ModelsView {
   models: Model[];
@@ -144,11 +146,16 @@ export interface ModelsView {
   free: number;
   hardware: Hardware;
   suggested: string;
+  suggestedTranslator: string;
   offline: boolean;
 }
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
+  kind: "transcribe" | "translate";
+  layer: string | null;
+  follows: string | null;
+  spent: number;
   media: string;
   state: TaskState;
   priority: number;
@@ -219,9 +226,13 @@ export interface Provider {
   name: string;
   hasKey: boolean;
   model: string;
+  textModel: string;
+  transcribes: boolean;
+  translates: boolean;
   address: string;
   /** Money is in millionths of a dollar. */ limit: number;
   /** For a minute, when the service publishes it. */ price: number | null;
+  /** For a million letters. */ textPrice: number | null;
   spent: number;
   wordTimes: boolean;
   findsLanguage: boolean;
@@ -231,6 +242,117 @@ export interface Connection {
   host: string;
   purpose: "model" | "audio" | "key-test";
   sent: number;
+}
+/** A stretch of text that people change. What was heard stays apart. */
+export interface Segment {
+  id: string;
+  from: number;
+  to: number;
+  text: string;
+  words: { text: string; from: number; to: number; confidence: number }[];
+  /** What this one translates, and the text that one had. */ source: string | null;
+  sourceText: string | null;
+  speaker: string | null;
+  reviewed: boolean;
+  locked: boolean;
+  favorite: boolean;
+  note: string;
+  origin: "machine" | "person" | "imported";
+}
+export interface Layer {
+  id: string;
+  media: string;
+  kind: "transcript" | "translation" | "subtitles";
+  language: string;
+  source: string | null;
+  name: string;
+  engine: string;
+  chosen: boolean;
+  created: number;
+}
+export interface LayerView extends Layer {
+  segments: number;
+  reviewed: number;
+  outdated: number;
+  missing: number;
+  task: string | null;
+  state: TaskState | null;
+}
+export interface TextLine {
+  source: Segment | null;
+  segment: Segment | null;
+  outdated: boolean;
+  /** Terms of the glossary that did not come out as they should. */ terms: { from: string; to: string }[];
+}
+export interface TextView {
+  layer: Layer;
+  source: Layer | null;
+  mediaName: string;
+  project: string;
+  projectName: string;
+  duration: number;
+  lines: TextLine[];
+  undo: number;
+  redo: number;
+}
+export type Change =
+  | { what: "write"; id: string; text: string }
+  | { what: "split"; id: string; at: number }
+  | { what: "join"; ids: string[] }
+  | { what: "time"; id: string; from: number; to: number }
+  | { what: "insert"; from: number; to: number; text: string; source?: string }
+  | { what: "remove"; ids: string[] }
+  | { what: "mark"; ids: string[]; reviewed?: boolean; locked?: boolean; favorite?: boolean }
+  | { what: "note"; id: string; note: string }
+  | { what: "speaker"; ids: string[]; speaker: string | null }
+  | { what: "keep"; ids: string[] }
+  | { what: "write-all"; texts: [string, string][] };
+export type Tone = "natural" | "formal" | "informal" | "technical";
+export interface TranslateAsk {
+  languages: string[];
+  model: string;
+  service: string | null;
+  tone: Tone;
+  literal: number;
+  otherwise: string | null;
+  name: string;
+}
+export type Rule = "translate" | "keep" | "prefer";
+export interface Term {
+  id: string;
+  text: string;
+  rule: Rule;
+  translations: Record<string, string>;
+  wrong: string[];
+  note: string;
+}
+export interface Glossary {
+  id: string;
+  name: string;
+  /** Empty is every project. */ projects: string[];
+  terms: Term[];
+}
+export interface OpenedSubtitles {
+  name: string;
+  format: SubtitleFormat;
+  encoding: string;
+  cues: { from: number; to: number; text: string; speaker?: string }[];
+  skipped: number;
+  language: string | null;
+}
+export type SubtitleFormat = "srt" | "vtt" | "ass" | "ssa" | "sbv" | "txt" | "csv" | "json";
+export interface ExportAsk {
+  layer: string;
+  beside: string | null;
+  format: SubtitleFormat;
+  times: boolean;
+}
+/** What a project chose for each step. */
+export interface Choices {
+  languages?: string[];
+  translator?: { model: string; service: string | null };
+  tone?: Tone;
+  literal?: number;
 }
 export type TextFormat = "txt" | "srt" | "vtt";
 export interface TranscribeOptions {
@@ -260,6 +382,7 @@ export type LibraryEvent =
   | { kind: "tasks" }
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
+  | { kind: "text"; layer: string }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -289,6 +412,7 @@ export interface Library {
   readImport(): Promise<ImportView>;
   cancelImport(): Promise<void>;
   acceptImport(project: string, picks: { file: number; stream: number | null }[]): Promise<string[]>;
+  readMedia(id: string): Promise<Media & { project: string }>;
   removeMedia(id: string): Promise<void>;
   chooseTrack(id: string, track: string): Promise<void>;
   prepareAgain(id: string): Promise<void>;
@@ -323,7 +447,7 @@ export interface Library {
   readProviders(): Promise<Provider[]>;
   saveKey(id: string, key: string): Promise<void>;
   removeKey(id: string): Promise<void>;
-  setProvider(id: string, model: string, address: string, limit: number): Promise<void>;
+  setProvider(id: string, model: string, textModel: string, address: string, limit: number): Promise<void>;
   /** Milliseconds until the answer. */
   testProvider(id: string): Promise<number>;
   readConnections(): Promise<Connection[]>;
@@ -340,9 +464,33 @@ export interface Library {
   /** Says whether a place was chosen. */
   saveTable(name: string, text: string): Promise<boolean>;
   notify(title: string, body: string): Promise<void>;
+  keepAwake(on: boolean): Promise<void>;
   readTranscript(id: string): Promise<Transcript>;
-  readText(id: string, format: TextFormat, times: boolean): Promise<string>;
-  exportText(id: string, format: TextFormat, times: boolean, title: string): Promise<boolean>;
+  readText(ask: ExportAsk): Promise<string>;
+  /** Says whether a place was chosen. */
+  exportText(ask: ExportAsk, name: string, title: string): Promise<boolean>;
+  readLayers(media: string): Promise<LayerView[]>;
+  readLayer(id: string): Promise<TextView>;
+  mainLayer(media: string): Promise<string | null>;
+  changeText(layer: string, change: Change): Promise<void>;
+  /** Says what was undone, or null when there was nothing. */
+  undoText(layer: string, redo: boolean): Promise<string | null>;
+  chooseLayer(id: string): Promise<void>;
+  renameLayer(id: string, name: string): Promise<void>;
+  removeLayer(id: string): Promise<void>;
+  translate(media: string[], ask: TranslateAsk): Promise<string[]>;
+  translateAfter(task: string, ask: TranslateAsk): Promise<string[]>;
+  translateAgain(layer: string, only: string[]): Promise<string>;
+  readGlossaries(): Promise<Glossary[]>;
+  saveGlossary(glossary: Glossary): Promise<void>;
+  removeGlossary(id: string): Promise<void>;
+  importTerms(id: string, title: string): Promise<number | null>;
+  readChoices(project: string): Promise<Choices>;
+  setChoices(project: string, choices: Choices): Promise<void>;
+  openSubtitles(title: string): Promise<boolean>;
+  openedSubtitles(): Promise<OpenedSubtitles | null>;
+  keepSubtitles(project: string, media: string | null, language: string): Promise<{ media: string; layer: string }>;
+  convertSubtitles(format: SubtitleFormat, title: string): Promise<boolean>;
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
 
@@ -370,6 +518,7 @@ const core: Omit<Library, "listen"> = {
   readImport: () => invoke("read_import"),
   cancelImport: () => invoke("cancel_import"),
   acceptImport: (project, picks) => invoke("accept_import", { project, picks }),
+  readMedia: (id) => invoke("read_media", { id }),
   removeMedia: (id) => invoke("remove_media", { id }),
   chooseTrack: (id, track) => invoke("choose_track", { id, track }),
   prepareAgain: (id) => invoke("prepare_again", { id }),
@@ -400,7 +549,8 @@ const core: Omit<Library, "listen"> = {
   readProviders: () => invoke("read_providers"),
   saveKey: (id, key) => invoke("save_key", { id, key }),
   removeKey: (id) => invoke("remove_key", { id }),
-  setProvider: (id, model, address, limit) => invoke("set_provider", { id, model, address, limit }),
+  setProvider: (id, model, textModel, address, limit) =>
+    invoke("set_provider", { id, model, textModel, address, limit }),
   testProvider: (id) => invoke("test_provider", { id }),
   readConnections: () => invoke("read_connections"),
   readTasks: () => invoke("read_tasks"),
@@ -413,10 +563,32 @@ const core: Omit<Library, "listen"> = {
   hideFinished: () => invoke("hide_finished"),
   forgetFinished: () => invoke("forget_finished"),
   saveTable: (name, text) => invoke("save_table", { name, text }),
+  keepAwake: (on) => invoke("keep_awake", { on }),
   notify: (title, body) => invoke("notify", { title, body }),
   readTranscript: (id) => invoke("read_transcript", { id }),
-  readText: (id, format, times) => invoke("read_text", { id, format, times }),
-  exportText: (id, format, times, title) => invoke("export_text", { id, format, times, title }),
+  readText: (ask) => invoke("read_text", { export: ask }),
+  exportText: (ask, name, title) => invoke("export_text", { export: ask, name, title }),
+  readLayers: (media) => invoke("read_layers", { media }),
+  readLayer: (id) => invoke("read_layer", { id }),
+  mainLayer: (media) => invoke("main_layer", { media }),
+  changeText: (layer, change) => invoke("change_text", { layer, change }),
+  undoText: (layer, redo) => invoke("undo_text", { layer, redo }),
+  chooseLayer: (id) => invoke("choose_layer", { id }),
+  renameLayer: (id, name) => invoke("rename_layer", { id, name }),
+  removeLayer: (id) => invoke("remove_layer", { id }),
+  translate: (media, ask) => invoke("translate", { media, ask }),
+  translateAfter: (task, ask) => invoke("translate_after", { task, ask }),
+  translateAgain: (layer, only) => invoke("translate_again", { layer, only }),
+  readGlossaries: () => invoke("read_glossaries"),
+  saveGlossary: (glossary) => invoke("save_glossary", { glossary }),
+  removeGlossary: (id) => invoke("remove_glossary", { id }),
+  importTerms: (id, title) => invoke("import_terms", { id, title }),
+  readChoices: (project) => invoke("read_choices", { project }),
+  setChoices: (project, choices) => invoke("set_choices", { project, choices }),
+  openSubtitles: (title) => invoke("open_subtitles", { title }),
+  openedSubtitles: () => invoke("opened_subtitles"),
+  keepSubtitles: (project, media, language) => invoke("keep_subtitles", { project, media, language }),
+  convertSubtitles: (format, title) => invoke("convert_subtitles", { format, title }),
 };
 
 type Subscribe = <T>(name: string, hear: (event: { payload: T }) => void) => Promise<unknown>;

@@ -15,7 +15,7 @@ export function Providers() {
   if (!value) return <Reading problem={problem} />;
   const nameOf = (one: Provider) => one.name || t.compatible;
   const selected = value.find((one) => one.id === chosen) ?? value[0];
-  const counted = value.filter((one) => one.hasKey && one.price !== null);
+  const counted = value.filter((one) => one.hasKey && (one.price !== null || one.textPrice !== null));
   return (
     <>
       <PageHeader title={t.title} description={t.description} />
@@ -44,14 +44,14 @@ export function Providers() {
                   label: t.spent,
                   width: 24,
                   align: "end",
-                  render: (one) => (one.price === null ? t.unknown : words.money(one.spent)),
+                  render: (one) => (one.price === null && one.textPrice === null ? t.unknown : words.money(one.spent)),
                 },
                 {
                   id: "limit",
                   label: t.limit,
                   width: 22,
                   align: "end",
-                  render: (one) => (one.price === null ? t.unknown : words.money(one.limit)),
+                  render: (one) => (one.price === null && one.textPrice === null ? t.unknown : words.money(one.limit)),
                 },
               ]}
             />
@@ -89,16 +89,18 @@ function Configure({ provider, name, onChange }: { provider: Provider; name: str
   const { library, run } = useDesk();
   const [key, setKey] = useState("");
   const [model, setModel] = useState(provider.model);
+  const [textModel, setTextModel] = useState(provider.textModel);
   const [address, setAddress] = useState(provider.address);
   const [limit, setLimit] = useState(String(provider.limit / 1e6));
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const compatible = provider.id === "compatible";
+  const priced = provider.price !== null || provider.textPrice !== null;
   const dollars = Number(limit.replace(",", "."));
   const good = Number.isFinite(dollars) && dollars >= 0 && (!compatible || address.trim() !== "");
 
   const save = async () => {
-    await library.setProvider(provider.id, model, address, Math.round(dollars * 1e6));
+    await library.setProvider(provider.id, model, textModel, address, Math.round(dollars * 1e6));
     if (key.trim()) await library.saveKey(provider.id, key);
     // From here on the key lives in the keychain, and not in this page.
     setKey("");
@@ -130,14 +132,25 @@ function Configure({ provider, name, onChange }: { provider: Provider; name: str
         value={key}
         onChange={(event) => setKey(event.target.value)}
       />
-      <TextField
-        label={t.model}
-        hint={t.modelHint}
-        value={model}
-        maxLength={200}
-        onChange={(event) => setModel(event.target.value)}
-      />
-      {provider.price !== null && (
+      {provider.transcribes && (
+        <TextField
+          label={t.model}
+          hint={t.modelHint}
+          value={model}
+          maxLength={200}
+          onChange={(event) => setModel(event.target.value)}
+        />
+      )}
+      {provider.translates && (provider.textModel || compatible) && (
+        <TextField
+          label={t.textModel}
+          hint={t.textModelHint}
+          value={textModel}
+          maxLength={200}
+          onChange={(event) => setTextModel(event.target.value)}
+        />
+      )}
+      {priced && (
         <>
           <TextField
             label={t.monthly}
@@ -146,11 +159,16 @@ function Configure({ provider, name, onChange }: { provider: Provider; name: str
             value={limit}
             onChange={(event) => setLimit(event.target.value)}
           />
-          <KeyValues items={[{ label: t.price, value: words.money(provider.price * 60) }]} />
+          <KeyValues
+            items={[
+              ...(provider.price === null ? [] : [{ label: t.price, value: words.money(provider.price * 60) }]),
+              ...(provider.textPrice === null ? [] : [{ label: t.textPrice, value: words.money(provider.textPrice) }]),
+            ]}
+          />
         </>
       )}
-      {!provider.wordTimes && <p className="quiet text-small">{t.noTimes}</p>}
-      {!provider.findsLanguage && <p className="quiet text-small">{t.needsLanguage}</p>}
+      {provider.transcribes && !provider.wordTimes && <p className="quiet text-small">{t.noTimes}</p>}
+      {provider.transcribes && !provider.findsLanguage && <p className="quiet text-small">{t.needsLanguage}</p>}
       <div className="cb-row">
         <Button variant="primary" busy={busy} disabled={!good} onClick={() => act(async () => (await save(), t.saved))}>
           {text.common.save}

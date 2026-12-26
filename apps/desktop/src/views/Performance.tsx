@@ -3,10 +3,12 @@ import { useRef, useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Proof } from "../lib/library.ts";
+import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
 
-export function Performance() {
+export function Performance(props: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
+  const { settings, onChange } = props;
   const text = useText();
   const t = text.performance;
   const words = useWords();
@@ -108,6 +110,14 @@ export function Performance() {
           />
         </Panel>
       </div>
+      <Panel title={t.energy}>
+        <Toggle
+          label={t.awake}
+          hint={t.awakeHint}
+          checked={settings.awake === "yes"}
+          onChange={(on) => onChange({ awake: on ? "yes" : "no" })}
+        />
+      </Panel>
       {value.device && (
         <Panel
           title={t.proofs}

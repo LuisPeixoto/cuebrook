@@ -192,6 +192,10 @@ export interface SegmentRowProps {
   selected?: boolean;
   /** Playback position, to highlight the current word. */ position?: Ms;
   /** The translation, side by side. */ translation?: ReactNode;
+  /** The languages of both texts, for the letters and for the direction. */ lang?: string;
+  translationLang?: string;
+  /** The field that takes the place of the text while a person writes. */ editing?: ReactNode;
+  /** Marks, notes and warnings under the text. */ extra?: ReactNode;
   onSelect?: () => void;
   onWord?: (start: Ms) => void;
 }
@@ -204,6 +208,10 @@ export function SegmentRow({
   selected,
   position,
   translation,
+  lang,
+  translationLang,
+  editing,
+  extra,
   onSelect,
   onWord,
 }: SegmentRowProps) {
@@ -217,24 +225,40 @@ export function SegmentRow({
     >
       <time>{formatTime(start)}</time>
       <SpeakerName tone={tone}>{speaker}</SpeakerName>
-      <p className="text-transcript">
-        {words.map((w, i) => {
-          const low = (w.confidence ?? 1) < 0.8;
-          return (
-            <span key={i}>
-              <button
-                type="button"
-                className={cx(i === now && "is-now", low && "is-uncertain")}
-                title={low ? text.uncertainWord : undefined}
-                onClick={() => onWord?.(w.start)}
-              >
-                {w.text}
-              </button>{" "}
-            </span>
-          );
-        })}
-      </p>
-      {translation !== undefined && <p className="text-transcript">{translation}</p>}
+      <div className="cb-segment__text">
+        {editing ?? (
+          <p className="text-transcript" lang={lang} dir="auto">
+            {words.map((w, i) => {
+              const low = (w.confidence ?? 1) < 0.8;
+              return (
+                <span key={i}>
+                  <button
+                    type="button"
+                    className={cx(i === now && "is-now", low && "is-uncertain")}
+                    title={low ? text.uncertainWord : undefined}
+                    onClick={() => onWord?.(w.start)}
+                  >
+                    {w.text}
+                  </button>{" "}
+                </span>
+              );
+            })}
+          </p>
+        )}
+        {translation === undefined && extra}
+      </div>
+      {translation !== undefined && (
+        <div className="cb-segment__text">
+          {typeof translation === "string" ? (
+            <p className="text-transcript" lang={translationLang} dir="auto">
+              {translation}
+            </p>
+          ) : (
+            translation
+          )}
+          {extra}
+        </div>
+      )}
       <span className={cx("cb-review", `cb-review--${state}`)}>
         {state === "approved" && <Icon name="lock" size={13} />}
         {text.review[state]}

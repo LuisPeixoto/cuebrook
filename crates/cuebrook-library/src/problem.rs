@@ -48,6 +48,14 @@ pub enum Problem {
     ServiceRefused,
     ModelDamaged,
     OutOfMemory,
+    /// A translation into the language it is already in.
+    SameLanguage,
+    /// There is no text to translate yet.
+    NoText,
+    /// A file that the user chose and has no subtitle that can be read.
+    NotSubtitles,
+    /// A table without a column of terms.
+    NotAGlossary,
     /// The engine ended without an answer.
     EngineFailed,
     Cancelled,

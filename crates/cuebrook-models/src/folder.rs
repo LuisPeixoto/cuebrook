@@ -17,6 +17,8 @@ const MARGIN: u64 = 500_000_000;
 const TRIES: u32 = 6;
 /// The first four bytes of a model of whisper.cpp.
 const MARK: [u8; 4] = 0x6767_6d6c_u32.to_le_bytes();
+/// The one of the models of language, from llama.cpp.
+const GGUF: [u8; 4] = *b"GGUF";
 
 /// Where the models are.
 #[derive(Debug, Clone)]
@@ -78,7 +80,8 @@ impl Folder {
             .flatten()
             .filter_map(|entry| {
                 let file = entry.file_name().into_string().ok()?;
-                let ours = file.ends_with(".bin") && !known(&file) && is_model(&entry.path());
+                let extension = mark(&entry.path())?;
+                let ours = file.ends_with(extension) && !known(&file);
                 ours.then(|| Installed { size: entry.metadata().map_or(0, |details| details.len()), file })
             })
             .collect();
@@ -203,16 +206,14 @@ impl Folder {
 
     /// Copies a file of the user to the folder. The one it came from stays.
     pub fn import(&self, source: &Path) -> Result<Installed> {
-        if !is_model(source) {
-            return Err(ModelError::NotAModel);
-        }
+        let extension = mark(source).ok_or(ModelError::NotAModel)?;
         let stem = source.file_stem().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         fs::create_dir_all(&self.dir)?;
         let size = fs::metadata(source)?.len();
         self.check_space(size)?;
         // A name that is taken gets a number, so nothing is ever written over.
-        let file = std::iter::once(format!("{stem}.bin"))
-            .chain((2..).map(|number| format!("{stem} {number}.bin")))
+        let file = std::iter::once(format!("{stem}{extension}"))
+            .chain((2..).map(|number| format!("{stem} {number}{extension}")))
             .find(|name| !self.dir.join(name).exists() && !catalogue().iter().any(|model| model.file == *name))
             .expect("the numbers do not end");
         let fresh = self.dir.join(format!("{file}.new"));
@@ -225,9 +226,28 @@ impl Folder {
     }
 }
 
-fn is_model(path: &Path) -> bool {
+/// The extension of a model, by what it starts with. Its name says nothing.
+fn mark(path: &Path) -> Option<&'static str> {
     let mut mark = [0; 4];
-    File::open(path).and_then(|mut file| file.read_exact(&mut mark)).is_ok() && mark == MARK
+    File::open(path).and_then(|mut file| file.read_exact(&mut mark)).ok()?;
+    match mark {
+        MARK => Some(".bin"),
+        GGUF => Some(".gguf"),
+        _ => None,
+    }
+}
+
+/// How a model of language that the user brought marks who speaks: what its own file says at the start, where its description is.
+pub fn family_of(path: &Path) -> &'static str {
+    let mut start = Vec::new();
+    let read = File::open(path).and_then(|file| file.take(32 << 20).read_to_end(&mut start));
+    let says = |text: &str| start.windows(text.len()).any(|part| part == text.as_bytes());
+    match read {
+        Ok(_) if says("hy_User") => "hy",
+        Ok(_) if says("<|turn>") => "gemma",
+        Ok(_) if says("t5.block_count") => "madlad",
+        _ => "chatml",
+    }
 }
 
 fn checksum(file: &mut File, cancel: &AtomicBool) -> Result<String> {
