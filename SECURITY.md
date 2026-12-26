@@ -19,10 +19,20 @@ While the project is below 1.0, only the latest release receives security fixes.
 - **The window has few powers.** It can call only the commands it needs, loads nothing from the internet and has a strict content policy.
 - **Originals are read, never written.**
 
+## How transcription keeps them
+
+- **One door to the internet.** Every connection goes through one crate, only by HTTPS except to this same computer. Strict offline mode closes it, and the page of
+  privacy lists what went through it.
+- **Keys** live in the keychain of the system. No command gives one back to the window, and a test looks for the key in every file the app writes, also when the
+  service repeats it in an error.
+- **Models** are pinned by revision, size and SHA-256. The sum is checked when a file arrives and when you ask; the size, each time it is used. A model you import
+  has no known sum: import only from who you trust.
+- **An engine is a program apart**, with limits of time and of output. A model that breaks it takes down a task, and not the app.
+- **What an engine or a service answers is untrusted**: it is limited, parsed, and shown as text.
+- **Spending has a limit** for each service and month, checked before anything is sent.
+
 ## What later phases must keep
 
-- **Keys** live in the store of the system, and never in logs, projects or messages (phase 3).
-- **Models** are pinned by size and SHA-256, and checked when they arrive and when they are loaded (phase 3).
 - **Speech is not an instruction.** Text inside a recording cannot give orders to a model that translates or reviews it (phases 4 and 9).
 - **Voices** of real people are cloned only with a recorded consent (phase 8).
 - **Plugins and the local API** have their own review before 1.0 (phase 10).

@@ -1,4 +1,4 @@
-# Phase 3: Transcription (v0.3.0)
+# Phase 3: Transcription (v1.0.0)
 
 **Goal.** Two hours of speech become text on the user's own computer, with no account and no key, and a power cut in the middle loses at most thirty seconds.
 
@@ -291,7 +291,6 @@
 23. `test/reference-audio`: word error rate by version
 24. `test/provider-failures`: time-outs, refusals, half answers
 25. `docs/guides-transcription`
-26. `release/0.3.0`
 
 ## Windows, macOS and Linux
 

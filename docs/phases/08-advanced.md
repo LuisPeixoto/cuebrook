@@ -1,4 +1,4 @@
-# Phase 8: Speakers, audio, live and dubbing (v0.8.0)
+# Phase 8: Speakers, audio, live and dubbing (v1.0.0)
 
 **Goal.** The app hears more: who speaks, what is noise, what is happening right now, and how it would sound in another language.
 
@@ -172,7 +172,6 @@
 19. `test/simultaneous-speakers`
 20. `test/long-recording`: eight hours, with the app killed
 21. `docs/guides-live-audio-dubbing`
-22. `release/0.8.0`
 
 ## Windows, macOS and Linux
 

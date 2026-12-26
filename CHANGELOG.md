@@ -5,6 +5,31 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Transcription. Speech becomes text on your own computer, with no account and no key.
+
+### Added
+
+- Transcription with eight Whisper models, or with a GGML model of your own. The text appears as it is heard, with a time and a confidence for each word.
+- A first run that suggests a model for the computer, downloads it and transcribes a sample.
+- A queue with priorities, pause and retries. After a crash or a power cut, a task goes on from the last saved passage.
+- Detection of speech before the model listens, and a mark on what it was unsure of or repeated.
+- Expected names, that help the model to write them.
+- Export to TXT, SRT and VTT, and copy to the clipboard.
+- Video cards: Metal on Apple silicon, Vulkan on Windows and Linux. A card is used only after it transcribed a sample right and faster than the processor.
+- Outside services, for who wants them: OpenAI, Deepgram, AssemblyAI, Google and compatible ones. Keys stay in the keychain of the system, a question comes before
+  anything is sent, and each service has a limit for the month.
+- Pages of models, performance, tasks, history and notices, and a strict offline mode.
+
+### Fixed
+
+- An import could stop for ever while a file was being prepared, once in some hundreds of files. This happens in 0.2.0: update.
+
+### Known limits
+
+- Video cards were tried on two computers: a virtual Mac, where the card was right and slower, and a Mac with a Radeon, whose card wrote the wrong text and was refused.
+- The outside services were tested against a server that imitates them, and not with real keys.
+- The languages were measured with synthetic voices. The only recording of a person with a checked text is in English.
+
 ## [0.2.0] - 2026-12-25
 
 Projects and files. A person creates a project, brings in any audio or video, closes the app and finds everything in place. It does not transcribe yet.

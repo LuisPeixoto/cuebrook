@@ -1,4 +1,4 @@
-# Phase 5: Editor (v0.5.0)
+# Phase 5: Editor (v1.0.0)
 
 **Goal.** Reviewing is faster than typing: a person corrects an hour of speech without touching the mouse, and never loses a change.
 
@@ -170,7 +170,6 @@
 20. `test/editor-operations`: random edits, undone to the start
 21. `test/long-transcript`: four hours at 60 frames per second
 22. `docs/guides-editor`
-23. `release/0.5.0`
 
 ## Windows, macOS and Linux
 
