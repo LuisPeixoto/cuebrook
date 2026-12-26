@@ -5,9 +5,17 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Transcription. Speech becomes text on your own computer, with no account and no key.
+Speech becomes text, and text becomes any language, on your own computer, with no account and no key.
 
 ### Added
+
+- Translation into many languages in one task, with the times of the original. It runs on this computer, or with OpenAI, DeepL, Google and compatible services.
+- Outdated and locked passages: a change in the original marks its translations, and what a person approved is never replaced.
+- Several versions of a translation, compared passage by passage.
+- Glossaries with terms to translate, to keep or to spell in one way, and import from CSV.
+- Subtitles of other programs are opened, translated and converted, in eight formats and any encoding.
+- Every change of a text can be undone, and is saved by itself.
+- The computer does not sleep during a task, and a notice comes before the spending limit.
 
 - Transcription with eight Whisper models, or with a GGML model of your own. The text appears as it is heard, with a time and a confidence for each word.
 - A first run that suggests a model for the computer, downloads it and transcribes a sample.
