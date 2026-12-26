@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-engine = { path = "crates/cuebrook-engine" }
+cuebrook-language = { path = "crates/cuebrook-language" }
 cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
 cuebrook-models = { path = "crates/cuebrook-models" }

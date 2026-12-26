@@ -791,11 +791,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cuebrook-language"
+version = "0.2.0"
+dependencies = [
+ "cuebrook-core",
+ "cuebrook-engine",
+ "cuebrook-process",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cuebrook-library"
 version = "0.2.0"
 dependencies = [
  "cuebrook-core",
  "cuebrook-engine",
+ "cuebrook-language",
  "cuebrook-media",
  "cuebrook-models",
  "cuebrook-network",
@@ -850,7 +863,9 @@ name = "cuebrook-providers"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "cuebrook-core",
  "cuebrook-engine",
+ "cuebrook-language",
  "cuebrook-network",
  "keyring",
  "serde",
