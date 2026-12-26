@@ -15,7 +15,8 @@ import type {
   Task,
   Provider,
 } from "./library.ts";
-import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning } from "./sample-ids.ts";
+import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning, sampleMedia } from "./sample-ids.ts";
+import { sampleTexts } from "./sample-texts.ts";
 
 /** An example library that lives in memory, for the browser and for the checks. It is the one of the approved screens. */
 const HOUR = 60 * 60 * 1000;
@@ -106,6 +107,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
         "Entrevista 04, Tomás Reis",
         "mp4",
         probe(72, [3840, 2160], [audio(1, "Microfone de lapela"), audio(2, null, 2)]),
+        { id: sampleMedia },
       ),
       file("Imagens da ponte, dia 2", "mov", probe(24, [1920, 1080], [])),
       file("Arquivo da ponte, 1987", "avi", probe(8, [720, 480])),
@@ -207,6 +209,8 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     version: "2024-10-29",
     url: "https://huggingface.co/ggerganov/whisper.cpp",
     state: "absent",
+    kind: "speech",
+    family: "",
     arriving: null,
     problem: null,
     fits: true,
@@ -227,12 +231,24 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     model("whisper-large-v3-turbo", "Whisper large-v3-turbo", 1.62, 5, empty ? {} : { arriving: 0.75e9 }),
     model("distil-large-v3.5", "Distil-Whisper large-v3.5", 1.52, 5, { languages: ["en"] }),
     model("whisper-large-v3", "Whisper large-v3", 3.1, 6, { fits: false }),
+    model("hy-mt3-1.8b", "Hy-MT3 1.8B", 1.35, 4, {
+      kind: "translation",
+      licence: "Apache-2.0",
+      ...(empty ? {} : { state: "installed" as const }),
+    }),
+    model("hy-mt3-7b", "Hy-MT3 7B", 5.15, 6, { kind: "translation", licence: "Apache-2.0" }),
+    model("madlad400-3b", "MADLAD-400 3B", 1.86, 2, { kind: "translation", licence: "Apache-2.0" }),
+    model("gemma-4-e4b", "Gemma 4 E4B", 4.59, 5, { kind: "language", licence: "Apache-2.0" }),
   ];
   const provider = (id: string, name: string, model: string, price: number | null, more: Partial<Provider> = {}) => ({
     id,
     name,
     hasKey: false,
     model,
+    textModel: id === "openai" ? "gpt-6.1-terra" : "",
+    transcribes: id !== "deepl",
+    translates: id !== "deepgram" && id !== "assemblyai",
+    textPrice: { openai: 3e6, google: 20e6, deepl: 25e6 }[id] ?? null,
     address: "",
     limit: 10e6,
     price,
@@ -280,6 +296,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     provider("deepgram", "Deepgram", "nova-3", 5200, empty ? {} : { hasKey: true, spent: 0.86e6, limit: 5e6 }),
     provider("assemblyai", "AssemblyAI", "assemblyai-stt-3-7", 3500),
     provider("google", "Google", "latest_long", 24_000),
+    provider("deepl", "DeepL", "", null, empty ? {} : { hasKey: true, spent: 4.6e6, limit: 5e6 }),
     provider("compatible", "", "whisper-1", null),
   ];
   const setProvider = async (key: string, part: Partial<Provider>) => {
@@ -314,6 +331,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       return {
         id: key,
         media: mediaId,
+        kind: "transcribe",
+        layer: null,
+        follows: null,
+        spent: 0,
         state,
         priority: 0,
         tries: 0,
@@ -354,6 +375,8 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       const size = Math.round((0.25 + 0.75 * Math.abs(Math.sin(index / 9))) * (40 + ((index * 37) % 60)));
       return [-size, size];
     });
+
+  const texts = sampleTexts({ empty, start, id, tell, changed, find, media });
 
   return {
     state: async () => ({ problem: trouble ? { code: trouble } : null, hasTools: !empty, backups: 1 }),
@@ -459,6 +482,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       table = { ...table, files: [] };
       return changed(added.map((one) => one.id));
     },
+    async readMedia(key) {
+      const view = projects.find((one) => one.media.some((item) => item.id === key));
+      return view ? { ...media(key)!, project: view.project.id } : missing();
+    },
     async removeMedia(key) {
       projects.forEach((view) => (view.media = view.media.filter((one) => one.id !== key)));
       return changed(undefined);
@@ -528,6 +555,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       free: 212e9,
       hardware: { processor: "Apple M3 Pro", cores: 12, memory: 36e9, freeMemory: 24e9, busy: 34 },
       suggested: "whisper-large-v3-turbo-q5",
+      suggestedTranslator: "hy-mt3-1.8b",
       offline,
     }),
     downloadModel: (key) => setModel(key, { arriving: 0, problem: null }),
@@ -559,7 +587,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     readProviders: async () => providers,
     saveKey: (key) => setProvider(key, { hasKey: true }),
     removeKey: (key) => setProvider(key, { hasKey: false }),
-    setProvider: (key, model, address, limit) => setProvider(key, { model, address, limit }),
+    setProvider: (key, model, textModel, address, limit) => setProvider(key, { model, textModel, address, limit }),
     testProvider: async () => 400,
     readConnections: async () =>
       empty
@@ -576,6 +604,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
         return {
           id: id(),
           media: key,
+          kind: "transcribe",
+          layer: null,
+          follows: null,
+          spent: 0,
           state: "waiting",
           priority: 0,
           tries: 0,
@@ -623,8 +655,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       const moved = passages.map((one) => ({ ...one, from: one.from + shift, to: one.to + shift }));
       return { task, passages: task.saved ? moved : [] };
     },
-    readText: async () => passages.map((one) => one.text.trim()).join("\n"),
-    exportText: async () => true,
+    ...texts,
     listen(hear) {
       ears.add(hear);
       return () => ears.delete(hear);

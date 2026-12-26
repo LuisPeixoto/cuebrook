@@ -77,7 +77,13 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
     <>
       <PageHeader
         title={model.name}
-        description={isDefault ? t.default : text.models.levels[model.accuracy - 1]}
+        description={
+          isDefault
+            ? t.default
+            : model.kind === "speech"
+              ? text.models.levels[model.accuracy - 1]
+              : text.models.kinds[model.kind]
+        }
         actions={
           installed ? (
             <>

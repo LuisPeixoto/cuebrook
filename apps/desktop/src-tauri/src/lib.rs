@@ -73,6 +73,7 @@ pub fn run() {
             commands::read_import,
             commands::cancel_import,
             commands::accept_import,
+            commands::read_media,
             commands::remove_media,
             commands::choose_track,
             commands::prepare_again,

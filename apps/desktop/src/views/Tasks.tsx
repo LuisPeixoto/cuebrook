@@ -39,16 +39,37 @@ export function useShare() {
   };
 }
 
-/** What heard a task: a model of this computer by its name, or the service that got the sound. */
-export function useModelNames() {
+/** The name of what heard or wrote a text: a model of this computer, or a service by its id. */
+export function useEngineName() {
   const text = useText();
   const models = useRead((library) => library.readModels(), "models", "models").value;
   const providers = useRead((library) => library.readProviders(), "providers").value;
-  return (task: Task) => {
-    const service = providers?.find((one) => one.id === task.service);
-    if (task.service) return `${service?.name || text.providers.compatible}, ${task.model}`;
-    return models?.models.find((model) => model.id === task.model)?.name ?? task.model;
+  return (id: string) => {
+    const service = providers?.find((one) => one.id === id);
+    if (service) return service.name || text.providers.compatible;
+    return models?.models.find((model) => model.id === id)?.name ?? id;
   };
+}
+
+/** What did a task: a model by its name, or the service that got the sound or the text. */
+export function useModelNames() {
+  const nameOf = useEngineName();
+  return (task: Task) =>
+    task.service ? [nameOf(task.service), task.model].filter(Boolean).join(", ") : nameOf(task.model);
+}
+
+/** Where a task shows what it made. */
+export const taskHref = (task: Task) =>
+  task.kind === "translate" && task.layer
+    ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
+    : hrefOf({ page: "task", task: task.id });
+
+/** What a task does, in words. A transcription is what most of them are, and says nothing more. */
+export function useTaskKind() {
+  const text = useText();
+  const words = useWords();
+  return (task: Task) =>
+    task.kind === "translate" ? fill(text.task.translationTo, { language: words.language(task.language ?? "") }) : "";
 }
 
 export function Tasks() {
@@ -58,7 +79,10 @@ export function Tasks() {
   const { library, run, live } = useDesk();
   const share = useShare();
   const nameOf = useModelNames();
+  const kindOf = useTaskKind();
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
+  const stateName = (task: Task) =>
+    task.kind === "translate" && task.state === "running" ? text.task.translating : text.task.states[task.state];
   if (!value) return <Reading problem={problem} />;
 
   const shown = value.filter((task) => !task.hidden);
@@ -103,7 +127,7 @@ export function Tasks() {
   };
   const pick = (task: Task, id: string) => {
     const highest = Math.max(...shown.map((one) => one.priority));
-    if (id === "open") location.hash = hrefOf({ page: "task", task: task.id });
+    if (id === "open") location.hash = taskHref(task);
     if (id === "pause") void run(() => library.pauseTask(task.id));
     if (id === "resume") void run(() => library.resumeTask(task.id));
     if (id === "cancel") void run(() => library.cancelTask(task.id));
@@ -134,8 +158,12 @@ export function Tasks() {
       width: 46,
       render: (task) => (
         <span className="stacked">
-          <a href={hrefOf({ page: "task", task: task.id })}>{task.name}</a>
-          <small className="quiet">{task.interrupted ? t.interrupted : `${task.projectName}, ${nameOf(task)}`}</small>
+          <a href={taskHref(task)}>{task.name}</a>
+          <small className="quiet">
+            {task.interrupted
+              ? t.interrupted
+              : [kindOf(task), task.projectName, nameOf(task)].filter(Boolean).join(", ")}
+          </small>
         </span>
       ),
     },
@@ -144,7 +172,7 @@ export function Tasks() {
       id: "state",
       label: t.state,
       width: 17,
-      render: (task) => <Chip tone={taskTones[task.state]}>{text.task.states[task.state]}</Chip>,
+      render: (task) => <Chip tone={taskTones[task.state]}>{stateName(task)}</Chip>,
     },
     {
       id: "actions",
@@ -194,7 +222,7 @@ export function Tasks() {
                 <Notice
                   key={task.id}
                   tone="negative"
-                  title={task.name}
+                  title={[task.name, kindOf(task)].filter(Boolean).join(", ")}
                   actions={<Button onClick={() => pick(task, "retry")}>{text.task.retry}</Button>}
                 >
                   {sentenceOf({ code: task.problem ?? "unexpected" }, text.failures)}

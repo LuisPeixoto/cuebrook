@@ -7,7 +7,7 @@ import type { Task } from "../lib/library.ts";
 import { hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
-import { taskTones, useModelNames } from "./Tasks.tsx";
+import { taskHref, taskTones, useModelNames, useTaskKind } from "./Tasks.tsx";
 
 const DAY = 86_400_000;
 const periods = ["7", "30", "all"] as const;
@@ -18,6 +18,7 @@ export function History() {
   const words = useWords();
   const { library, run } = useDesk();
   const nameOf = useModelNames();
+  const kindOf = useTaskKind();
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
   const [period, setPeriod] = useState<(typeof periods)[number]>("30");
   const [engine, setEngine] = useState("");
@@ -111,7 +112,12 @@ export function History() {
               id: "file",
               label: t.file,
               width: 30,
-              render: (task) => <a href={hrefOf({ page: "task", task: task.id })}>{task.name}</a>,
+              render: (task) => (
+                <span className="stacked">
+                  <a href={taskHref(task)}>{task.name}</a>
+                  {kindOf(task) && <small className="quiet">{kindOf(task)}</small>}
+                </span>
+              ),
             },
             { id: "engine", label: t.engine, width: 24, render: nameOf },
             {

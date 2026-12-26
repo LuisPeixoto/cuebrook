@@ -44,7 +44,7 @@ export function NewTranscription({ query, settings }: { query: URLSearchParams; 
     <Form
       view={library.value}
       models={models.value}
-      providers={providers.value.filter((one) => one.hasKey || one.address)}
+      providers={providers.value.filter((one) => one.transcribes && (one.hasKey || one.address))}
       media={media.value ?? []}
       only={query.get("media")}
       preferred={query.get("model") ?? settings.model}
@@ -97,14 +97,16 @@ function Form(props: {
   const chosen = heard.filter(isOn);
   const duration = chosen.reduce((sum, media) => sum + (media.probe.duration ?? 0), 0);
 
-  const installed = all.filter((model) => model.state === "installed");
+  const installed = all.filter((model) => model.kind === "speech" && model.state === "installed");
   const options = [
     ...installed.map((model) => ({
       value: model.id,
       label: model.name,
       hint: fill(t.engineHint, { level: text.models.levels[model.accuracy - 1], memory: words.size(model.memory) }),
     })),
-    ...own.map((model) => ({ value: model.file, label: model.file, hint: t.own })),
+    ...own
+      .filter((model) => model.file.endsWith(".bin"))
+      .map((model) => ({ value: model.file, label: model.file, hint: t.own })),
   ];
   const wanted = [picked, props.preferred, suggested].find((id) => options.some((option) => option.value === id));
   const modelId = wanted ?? options[0]?.value;

@@ -7,6 +7,7 @@ import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
+import { taskHref } from "./Tasks.tsx";
 
 type Choice = { settings: Settings; onChange: (part: Partial<Settings>) => void };
 
@@ -22,9 +23,12 @@ function useSentence() {
   const words = useWords();
   return (task: Task) =>
     task.state === "done"
-      ? { title: t.done, body: fill(t.doneBody, { name: task.name, duration: words.duration(task.duration) }) }
+      ? {
+          title: task.kind === "translate" ? t.translated : t.done,
+          body: fill(t.doneBody, { name: task.name, duration: words.duration(task.duration) }),
+        }
       : {
-          title: t.failed,
+          title: task.kind === "translate" ? t.untranslated : t.failed,
           body: fill(t.failedBody, {
             name: task.name,
             problem: sentenceOf({ code: task.problem ?? "unexpected" }, text.failures),
@@ -121,7 +125,7 @@ export function Notices({ settings, onChange }: Choice) {
                 <Panel key={title} title={title}>
                   {tasks.map((task) => {
                     const { title, body } = sentence(task);
-                    const page = hrefOf({ page: "task", task: task.id });
+                    const page = taskHref(task);
                     return (
                       <Notice
                         key={task.id}

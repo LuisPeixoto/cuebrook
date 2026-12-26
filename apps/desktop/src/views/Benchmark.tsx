@@ -18,7 +18,7 @@ export function Benchmark() {
   const [measuring, setMeasuring] = useState<string | null>(null);
   if (!models || !acceleration || !tasks) return <Reading problem={problem} />;
 
-  const installed = models.models.filter((model) => model.state === "installed");
+  const installed = models.models.filter((model) => model.kind === "speech" && model.state === "installed");
   const nameOf = (one: Measure) => models.models.find((model) => model.id === one.model)?.name ?? one.model;
   const speed = (one: Measure) => one.sound / Math.max(1, one.took);
   const measures = acceleration.measures
