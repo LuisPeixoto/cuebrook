@@ -7,25 +7,28 @@
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-17120F" alt="Windows, macOS and Linux" />
 </p>
 
-Cuebrook will be a desktop studio for transcription, translation and subtitles. It works offline with free models, asks for no account and no key, and
-takes a recording from import to the finished video without another program.
+Cuebrook is a desktop studio for transcription and, in the next versions, translation and subtitles. It works offline with free models, asks for no account and
+no key, and will take a recording from import to the finished video without another program.
 
-> **It is at the beginning.** Version 0.2 keeps projects and brings in any audio or video. **It does not transcribe yet**: that arrives in
-> [phase 3](docs/phases/03-transcription.md).
+> **It is being built.** What is below is in the source code and goes out in version 1.0, with [the next phases](docs/roadmap.md). The last release, 0.2, keeps
+> projects and imports files, and does not transcribe.
 
-## Today: version 0.2
+## What works today
 
-| A project | The start screen |
+| A transcript | A transcription running |
 |---|---|
-| ![A project with videos and audio, in the light theme](docs/images/project-light.webp) | ![The start screen, in the dark theme](docs/images/home-dark.webp) |
+| ![A finished transcript, with marks on two passages](docs/images/transcript-light.webp) | ![A transcription at 64%, in the dark theme](docs/images/transcribing-dark.webp) |
 
-- **Projects** in folders, with tags, favourites, an archive and a bin that keeps for thirty days.
-- **Seventeen formats** of audio and video, dropped or chosen, by file or by folder, each one checked before it comes in.
-- **The originals are never touched**, and a file that moved is found again.
-- **Nothing is lost**: the app can be killed in the middle of an import and goes on the next time.
+- **Eight Whisper models** on your own computer, or a model of your own. The first run suggests one and shows that it works.
+- **A time and a confidence for each word**, and a mark on what the model was unsure of. The text is what it heard, with no correction.
+- **Nothing is lost**: after a crash or a power cut, a task goes on from the last saved passage.
+- **Video cards only when they earn it**: a card has to transcribe a sample right, and faster than the processor.
+- **TXT, SRT and VTT**, and the clipboard.
+- **Outside services are optional.** The key stays in the keychain of the system, and a question with the price comes before anything is sent.
+- **Projects** for seventeen formats of audio and video. The originals are never touched.
 
-[Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version) and
-[how to use projects and files](docs/guides/projects-and-import.md).
+[Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version),
+[how to transcribe](docs/guides/transcription.md) and [how to use projects and files](docs/guides/projects-and-import.md).
 
 ## Where it is going
 
@@ -38,7 +41,6 @@ These are pictures of the approved design, not of the running app.
 
 ## What it will do
 
-- **Transcribe** with local Whisper models or with a service of your choice, with times and confidence for each word.
 - **Translate** in context into many languages, with glossaries and Brazilian and European Portuguese apart.
 - **Edit** by clicking words and hearing them, with the whole review possible from the keyboard.
 - **Subtitle** with reading rules, styles, word highlights, and export to every common format.
@@ -73,6 +75,8 @@ npm run tauri dev
 
 | Document | What it is for |
 |---|---|
+| [Transcription](docs/guides/transcription.md) | Models, video cards, outside services and what to do when something goes wrong |
+| [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
 | [Screens](docs/screens.md) | The approved design of every screen |
 | [Design system](docs/design-system.md) | The rules of the interface, and the [kit](design-system/README.md) |
@@ -87,4 +91,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Report vulne
 
 ## Licence
 
-[MIT](LICENSE). The font Archivo is under the [SIL Open Font License](design/fonts/OFL.txt). Models have licences of their own, and the app will show each one.
+[MIT](LICENSE). The font Archivo is under the [SIL Open Font License](design/fonts/OFL.txt). Models have licences of their own, and the app shows each one.

@@ -298,12 +298,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     doubt,
   });
   const passages = [
-    passage(4_771_000, " The gates were opened twice that week."),
-    passage(4_776_000, " Twice, and nobody told the town."),
-    passage(4_780_000, " We heard the water before we heard the news.", "low-confidence"),
-    passage(4_787_000, " Thank you. Thank you. Thank you. Thank you.", "repeated"),
-    passage(4_798_000, " My father moved the boats at four in the morning."),
-    passage(4_804_000, " By six the lower street was gone."),
+    passage(12_000, " The gates were opened twice that week."),
+    passage(17_000, " Twice, and nobody told the town."),
+    passage(21_000, " We heard the water before we heard the news.", "low-confidence"),
+    passage(28_000, " Thank you. Thank you. Thank you. Thank you.", "repeated"),
+    passage(39_000, " My father moved the boats at four in the morning."),
+    passage(45_000, " By six the lower street was gone."),
   ];
   let tasks: Task[] = [];
   if (!empty) {
@@ -618,7 +618,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     async readTranscript(key) {
       const task = tasks.find((one) => one.id === key);
       if (!task) return missing();
-      return { task, passages: task.saved ? passages : [] };
+      // In a task that runs, the newest are the last ones that were saved.
+      const shift = task.state === "running" ? Math.floor(task.saved / 1000) * 1000 - 50_000 : 0;
+      const moved = passages.map((one) => ({ ...one, from: one.from + shift, to: one.to + shift }));
+      return { task, passages: task.saved ? moved : [] };
     },
     readText: async () => passages.map((one) => one.text.trim()).join("\n"),
     exportText: async () => true,
