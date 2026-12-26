@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use cuebrook_core::{
-    AudioTrack, Format, LayerId, Media, MediaId, Millis, Moment, Name, Preparation, Probe, ProjectId, Signature,
-    TrackId, VideoTrack,
+    AudioTrack, Format, LayerId, Media, MediaId, Millis, Moment, Name, Preparation, Probe, ProjectId, SegmentId,
+    Signature, TrackId, VideoTrack,
 };
 use rusqlite::types::Type;
 use rusqlite::{Row, Transaction, params};
@@ -264,7 +266,8 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
         |old: Option<LayerId>| layers.iter().find(|(id, ..)| Some(*id) == old).map(|(.., new)| new.to_string());
     for (old, _, new) in &layers {
         transaction.execute(
-            "INSERT INTO layers (id, media, kind, language, created) SELECT ?2, ?3, kind, language, created FROM layers WHERE id = ?1",
+            "INSERT INTO layers (id, media, kind, language, name, engine, chosen, created)
+             SELECT ?2, ?3, kind, language, name, engine, chosen, created FROM layers WHERE id = ?1",
             params![old.to_string(), new.to_string(), to.to_string()],
         )?;
         transaction.execute(
@@ -272,6 +275,21 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
              SELECT ?2, start, finish, text, silence, words FROM passages WHERE layer = ?1 ORDER BY rowid",
             params![old.to_string(), new.to_string()],
         )?;
+    }
+    // The segments get ids of their own too, and a translation goes on pointing to the copy of what it translates.
+    let mut names = HashMap::new();
+    let mut texts = Vec::new();
+    for (old, _, new) in &layers {
+        let segments = crate::text::segments(transaction, *old)?;
+        names.extend(segments.iter().map(|one| (one.id, SegmentId::new())));
+        texts.push((*new, segments));
+    }
+    for (new, mut segments) in texts {
+        for one in &mut segments {
+            one.id = names[&one.id];
+            one.source = one.source.and_then(|id| names.get(&id).copied());
+        }
+        crate::text::put(transaction, new, &segments)?;
     }
     for (_, source, new) in &layers {
         let sql = "UPDATE layers SET source = ?2 WHERE id = ?1";

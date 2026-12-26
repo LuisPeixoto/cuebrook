@@ -1,22 +1,47 @@
-use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState};
-use rusqlite::{OptionalExtension, Row, params};
+use cuebrook_core::{LayerId, LayerKind, MediaId, Moment, Passage, TaskId, TaskState};
+use rusqlite::{OptionalExtension, Row, Transaction, params};
 
-use crate::library::{from_word, one, parsed, word};
+use crate::library::{from_word, one, parsed, parsed_or_none, word};
+use crate::text::{NewLayer, add_layer};
 use crate::{Result, StorageError, Store};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskKind {
+    Transcribe,
+    Translate,
+}
+
+/// A task to put in the queue. The layer it writes in is born with it.
+#[derive(Debug, Clone)]
+pub struct NewTask {
+    pub kind: TaskKind,
+    pub media: MediaId,
+    pub layer: Option<NewLayer>,
+    pub options: String,
+    pub service: Option<String>,
+    pub priority: i64,
+    pub follows: Option<TaskId>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: TaskId,
     pub media: MediaId,
-    pub layer: LayerId,
+    pub kind: TaskKind,
+    /// It waits for this one.
+    pub follows: Option<TaskId>,
+    /// Where its text goes. A task that makes a file has none.
+    pub layer: Option<LayerId>,
     pub state: TaskState,
     pub priority: i64,
     /// What was asked, as who asked wrote it. The storage does not look inside.
     #[serde(skip)]
     pub options: String,
-    /// Sound that left this computer, in milliseconds.
+    /// What left this computer, in milliseconds of sound or in letters, and its price in millionths of a dollar.
     pub sent: u64,
+    pub spent: u64,
     pub tries: u32,
     /// The code of the last problem.
     pub problem: Option<String>,
@@ -34,17 +59,21 @@ pub struct Task {
 }
 
 const TASK: &str =
-    "SELECT t.*, (SELECT coalesce(max(finish), 0) FROM passages WHERE layer = t.layer) AS saved FROM tasks t";
+    "SELECT t.*, max((SELECT coalesce(max(finish), 0) FROM passages WHERE layer = t.layer),
+       (SELECT coalesce(max(finish), 0) FROM segments WHERE layer = t.layer AND t.kind = 'translate')) AS saved FROM tasks t";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<Task> {
     Ok(Task {
         id: parsed(row, "id")?,
         media: parsed(row, "media")?,
-        layer: parsed(row, "layer")?,
+        kind: from_word(row, "kind")?,
+        follows: parsed_or_none(row, "follows")?,
+        layer: parsed_or_none(row, "layer")?,
         state: from_word(row, "state")?,
         priority: row.get("priority")?,
         options: row.get("options")?,
         sent: row.get::<_, i64>("sent")?.unsigned_abs(),
+        spent: row.get::<_, i64>("spent")?.unsigned_abs(),
         tries: row.get("tries")?,
         problem: row.get("problem")?,
         interrupted: row.get("interrupted")?,
@@ -61,38 +90,58 @@ fn signed(value: u64) -> Result<i64> {
     i64::try_from(value).map_err(|_| StorageError::Unexpected(value.to_string()))
 }
 
+impl NewTask {
+    /// The language is written when it is known.
+    pub fn transcription(media: MediaId, options: &str, service: Option<&str>, priority: i64) -> Self {
+        let layer = NewLayer {
+            media,
+            kind: LayerKind::Transcript,
+            language: "und".into(),
+            source: None,
+            name: String::new(),
+            engine: String::new(),
+        };
+        let (options, service) = (options.to_owned(), service.map(str::to_owned));
+        Self { kind: TaskKind::Transcribe, media, layer: Some(layer), options, service, priority, follows: None }
+    }
+}
+
+fn insert(transaction: &Transaction<'_>, new: &NewTask, now: Moment) -> Result<TaskId> {
+    let id = TaskId::new();
+    let heard = "SELECT chosen IS NOT NULL FROM media WHERE id = ?1";
+    let sound: Option<bool> = transaction.query_row(heard, [new.media.to_string()], |row| row.get(0)).optional()?;
+    if sound.ok_or(StorageError::NotFound)? || new.kind != TaskKind::Transcribe {
+        let layer = new.layer.as_ref().map(|layer| add_layer(transaction, layer, now)).transpose()?;
+        transaction.execute(
+            "INSERT INTO tasks (id, media, kind, layer, priority, options, created, service, follows)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                id.to_string(),
+                new.media.to_string(),
+                word(&new.kind)?,
+                layer.map(|layer| layer.to_string()),
+                new.priority,
+                new.options,
+                now.0,
+                new.service,
+                new.follows.map(|task| task.to_string())
+            ],
+        )?;
+        return Ok(id);
+    }
+    Err(StorageError::NotFound)
+}
+
 impl Store {
+    /// Puts a transcription in the queue, with an empty transcript of its own.
     pub fn add_task(&mut self, media: MediaId, options: &str, priority: i64, now: Moment) -> Result<TaskId> {
-        Ok(self.add_tasks(&[media], options, None, priority, now)?[0])
+        Ok(self.add_tasks(&[NewTask::transcription(media, options, None, priority)], now)?[0])
     }
 
-    /// Puts transcriptions in the queue, each with an empty transcript of its own. All of them enter or none does.
-    pub fn add_tasks(
-        &mut self,
-        media: &[MediaId],
-        options: &str,
-        service: Option<&str>,
-        priority: i64,
-        now: Moment,
-    ) -> Result<Vec<TaskId>> {
+    /// All of them enter or none does.
+    pub fn add_tasks(&mut self, tasks: &[NewTask], now: Moment) -> Result<Vec<TaskId>> {
         let transaction = self.connection.transaction()?;
-        let mut ids = Vec::new();
-        for media in media {
-            let (task, layer) = (TaskId::new(), LayerId::new());
-            let heard = "SELECT 1 FROM media WHERE id = ?1 AND chosen IS NOT NULL";
-            let exists = transaction.query_row(heard, [media.to_string()], |_| Ok(())).optional()?;
-            exists.ok_or(StorageError::NotFound)?;
-            // The language is written when it is known.
-            transaction.execute(
-                "INSERT INTO layers (id, media, kind, language, created) VALUES (?1, ?2, 'transcript', 'und', ?3)",
-                params![layer.to_string(), media.to_string(), now.0],
-            )?;
-            transaction.execute(
-                "INSERT INTO tasks (id, media, layer, priority, options, created, service) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![task.to_string(), media.to_string(), layer.to_string(), priority, options, now.0, service],
-            )?;
-            ids.push(task);
-        }
+        let ids = tasks.iter().map(|task| insert(&transaction, task, now)).collect::<Result<_>>()?;
         transaction.commit()?;
         Ok(ids)
     }
@@ -114,7 +163,9 @@ impl Store {
             .query_row(
                 "UPDATE tasks SET state = 'running', started = coalesce(started, ?1), problem = NULL, interrupted = 0
                  WHERE id = (SELECT t.id FROM tasks t JOIN media m ON m.id = t.media JOIN projects p ON p.id = m.project
-                   WHERE t.state = 'waiting' AND m.preparation = 'done' AND p.deleted IS NULL
+                   WHERE t.state = 'waiting' AND p.deleted IS NULL
+                     AND (t.kind <> 'transcribe' OR m.preparation = 'done')
+                     AND (t.follows IS NULL OR (SELECT state FROM tasks WHERE id = t.follows) = 'done')
                    ORDER BY t.priority DESC, t.id LIMIT 1)
                  RETURNING id",
                 [now.0],
@@ -137,18 +188,18 @@ impl Store {
         )?)
     }
 
-    /// Writes how much sound of a task left this computer, and adds what is new to the month of its service.
-    pub fn set_sent(&mut self, id: TaskId, service: &str, month: Moment, milliseconds: u64) -> Result<()> {
+    /// Writes how much of a task left this computer and what it costs, and adds what is new to the month of its service.
+    pub fn set_sent(&mut self, id: TaskId, service: &str, month: Moment, sent: u64, spent: u64) -> Result<()> {
         let transaction = self.connection.transaction()?;
-        let sql = "SELECT sent FROM tasks WHERE id = ?1";
+        let sql = "SELECT spent FROM tasks WHERE id = ?1";
         let before: i64 = transaction.query_row(sql, [id.to_string()], |row| row.get(0))?;
-        let more = signed(milliseconds)? - before;
+        let more = (signed(spent)? - before).max(0);
+        let sql = "UPDATE tasks SET sent = max(sent, ?2), spent = spent + ?3 WHERE id = ?1";
+        transaction.execute(sql, params![id.to_string(), signed(sent)?, more])?;
         if more > 0 {
-            let sql = "UPDATE tasks SET sent = sent + ?2 WHERE id = ?1";
-            transaction.execute(sql, params![id.to_string(), more])?;
             transaction.execute(
-                "INSERT INTO usage (service, month, sent) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (service, month) DO UPDATE SET sent = sent + excluded.sent",
+                "INSERT INTO usage (service, month, spent) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (service, month) DO UPDATE SET spent = spent + excluded.spent",
                 params![service, month.0, more],
             )?;
         }
@@ -156,11 +207,20 @@ impl Store {
         Ok(())
     }
 
-    /// The sound a service got in a month, in milliseconds.
-    pub fn sent(&self, service: &str, month: Moment) -> Result<u64> {
-        let sql = "SELECT coalesce(sum(sent), 0) FROM usage WHERE service = ?1 AND month = ?2";
+    /// What was spent with a service in a month, in millionths of a dollar.
+    pub fn spent(&self, service: &str, month: Moment) -> Result<u64> {
+        let sql = "SELECT coalesce(sum(spent), 0) FROM usage WHERE service = ?1 AND month = ?2";
         let sum: i64 = self.connection.query_row(sql, params![service, month.0], |row| row.get(0))?;
         Ok(sum.unsigned_abs())
+    }
+
+    /// The steps that waited for this one, when it will not end well. Each one can have its own.
+    pub fn drop_followers(&mut self, id: TaskId, now: Moment) -> Result<()> {
+        let sql = "WITH RECURSIVE after(id) AS (SELECT id FROM tasks WHERE follows = ?1
+             UNION SELECT t.id FROM tasks t JOIN after a ON t.follows = a.id)
+           UPDATE tasks SET state = 'cancelled', finished = ?2, problem = 'step-before' WHERE state = 'waiting' AND id IN after";
+        self.connection.execute(sql, params![id.to_string(), now.0])?;
+        Ok(())
     }
 
     /// Writes why it did not work, and counts one more try.
@@ -175,6 +235,15 @@ impl Store {
             "UPDATE tasks SET state = 'waiting', tries = 0, problem = NULL, finished = NULL, hidden = 0, forgotten = 0
              WHERE id = ?1 AND state IN ('failed', 'cancelled')",
             [id.to_string()],
+        )?)
+    }
+
+    /// The same task once more, with something new to do.
+    pub fn ask_again(&mut self, id: TaskId, options: &str) -> Result<()> {
+        one(self.connection.execute(
+            "UPDATE tasks SET state = 'waiting', options = ?2, tries = 0, problem = NULL, finished = NULL, started = NULL, hidden = 0,
+             forgotten = 0, follows = NULL WHERE id = ?1 AND state IN ('done', 'failed', 'cancelled')",
+            params![id.to_string(), options],
         )?)
     }
 
@@ -238,7 +307,8 @@ impl Store {
     pub fn forget_finished(&mut self) -> Result<()> {
         const OVER: &str = "state IN ('done', 'cancelled', 'failed')";
         let transaction = self.connection.transaction()?;
-        let empty = "NOT EXISTS (SELECT 1 FROM passages WHERE layer = tasks.layer)";
+        let empty = "NOT EXISTS (SELECT 1 FROM passages WHERE layer = tasks.layer)
+          AND NOT EXISTS (SELECT 1 FROM segments WHERE layer = tasks.layer)";
         // The task goes with its layer, that has nothing.
         transaction.execute(
             &format!("DELETE FROM layers WHERE id IN (SELECT layer FROM tasks WHERE {OVER} AND {empty})"),

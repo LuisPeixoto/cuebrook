@@ -1,7 +1,8 @@
 use cuebrook_core::{
-    AudioTrack, Format, MediaId, Moment, Name, Passage, Preparation, Probe, ProjectId, Signature, TaskState, Word,
+    AudioTrack, Format, LayerKind, MediaId, Moment, Name, Origin, Passage, Preparation, Probe, ProjectId, Segment,
+    Signature, TaskState, Word,
 };
-use cuebrook_storage::{NewMedia, NewProject, StorageError, Store};
+use cuebrook_storage::{NewLayer, NewMedia, NewProject, NewTask, StorageError, Store, TaskKind};
 use tempfile::TempDir;
 
 fn library() -> (TempDir, Store, ProjectId, MediaId) {
@@ -58,7 +59,7 @@ fn what_was_saved_survives_a_cut_and_the_task_goes_back_to_the_queue() {
     let (dir, mut store, _, media) = library();
     store.set_preparation(media, Preparation::Done).unwrap();
     let task = store.add_task(media, "{}", 0, Moment(1)).unwrap();
-    let layer = store.take_task(Moment(2)).unwrap().unwrap().layer;
+    let layer = store.take_task(Moment(2)).unwrap().unwrap().layer.unwrap();
     store.save_passage(layer, &passage(0, " água")).unwrap();
     store.save_passage(layer, &passage(1_000, " subiu")).unwrap();
     drop(store);
@@ -93,7 +94,7 @@ fn a_copy_of_a_project_takes_the_text_and_not_the_tasks() {
     let (_dir, mut store, project, media) = library();
     store.set_preparation(media, Preparation::Done).unwrap();
     store.add_task(media, "{}", 0, Moment(1)).unwrap();
-    let layer = store.take_task(Moment(2)).unwrap().unwrap().layer;
+    let layer = store.take_task(Moment(2)).unwrap().unwrap().layer.unwrap();
     store.save_passage(layer, &passage(0, " água")).unwrap();
     store.set_language(layer, "pt").unwrap();
     store.duplicate_project(project, &Name::new("Copy").unwrap(), Moment(3)).unwrap();
@@ -121,7 +122,7 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
     .unwrap();
     drop(old);
     let store = Store::open(dir.path()).unwrap();
-    assert_eq!((store.found_version(), store.version().unwrap()), (1, 2));
+    assert_eq!((store.found_version(), store.version().unwrap()), (1, 3));
     assert_eq!(store.projects().unwrap()[0].project.name.as_str(), "Documentário do rio");
     assert!(store.tasks().unwrap().is_empty());
     assert_eq!(Store::backups(dir.path()).unwrap().len(), 1);
@@ -131,15 +132,15 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
 fn what_a_service_got_is_counted_and_removing_the_project_does_not_give_it_back() {
     let (_dir, mut store, _, media) = library();
     let (month, next) = (Moment(1_000), Moment(2_000));
-    let task = store.add_tasks(&[media], "{}", Some("openai"), 0, Moment(1)).unwrap()[0];
-    store.set_sent(task, "openai", month, 30_000).unwrap();
-    store.set_sent(task, "openai", month, 30_000).unwrap();
-    store.set_sent(task, "openai", month, 10_000).unwrap();
-    store.set_sent(task, "openai", next, 45_000).unwrap();
-    assert_eq!((store.sent("openai", month).unwrap(), store.sent("openai", next).unwrap()), (30_000, 15_000));
-    assert_eq!((store.task(task).unwrap().sent, store.sent("deepgram", month).unwrap()), (45_000, 0));
+    let task = store.add_tasks(&[NewTask::transcription(media, "{}", Some("openai"), 0)], Moment(1)).unwrap()[0];
+    store.set_sent(task, "openai", month, 5, 30_000).unwrap();
+    store.set_sent(task, "openai", month, 5, 30_000).unwrap();
+    store.set_sent(task, "openai", month, 5, 10_000).unwrap();
+    store.set_sent(task, "openai", next, 5, 45_000).unwrap();
+    assert_eq!((store.spent("openai", month).unwrap(), store.spent("openai", next).unwrap()), (30_000, 15_000));
+    assert_eq!((store.task(task).unwrap().spent, store.spent("deepgram", month).unwrap()), (45_000, 0));
     store.remove_media(media, Moment(3)).unwrap();
-    assert_eq!(store.sent("openai", month).unwrap(), 30_000);
+    assert_eq!(store.spent("openai", month).unwrap(), 30_000);
 }
 
 #[test]
@@ -151,7 +152,7 @@ fn clearing_the_history_keeps_every_transcript_and_what_is_not_over() {
         store.move_task(id, &[TaskState::Waiting], TaskState::Running, Moment(2)).unwrap();
         store.move_task(id, &[TaskState::Running], state, Moment(3)).unwrap();
     }
-    let layer = store.task(done).unwrap().layer;
+    let layer = store.task(done).unwrap().layer.unwrap();
     let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new() };
     store.save_passage(layer, &passage).unwrap();
     let waiting = add(&mut store);
@@ -161,4 +162,107 @@ fn clearing_the_history_keeps_every_transcript_and_what_is_not_over() {
     assert_eq!((left[0].forgotten, left[0].finished, left[1].forgotten), (true, None, false));
     assert_eq!(left[0].options, r#"{"model":"m","prompt":""}"#);
     assert_eq!(store.passages(layer).unwrap(), [passage]);
+}
+
+#[test]
+fn a_change_of_text_is_undone_and_done_again_and_what_was_heard_never_changes() {
+    let (_dir, mut store, _, media) = library();
+    let task = store.add_task(media, "{}", 0, Moment(1)).unwrap();
+    let layer = store.task(task).unwrap().layer.unwrap();
+    for (from, text) in [(0, " One."), (1_000, " Two."), (2_000, " Three.")] {
+        store.save_passage(layer, &passage(from, text)).unwrap();
+    }
+    let raw = store.passages(layer).unwrap();
+    store.begin_text(layer).unwrap();
+    store.begin_text(layer).unwrap();
+    let first = store.segments(layer).unwrap();
+    assert_eq!(first.iter().map(|one| one.text.as_str()).collect::<Vec<_>>(), ["One.", "Two.", "Three."]);
+    // Two become one, and then the other is written by hand.
+    let joined = Segment { to: 2_000, text: "One. Two.".into(), ..Segment::new(0, 2_000, "", Origin::Person) };
+    store.change_text(layer, "join", &[first[0].id, first[1].id], &[joined.clone()], Moment(2)).unwrap();
+    let written = Segment { text: "3".into(), origin: Origin::Person, ..first[2].clone() };
+    store.change_text(layer, "write", &[first[2].id], &[written.clone()], Moment(3)).unwrap();
+    assert_eq!(store.segments(layer).unwrap(), [joined.clone(), written]);
+    assert_eq!(
+        (store.undo_text(layer, false).unwrap(), store.undo_text(layer, false).unwrap()),
+        (Some("write".into()), Some("join".into()))
+    );
+    assert_eq!((store.segments(layer).unwrap(), store.undo_text(layer, false).unwrap()), (first.clone(), None));
+    assert_eq!(
+        (store.undo_text(layer, true).unwrap(), store.edit_counts(layer).unwrap()),
+        (Some("join".into()), (1, 1))
+    );
+    assert_eq!(store.segments(layer).unwrap(), [joined, first[2].clone()]);
+    // Something new ends what could be done again.
+    store.change_text(layer, "remove", &[first[2].id], &[], Moment(4)).unwrap();
+    assert_eq!((store.undo_text(layer, true).unwrap(), store.edits(layer, 9).unwrap().len()), (None, 2));
+    // A segment that is not there changes nothing.
+    assert!(store.change_text(layer, "join", &[first[0].id], &[], Moment(5)).is_err());
+    assert_eq!((store.segments(layer).unwrap().len(), store.edits(layer, 9).unwrap().len()), (1, 2));
+    assert_eq!(store.passages(layer).unwrap(), raw);
+}
+
+#[test]
+fn a_step_waits_for_the_one_before_and_leaves_with_it() {
+    let (_dir, mut store, _, media) = library();
+    store.set_preparation(media, Preparation::Done).unwrap();
+    let first = store.add_task(media, "{}", 0, Moment(1)).unwrap();
+    let source = store.task(first).unwrap().layer;
+    let step = |follows| NewTask {
+        kind: TaskKind::Translate,
+        layer: Some(NewLayer {
+            media,
+            kind: LayerKind::Translation,
+            language: "en".into(),
+            source,
+            name: String::new(),
+            engine: "m".into(),
+        }),
+        follows: Some(follows),
+        priority: 9,
+        ..NewTask::transcription(media, "{}", None, 0)
+    };
+    let second = store.add_tasks(&[step(first)], Moment(1)).unwrap()[0];
+    let third = store.add_tasks(&[step(second)], Moment(1)).unwrap()[0];
+    assert_eq!(store.take_task(Moment(2)).unwrap().unwrap().id, first, "the others are more urgent, and wait");
+    assert_eq!(store.take_task(Moment(2)).unwrap(), None);
+    store.move_task(first, &[TaskState::Running], TaskState::Done, Moment(3)).unwrap();
+    assert_eq!(store.take_task(Moment(4)).unwrap().unwrap().id, second);
+    store.move_task(second, &[TaskState::Running], TaskState::Failed, Moment(5)).unwrap();
+    store.drop_followers(second, Moment(5)).unwrap();
+    let third = store.task(third).unwrap();
+    assert_eq!((third.state, third.problem.as_deref()), (TaskState::Cancelled, Some("step-before")));
+}
+
+#[test]
+fn the_newest_version_is_in_use_and_another_can_be_chosen() {
+    let (_dir, mut store, project, media) = library();
+    let new = |language: &str, kind| NewLayer {
+        media,
+        kind,
+        language: language.into(),
+        source: None,
+        name: String::new(),
+        engine: String::new(),
+    };
+    let text = store.add_layer(&new("pt", LayerKind::Transcript), Moment(1)).unwrap();
+    let one = store.add_layer(&new("en", LayerKind::Translation), Moment(1)).unwrap();
+    let two = store.add_layer(&new("en", LayerKind::Translation), Moment(1)).unwrap();
+    let french = store.add_layer(&new("fr", LayerKind::Translation), Moment(1)).unwrap();
+    let chosen = |store: &Store| -> Vec<_> {
+        store.layers(media).unwrap().into_iter().filter(|layer| layer.chosen).map(|layer| layer.id).collect()
+    };
+    assert_eq!(chosen(&store), [text, two, french]);
+    store.choose_layer(one).unwrap();
+    assert_eq!(chosen(&store), [text, one, french]);
+    // A copy of the project has the texts, with ids of its own, and each translation follows the copy of its original.
+    let said = Segment::new(0, 1_000, "Oi.", Origin::Machine);
+    store.add_segments(text, &[said.clone()]).unwrap();
+    let hi = Segment { source: Some(said.id), ..Segment::new(0, 1_000, "Hi.", Origin::Machine) };
+    store.add_segments(one, &[hi]).unwrap();
+    let copy = store.duplicate_project(project, &Name::new("Copy").unwrap(), Moment(2)).unwrap();
+    let layers = store.layers(store.media(copy).unwrap()[0].media.id).unwrap();
+    let (said_again, hi_again) = (&store.segments(layers[0].id).unwrap()[0], &store.segments(layers[1].id).unwrap()[0]);
+    assert_eq!((said_again.text.as_str(), hi_again.source), ("Oi.", Some(said_again.id)));
+    assert_ne!(said_again.id, said.id);
 }

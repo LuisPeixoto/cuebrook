@@ -12,14 +12,19 @@ CREATE INDEX passages_layer ON passages(layer, start);
 CREATE TABLE tasks (
   id TEXT PRIMARY KEY,
   media TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
-  -- The layer where the passages go. It is what the task leaves behind.
-  layer TEXT NOT NULL REFERENCES layers(id) ON DELETE CASCADE,
+  -- transcribe, translate and the ones of later phases. The options are written as each one needs.
+  kind TEXT NOT NULL DEFAULT 'transcribe',
+  -- It waits for another one to be done. When that one fails or is cancelled, this one fails too.
+  follows TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  -- The layer where the text goes. It is what the task leaves behind. A task that makes a file has none.
+  layer TEXT REFERENCES layers(id) ON DELETE CASCADE,
   state TEXT NOT NULL DEFAULT 'waiting',
   priority INTEGER NOT NULL DEFAULT 0,
   options TEXT NOT NULL,
-  -- An outside service, and how much sound it got, in milliseconds.
+  -- An outside service, how much it got, in milliseconds of sound or in letters, and what that costs, in millionths of a dollar.
   service TEXT,
   sent INTEGER NOT NULL DEFAULT 0,
+  spent INTEGER NOT NULL DEFAULT 0,
   tries INTEGER NOT NULL DEFAULT 0,
   problem TEXT,
   interrupted INTEGER NOT NULL DEFAULT 0 CHECK (interrupted IN (0, 1)),
@@ -34,10 +39,10 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_state ON tasks(state);
 CREATE INDEX tasks_media ON tasks(media);
 
--- What each outside service got in each month. Apart from the tasks, so removing a project does not give the limit back.
+-- What was spent with each outside service in each month, in millionths of a dollar. Apart from the tasks, so removing a project does not give the limit back.
 CREATE TABLE usage (
   service TEXT NOT NULL,
   month INTEGER NOT NULL,
-  sent INTEGER NOT NULL,
+  spent INTEGER NOT NULL,
   PRIMARY KEY (service, month)
 ) STRICT, WITHOUT ROWID;
