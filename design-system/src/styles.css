@@ -1218,8 +1218,15 @@ button.cb-drop {
 .cb-segment--two {
   grid-template-columns: 72px 74px minmax(0, 1fr) minmax(0, 1fr) 108px;
 }
-.cb-segment > :not(p) {
+.cb-segment > :not(.cb-segment__text) {
   line-height: 26px;
+}
+.cb-segment__text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .cb-segment time {
   color: var(--text-soft);
@@ -1444,7 +1451,7 @@ button.cb-drop {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 2px 14px;
   }
-  .cb-segment > p {
+  .cb-segment > .cb-segment__text {
     grid-column: 1 / -1;
   }
   .cb-segment > .cb-review {
