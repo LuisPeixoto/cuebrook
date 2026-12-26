@@ -1,4 +1,4 @@
-# Phase 4: Translation (v0.4.0)
+# Phase 4: Translation (v1.0.0)
 
 **Goal.** The same interview is read in five languages, with names, terms and times kept, and without sending a word outside unless the user asks.
 
@@ -153,7 +153,6 @@
 18. `test/translation-reference`: names, numbers and negations
 19. `test/hostile-text`: speech that tries to give orders to the model
 20. `docs/guides-translation`
-21. `release/0.4.0`
 
 ## Windows, macOS and Linux
 

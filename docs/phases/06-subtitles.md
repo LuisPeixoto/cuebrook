@@ -1,4 +1,4 @@
-# Phase 6: Subtitles (v0.6.0)
+# Phase 6: Subtitles (v1.0.0)
 
 **Goal.** The text becomes subtitles a professional would accept, in any language, with the style seen on screen.
 
@@ -151,7 +151,6 @@
 16. `test/format-round-trip`
 17. `test/subtitle-fixtures`: real files with odd encodings
 18. `docs/guides-subtitles`
-19. `release/0.6.0`
 
 ## Windows, macOS and Linux
 

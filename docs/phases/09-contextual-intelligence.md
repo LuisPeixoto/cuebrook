@@ -1,4 +1,4 @@
-# Phase 9: Contextual intelligence (v0.9.0)
+# Phase 9: Contextual intelligence (v1.0.0)
 
 **Goal.** The app understands the subject without ever taking a side: it knows names, offices and terms, proposes corrections, and always shows what was really said.
 
@@ -130,7 +130,6 @@
 16. `test/fidelity`: statements that are false or offensive must come out unchanged
 17. `test/hostile-text-analysis`
 18. `docs/guides-analysis-glossaries`
-19. `release/0.9.0`
 
 ## Windows, macOS and Linux
 

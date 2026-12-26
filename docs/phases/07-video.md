@@ -1,4 +1,4 @@
-# Phase 7: Video (v0.7.0)
+# Phase 7: Video (v1.0.0)
 
 **Goal.** The promise of the product is met: a two-hour video goes in, five finished videos come out, and no other program was opened.
 
@@ -86,7 +86,6 @@
 11. `test/two-hour-video`
 12. `test/disk-full`
 13. `docs/guides-video`
-14. `release/0.7.0`
 
 ## Windows, macOS and Linux
 
