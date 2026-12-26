@@ -13,7 +13,8 @@ use cuebrook_core::{
 use cuebrook_engine::EngineError;
 use cuebrook_language::{Job, Translator};
 use cuebrook_library::{
-    Amount, Chosen, Engines, Journal, Library, Options, Problem, TranslateAsk, TranslatedLine, Translation,
+    Amount, Change, Chosen, Engines, Export, Journal, Library, Options, Problem, SubtitleFormat, TranslateAsk,
+    TranslatedLine, Translation,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewLayer, NewMedia, NewProject, Task};
@@ -288,4 +289,124 @@ fn a_language_is_not_translated_into_itself_and_a_country_is_a_language() {
     assert_eq!(here.library.translate(&[here.media], &ask(&["en"], None)), Err(Problem::SameLanguage));
     assert!(here.library.translate(&[here.media], &ask(&["en-GB"], None)).is_ok());
     assert!(matches!(here.library.translate(&[here.media], &ask(&["../x"], None)), Err(Problem::Unexpected(_))));
+}
+
+#[test]
+fn a_text_changes_by_steps_that_are_undone_one_by_one() {
+    let here = here(&["The dam was open.", "Nobody signed.", "It rained."]);
+    let first = here.library.store().segments(here.source).unwrap();
+    let ids: Vec<_> = first.iter().map(|one| one.id).collect();
+    let change = |json: serde_json::Value| {
+        let change: Change = serde_json::from_value(json).unwrap();
+        here.library.change_text(here.source, &change)
+    };
+    let steps = [
+        serde_json::json!({ "what": "write", "id": ids[0], "text": "The floodgate was open." }),
+        serde_json::json!({ "what": "split", "id": ids[1], "at": 6 }),
+        serde_json::json!({ "what": "mark", "ids": ids, "reviewed": true, "locked": true }),
+        serde_json::json!({ "what": "time", "id": ids[2], "from": 2100, "to": 2500 }),
+        serde_json::json!({ "what": "insert", "from": 5000, "to": 6000, "text": "The end." }),
+        serde_json::json!({ "what": "join", "ids": [ids[2], ids[0]] }),
+        serde_json::json!({ "what": "note", "id": ids[1], "note": "Ask her." }),
+        serde_json::json!({ "what": "write-all", "texts": [[ids[1], "No one"]] }),
+        serde_json::json!({ "what": "remove", "ids": [ids[1]] }),
+    ];
+    let count = steps.len();
+    for step in steps {
+        change(step).unwrap();
+    }
+    assert_eq!(here.texts(here.source), ["The floodgate was open. It rained.", "signed.", "The end."]);
+    assert!(change(serde_json::json!({ "what": "mark", "ids": [ids[0]], "reviewed": true })).is_ok(), "nothing new");
+    for bad in [
+        serde_json::json!({ "what": "write", "id": ids[1], "text": "gone" }),
+        serde_json::json!({ "what": "split", "id": ids[0], "at": 0 }),
+        serde_json::json!({ "what": "time", "id": ids[0], "from": 9, "to": 9 }),
+        serde_json::json!({ "what": "write", "id": ids[0], "text": "a\u{0}b" }),
+    ] {
+        assert!(change(bad).is_err());
+    }
+    for _ in 0..count {
+        assert!(here.library.undo_text(here.source, false).unwrap().is_some());
+    }
+    assert_eq!(here.library.undo_text(here.source, false), Ok(None));
+    assert_eq!(here.library.store().segments(here.source).unwrap(), first);
+}
+
+#[test]
+fn a_translation_that_is_still_right_is_kept() {
+    let here = here(&["One."]);
+    let layer = here.translate(&["es"])[0];
+    here.write(here.source, 0, |one| one.text = "One!".into());
+    assert!(here.lines(layer)[0].outdated);
+    let id = here.library.store().segments(layer).unwrap()[0].id;
+    here.library.change_text(layer, &Change::Keep { ids: vec![id] }).unwrap();
+    assert!(!here.lines(layer)[0].outdated);
+}
+
+#[test]
+fn a_translation_is_exported_alone_or_with_its_original() {
+    let here = here(&["One.", " ", "Three."]);
+    let layer = here.translate(&["es"])[0];
+    let text = |layer, beside, format, times| here.library.text_of(&Export { layer, beside, format, times }).unwrap();
+    assert_eq!(text(layer, None, SubtitleFormat::Txt, false), "es: One.\nes: Three.\n");
+    assert_eq!(
+        text(layer, Some(here.source), SubtitleFormat::Txt, true),
+        "[00:00:00] es: One.\nOne.\n\n[00:00:02] es: Three.\nThree.\n\n"
+    );
+    assert_eq!(
+        text(here.source, Some(layer), SubtitleFormat::Srt, false),
+        "1\n00:00:00,000 --> 00:00:00,900\nOne.\nes: One.\n\n2\n00:00:02,000 --> 00:00:02,900\nThree.\nes: Three.\n\n"
+    );
+}
+
+#[test]
+fn subtitles_of_another_program_are_translated_with_their_times() {
+    let here = here(&["One."]);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("Trailer final.srt");
+    let said =
+        ["Every river keeps a record of what happened.", "This one kept a bridge and the people who crossed it."];
+    std::fs::write(
+        &file,
+        format!("1\n00:00:01,200 --> 00:00:03,480\n{}\n\n2\n00:00:03,900 --> 00:00:06,120\n{}\n", said[0], said[1]),
+    )
+    .unwrap();
+    here.library.open_subtitles(&file).unwrap();
+    let opened = here.library.opened_subtitles().unwrap();
+    assert_eq!(
+        (opened.name.as_str(), opened.language.as_deref(), opened.opened.cues.len()),
+        ("Trailer final.srt", Some("en"), 2)
+    );
+    let project = here.library.store().one_media(here.media).unwrap().media.project;
+    let kept = here.library.keep_subtitles(project, None, "en").unwrap();
+    assert!(here.library.opened_subtitles().is_none());
+    let id = here.library.translate(&[kept.media], &ask(&["pt-BR"], None)).unwrap()[0];
+    let layer = here.until(id, TaskState::Done).layer.unwrap();
+    let out = here.library.text_of(&Export { layer, beside: None, format: SubtitleFormat::Srt, times: false }).unwrap();
+    assert!(out.starts_with("1\n00:00:01,200 --> 00:00:03,480\npt-BR: Every river"), "{out}");
+    std::fs::write(&file, "a letter").unwrap();
+    assert_eq!(here.library.open_subtitles(&file), Err(Problem::NotSubtitles));
+}
+
+#[test]
+fn a_table_of_terms_becomes_a_glossary() {
+    let here = here(&["One."]);
+    let id = GlossaryId::new();
+    here.library.save_glossary(&Glossary { id, name: "Rio".into(), projects: vec![], terms: vec![] }).unwrap();
+    let file = here._home.path().join("terms.csv");
+    std::fs::write(
+        &file,
+        "Term;Rule;pt-BR;es;Wrong\nfloodgate;;comporta;compuerta;\nKyiv;prefer;;;Kiev|Kiew\n;;x;;\nNATO;keep;;;\n",
+    )
+    .unwrap();
+    assert_eq!(here.library.import_terms(id, &file), Ok(3));
+    assert_eq!(here.library.import_terms(id, &file), Ok(3), "the same terms take their own place");
+    let terms = here.library.store().glossaries().unwrap().remove(0).terms;
+    assert_eq!(
+        terms.iter().map(|one| (one.text.as_str(), one.rule)).collect::<Vec<_>>(),
+        [("floodgate", Rule::Translate), ("Kyiv", Rule::Prefer), ("NATO", Rule::Keep)]
+    );
+    assert_eq!((terms[0].translations["es"].as_str(), terms[1].wrong.len()), ("compuerta", 2));
+    std::fs::write(&file, "a,b\n1,2\n").unwrap();
+    assert_eq!(here.library.import_terms(id, &file), Err(Problem::NotAGlossary));
 }

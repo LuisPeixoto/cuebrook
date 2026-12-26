@@ -179,9 +179,9 @@ fn a_change_of_text_is_undone_and_done_again_and_what_was_heard_never_changes() 
     assert_eq!(first.iter().map(|one| one.text.as_str()).collect::<Vec<_>>(), ["One.", "Two.", "Three."]);
     // Two become one, and then the other is written by hand.
     let joined = Segment { to: 2_000, text: "One. Two.".into(), ..Segment::new(0, 2_000, "", Origin::Person) };
-    store.change_text(layer, "join", &[first[0].id, first[1].id], &[joined.clone()], Moment(2)).unwrap();
+    store.change_text(layer, "join", &[first[0].id, first[1].id], std::slice::from_ref(&joined), Moment(2)).unwrap();
     let written = Segment { text: "3".into(), origin: Origin::Person, ..first[2].clone() };
-    store.change_text(layer, "write", &[first[2].id], &[written.clone()], Moment(3)).unwrap();
+    store.change_text(layer, "write", &[first[2].id], std::slice::from_ref(&written), Moment(3)).unwrap();
     assert_eq!(store.segments(layer).unwrap(), [joined.clone(), written]);
     assert_eq!(
         (store.undo_text(layer, false).unwrap(), store.undo_text(layer, false).unwrap()),
@@ -257,7 +257,7 @@ fn the_newest_version_is_in_use_and_another_can_be_chosen() {
     assert_eq!(chosen(&store), [text, one, french]);
     // A copy of the project has the texts, with ids of its own, and each translation follows the copy of its original.
     let said = Segment::new(0, 1_000, "Oi.", Origin::Machine);
-    store.add_segments(text, &[said.clone()]).unwrap();
+    store.add_segments(text, std::slice::from_ref(&said)).unwrap();
     let hi = Segment { source: Some(said.id), ..Segment::new(0, 1_000, "Hi.", Origin::Machine) };
     store.add_segments(one, &[hi]).unwrap();
     let copy = store.duplicate_project(project, &Name::new("Copy").unwrap(), Moment(2)).unwrap();
