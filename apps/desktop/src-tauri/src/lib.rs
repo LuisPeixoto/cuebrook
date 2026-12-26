@@ -4,6 +4,7 @@ mod commands;
 mod self_check;
 mod settings;
 mod speech;
+mod text;
 
 use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
 
@@ -99,6 +100,29 @@ pub fn run() {
             speech::import_model,
             speech::set_offline,
             speech::read_hardware,
+            text::read_layers,
+            text::read_layer,
+            text::main_layer,
+            text::change_text,
+            text::undo_text,
+            text::choose_layer,
+            text::rename_layer,
+            text::remove_layer,
+            text::translate,
+            text::translate_after,
+            text::translate_again,
+            text::read_glossaries,
+            text::save_glossary,
+            text::remove_glossary,
+            text::read_choices,
+            text::set_choices,
+            text::import_terms,
+            text::open_subtitles,
+            text::opened_subtitles,
+            text::keep_subtitles,
+            text::convert_subtitles,
+            text::read_text,
+            text::export_text,
             speech::read_providers,
             speech::save_key,
             speech::remove_key,
@@ -117,8 +141,6 @@ pub fn run() {
             speech::save_table,
             speech::notify,
             speech::read_transcript,
-            speech::read_text,
-            speech::export_text
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {

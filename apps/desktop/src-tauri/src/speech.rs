@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Acceleration, AccelerationView, Connection, Event, Format, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
+    Acceleration, AccelerationView, Connection, Event, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
     ModelsView, Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault,
     hardware,
 };
@@ -142,8 +142,15 @@ pub fn remove_key(providers: Services, id: &str) -> Result<()> {
 }
 
 #[tauri::command(async)]
-pub fn set_provider(providers: Services, id: &str, model: &str, address: &str, limit: u64) -> Result<()> {
-    providers.set(id, model, address, limit)
+pub fn set_provider(
+    providers: Services,
+    id: &str,
+    model: &str,
+    text_model: &str,
+    address: &str,
+    limit: u64,
+) -> Result<()> {
+    providers.set(id, model, text_model, address, limit)
 }
 
 #[tauri::command(async)]
@@ -236,41 +243,6 @@ pub fn read_transcript(shelf: Desk, id: TaskId) -> Result<Transcript> {
 }
 
 /// The text to copy. The window puts it in the clipboard.
-#[tauri::command(async)]
-pub fn read_text(shelf: Desk, id: TaskId, format: Format, times: bool) -> Result<String> {
-    shelf.get()?.text_of(id, format, times)
-}
-
-/// Saves the text where the user says. Says whether a place was chosen.
-#[tauri::command(async)]
-pub fn export_text<R: Runtime>(
-    app: AppHandle<R>,
-    shelf: Desk,
-    id: TaskId,
-    format: Format,
-    times: bool,
-    title: String,
-) -> Result<bool> {
-    let library = shelf.get()?;
-    let name = library.transcript(id)?.task.name;
-    // These characters are not allowed in a name on Windows, and a slash is a folder everywhere.
-    let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ");
-    let extension = format.extension();
-    let path: Option<PathBuf> = match crate::self_check::chosen_files() {
-        Some(files) => files.first().map(|dir| dir.with_file_name(format!("exported.{extension}"))),
-        None => app
-            .dialog()
-            .file()
-            .set_title(title)
-            .set_file_name(format!("{name}.{extension}"))
-            .add_filter(extension.to_uppercase(), &[extension])
-            .blocking_save_file()
-            .and_then(|path| path.into_path().ok()),
-    };
-    let Some(path) = path else { return Ok(false) };
-    library.export(id, format, times, &path).map(|()| true)
-}
-
 /// Gives the library an engine. Without one, tasks wait, and everything else works.
 pub fn start_queue<R: Runtime>(
     app: &AppHandle<R>,
