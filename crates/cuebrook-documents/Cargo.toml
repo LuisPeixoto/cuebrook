@@ -1,0 +1,20 @@
+[package]
+name = "cuebrook-documents"
+description = "Texts as documents: DOCX, PDF and XLSX, with any writing system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cosmic-text.workspace = true
+krilla.workspace = true
+rust_xlsxwriter.workspace = true
+zip.workspace = true
+
+
+[lints]
+workspace = true
