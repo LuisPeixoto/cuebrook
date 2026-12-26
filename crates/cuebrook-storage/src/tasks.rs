@@ -10,6 +10,8 @@ use crate::{Result, StorageError, Store};
 pub enum TaskKind {
     Transcribe,
     Translate,
+    /// Some passages of a transcript again, with another model.
+    Rehear,
 }
 
 /// A task to put in the queue. The layer it writes in is born with it.
@@ -18,6 +20,8 @@ pub struct NewTask {
     pub kind: TaskKind,
     pub media: MediaId,
     pub layer: Option<NewLayer>,
+    /// A layer that is already there, for who writes in it.
+    pub into: Option<LayerId>,
     pub options: String,
     pub service: Option<String>,
     pub priority: i64,
@@ -102,7 +106,16 @@ impl NewTask {
             engine: String::new(),
         };
         let (options, service) = (options.to_owned(), service.map(str::to_owned));
-        Self { kind: TaskKind::Transcribe, media, layer: Some(layer), options, service, priority, follows: None }
+        Self {
+            kind: TaskKind::Transcribe,
+            media,
+            layer: Some(layer),
+            into: None,
+            options,
+            service,
+            priority,
+            follows: None,
+        }
     }
 }
 
@@ -111,7 +124,7 @@ fn insert(transaction: &Transaction<'_>, new: &NewTask, now: Moment) -> Result<T
     let heard = "SELECT chosen IS NOT NULL FROM media WHERE id = ?1";
     let sound: Option<bool> = transaction.query_row(heard, [new.media.to_string()], |row| row.get(0)).optional()?;
     if sound.ok_or(StorageError::NotFound)? || new.kind != TaskKind::Transcribe {
-        let layer = new.layer.as_ref().map(|layer| add_layer(transaction, layer, now)).transpose()?;
+        let layer = new.layer.as_ref().map(|layer| add_layer(transaction, layer, now)).transpose()?.or(new.into);
         transaction.execute(
             "INSERT INTO tasks (id, media, kind, layer, priority, options, created, service, follows)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -164,7 +177,7 @@ impl Store {
                 "UPDATE tasks SET state = 'running', started = coalesce(started, ?1), problem = NULL, interrupted = 0
                  WHERE id = (SELECT t.id FROM tasks t JOIN media m ON m.id = t.media JOIN projects p ON p.id = m.project
                    WHERE t.state = 'waiting' AND p.deleted IS NULL
-                     AND (t.kind <> 'transcribe' OR m.preparation = 'done')
+                     AND (t.kind NOT IN ('transcribe', 'rehear') OR m.preparation = 'done')
                      AND (t.follows IS NULL OR (SELECT state FROM tasks WHERE id = t.follows) = 'done')
                    ORDER BY t.priority DESC, t.id LIMIT 1)
                  RETURNING id",

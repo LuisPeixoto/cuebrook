@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use cuebrook_core::find::Query;
 use cuebrook_core::{
     AudioTrack, Format, Glossary, GlossaryId, LayerId, LayerKind, MediaId, Moment, Name, Origin, Probe, Rule, Segment,
     Signature, TaskId, TaskState, Term, TermId,
@@ -13,7 +14,7 @@ use cuebrook_core::{
 use cuebrook_engine::EngineError;
 use cuebrook_language::{Job, Translator};
 use cuebrook_library::{
-    Amount, Change, Chosen, Engines, Export, Journal, Library, Options, Problem, SubtitleFormat, TranslateAsk,
+    Amount, Change, Chosen, Engines, Export, Journal, Library, Options, Place, Problem, SubtitleFormat, TranslateAsk,
     TranslatedLine, Translation,
 };
 use cuebrook_media::Tools;
@@ -409,4 +410,102 @@ fn a_table_of_terms_becomes_a_glossary() {
     assert_eq!((terms[0].translations["es"].as_str(), terms[1].wrong.len()), ("compuerta", 2));
     std::fs::write(&file, "a,b\n1,2\n").unwrap();
     assert_eq!(here.library.import_terms(id, &file), Err(Problem::NotAGlossary));
+}
+
+#[test]
+fn a_word_is_replaced_in_many_places_as_one_change() {
+    let here = here(&["The comporta was open.", "Which comporta?", "A comforta, locked.", "Nothing."]);
+    here.write(here.source, 2, |one| one.locked = true);
+    let query = Query { text: "comporta".into(), case: false, whole: true, similar: true };
+    let found = here.library.find(Place::Layer(here.source), &query).unwrap();
+    assert_eq!(found.iter().map(|one| one.found.segment.from).collect::<Vec<_>>(), [0, 1_000, 2_000]);
+    let all: Vec<_> = found.iter().map(|one| (one.found.layer, one.found.segment.id)).collect();
+    assert_eq!(here.library.replace(&query, "floodgate", &all), Ok(2), "the locked one stays");
+    assert_eq!(here.texts(here.source)[..3], ["The floodgate was open.", "Which floodgate?", "A comforta, locked."]);
+    here.library.undo_text(here.source, false).unwrap();
+    assert_eq!(here.texts(here.source)[0], "The comporta was open.");
+    let project = here.library.store().one_media(here.media).unwrap().media.project;
+    assert_eq!(here.library.find(Place::Project(project), &query).unwrap().len(), 3);
+    assert_eq!(
+        here.library.find(Place::Everything, &query).unwrap().len(),
+        2,
+        "the whole library looks for the word itself"
+    );
+}
+
+#[test]
+fn any_moment_of_a_text_can_be_compared_and_brought_back() {
+    let here = here(&["The river does not weight.", "Nobody wanted to sing.", "So."]);
+    let raw = here.texts(here.source);
+    here.write(here.source, 0, |one| one.text = "The river does not wait.".into());
+    let ids: Vec<_> = here.library.store().segments(here.source).unwrap().iter().map(|one| one.id).collect();
+    here.library.change_text(here.source, &Change::Join { ids: vec![ids[1], ids[2]] }).unwrap();
+    let edits = here.library.edits(here.source).unwrap();
+    assert_eq!(edits.iter().map(|one| one.what.as_str()).collect::<Vec<_>>(), ["join", "write"]);
+    let changes = here.library.differences(here.source, None, None).unwrap();
+    assert_eq!(changes.len(), 3);
+    assert_eq!(changes[0].before.as_deref(), Some("The river does not weight."));
+    assert_eq!(here.library.differences(here.source, None, Some(edits[1].id)).unwrap().len(), 1);
+    here.library.restore_text(here.source, None).unwrap();
+    assert_eq!(here.texts(here.source), raw);
+    here.library.undo_text(here.source, false).unwrap();
+    assert_eq!(here.texts(here.source), ["The river does not wait.", "Nobody wanted to sing. So."]);
+}
+
+#[test]
+fn speakers_have_names_and_colours_and_two_become_one() {
+    let here = here(&["One.", "Two.", "Three."]);
+    let [marina, unknown] = ["Marina", "Speaker 2"].map(|name| here.library.new_speaker(here.media, name).unwrap());
+    let ids: Vec<_> = here.library.store().segments(here.source).unwrap().iter().map(|one| one.id).collect();
+    here.library.change_text(here.source, &Change::Speaker { ids: vec![ids[0]], speaker: Some(marina) }).unwrap();
+    here.library.change_text(here.source, &Change::Speaker { ids: ids[1..].to_vec(), speaker: Some(unknown) }).unwrap();
+    let people = here.library.speakers(here.media).unwrap();
+    assert_eq!(
+        people.iter().map(|one| (one.name.as_str(), one.tone)).collect::<Vec<_>>(),
+        [("Marina", 1), ("Speaker 2", 2)]
+    );
+    here.library.merge_speakers(here.media, unknown, marina).unwrap();
+    assert_eq!(here.library.speakers(here.media).unwrap().len(), 1);
+    assert!(here.library.store().segments(here.source).unwrap().iter().all(|one| one.speaker == Some(marina)));
+    assert!(here.library.new_speaker(here.media, "  ").is_err());
+}
+
+/// Thousands of changes of every kind, chosen by chance and undone one by one, give back the text to the letter.
+#[test]
+fn a_long_day_of_editing_is_undone_to_the_start() {
+    let lines: Vec<String> = (0..40).map(|at| format!("line {at} of what was said that day")).collect();
+    let here = here(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+    let first = here.library.store().segments(here.source).unwrap();
+    let mut seed = 20_261_226_u32;
+    let mut chance = |most: usize| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as usize % most.max(1)
+    };
+    let mut done = 0;
+    for _ in 0..1_500 {
+        let now = here.library.store().segments(here.source).unwrap();
+        let one = &now[chance(now.len())];
+        let change = match chance(8) {
+            0 => Change::Write { id: one.id, text: format!("{} {}", one.text, chance(100)) },
+            1 => Change::Split { id: one.id, at: 1 + chance(one.text.chars().count()) },
+            2 if now.len() > 5 => {
+                Change::Join { ids: now[chance(now.len() - 1)..].iter().take(2).map(|one| one.id).collect() }
+            }
+            3 => Change::Time { id: one.id, from: one.from, to: one.to + 1 + chance(500) as u64 },
+            4 if now.len() > 5 => Change::Remove { ids: vec![one.id] },
+            5 => Change::Insert { from: one.from, to: one.from + 100, text: "new".into(), source: None },
+            6 => Change::Mark { ids: vec![one.id], reviewed: Some(!one.reviewed), locked: None, favorite: None },
+            _ => Change::Note { id: one.id, note: format!("note {}", chance(1_000)) },
+        };
+        done += usize::from(here.library.change_text(here.source, &change).is_ok());
+    }
+    let last = here.library.store().segments(here.source).unwrap();
+    let mut undone = 0;
+    while here.library.undo_text(here.source, false).unwrap().is_some() {
+        undone += 1;
+    }
+    assert!(done > 1_000 && undone <= done, "{done} {undone}");
+    assert_eq!(here.library.store().segments(here.source).unwrap(), first);
+    while here.library.undo_text(here.source, true).unwrap().is_some() {}
+    assert_eq!(here.library.store().segments(here.source).unwrap(), last);
 }

@@ -4,6 +4,7 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod editor;
 mod export;
 mod hardware;
 mod health;
@@ -34,6 +35,7 @@ pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proo
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
+pub use editor::{Difference, Match, Place};
 pub use export::Export;
 pub use hardware::{Hardware, hardware};
 pub use health::Health;

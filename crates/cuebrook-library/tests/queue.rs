@@ -269,6 +269,27 @@ fn a_service_stops_at_the_limit_before_anything_is_sent() {
     until(&library, here, TaskState::Done);
 }
 
+#[test]
+fn a_stretch_is_heard_again_and_only_it_changes() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, &sound(files.path(), &vec![0; 9 * 32_000]));
+    let first = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let layer = until(&library, first, TaskState::Done).layer.unwrap();
+    let said = library.store().segments(layer).unwrap();
+    let ids: Vec<_> = said[3..5].iter().map(|one| one.id).collect();
+    let again = library.hear_again(layer, &ids, &options()).unwrap();
+    until(&library, again, TaskState::Done);
+    let now = library.store().segments(layer).unwrap();
+    assert_eq!((&now[..3], &now[now.len() - 4..]), (&said[..3], &said[5..]));
+    // The engine of the tests counts from zero in what it hears.
+    let new = &now[3..now.len() - 4];
+    assert_eq!(new[0].text, "0");
+    assert!(new.iter().all(|one| one.from >= 3_000 && one.to <= 5_000), "{new:?}");
+    assert_eq!(library.undo_text(layer, false).unwrap().as_deref(), Some("rehear"));
+    assert_eq!(library.store().segments(layer).unwrap(), said);
+}
+
 /// The choice of the user, that changes while tasks wait.
 struct Allowed(Counting, AtomicUsize);
 

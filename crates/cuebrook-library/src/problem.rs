@@ -52,6 +52,8 @@ pub enum Problem {
     SameLanguage,
     /// There is no text to translate yet.
     NoText,
+    /// A person locked it.
+    Locked,
     /// A file that the user chose and has no subtitle that can be read.
     NotSubtitles,
     /// A table without a column of terms.

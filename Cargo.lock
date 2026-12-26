@@ -938,6 +938,7 @@ dependencies = [
 name = "cuebrook-library"
 version = "0.2.0"
 dependencies = [
+ "cuebrook-audio",
  "cuebrook-core",
  "cuebrook-engine",
  "cuebrook-language",

@@ -2,6 +2,7 @@
 
 pub mod edit;
 mod error;
+pub mod find;
 mod format;
 mod id;
 mod library;
