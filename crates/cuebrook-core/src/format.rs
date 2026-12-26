@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 pub enum Kind {
     Audio,
     Video,
+    /// Only text: subtitles that came without their video.
+    Text,
 }
 
 macro_rules! formats {
@@ -12,17 +14,18 @@ macro_rules! formats {
         /// The seventeen formats of the requirements (ENT-001 to ENT-017).
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "lowercase")]
-        pub enum Format { $($name),+ }
+        pub enum Format { $($name,)+ Subtitles }
 
         impl Format {
+            /// The ones that have sound or picture.
             pub const ALL: &'static [Self] = &[$(Self::$name),+];
 
             pub fn kind(self) -> Kind {
-                match self { $(Self::$name => Kind::$kind),+ }
+                match self { $(Self::$name => Kind::$kind,)+ Self::Subtitles => Kind::Text }
             }
 
             pub fn extensions(self) -> &'static [&'static str] {
-                match self { $(Self::$name => &[$($extension),+]),+ }
+                match self { $(Self::$name => &[$($extension),+],)+ Self::Subtitles => &[] }
             }
         }
     };
