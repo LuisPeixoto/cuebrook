@@ -1,7 +1,16 @@
 // Turns speech into text in the built app, by its own buttons, and reads the files it exported.
 // Usage: CUEBROOK_TEST_MODEL=<ggml-tiny.bin> node scripts/transcribe-check.mjs <path to the program>
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +89,17 @@ say(times(read("exported.txt")) === 3, "the TXT file has the whole text");
 const srt = read("exported.srt");
 say(times(srt.replace(/^\d+$|^.*-->.*$/gm, "")) === 3, "the SRT file has the whole text");
 say(/^1\n00:00:0\d,\d{3} --> 00:00:\d\d,\d{3}\n/.test(srt), "the SRT file has the times in their form");
+
+// And the text in another language, when there is a model for it.
+const translator = process.env.CUEBROOK_TEST_TRANSLATOR;
+if (translator) {
+  linkSync(translator, join(home, "models", "hy-mt3-1.8b-q4_k_m.gguf"));
+  const translated = open("translate");
+  say(
+    translated.good && /pergunt/i.test(translated.text) && /país/i.test(translated.text),
+    `the text is in Portuguese: ${translated.text.slice(0, 200)}`,
+  );
+}
 
 // The same recording by an outside service, that here is a server of this computer.
 const server = spawn(process.execPath, [

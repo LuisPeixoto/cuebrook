@@ -31,9 +31,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker"],
+    "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker", "binaries/cuebrook-writer"],
     "resources": { "binaries/FFMPEG-LICENCE.txt": "FFMPEG-LICENCE.txt", "binaries/WHISPER-LICENCE.txt": "WHISPER-LICENCE.txt",
-      "binaries/voice.bin": "voice.bin",
+      "binaries/voice.bin": "voice.bin", "binaries/LLAMA-LICENCE.txt": "LLAMA-LICENCE.txt",
       "resources/address.wav": "address.wav" },
     "category": "Video",
     "shortDescription": "Speech into text, text into any language",

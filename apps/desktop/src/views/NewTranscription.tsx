@@ -81,6 +81,8 @@ function Form(props: {
   const [outside, setOutside] = useState(false);
   const [asked, setAsked] = useState(false);
   const [picker, setPicker] = useState(props.providers[0]?.id ?? "");
+  const [then, setThen] = useState<string[]>([]);
+  const translator = all.find((one) => one.id === props.models.suggestedTranslator);
   const [busy, setBusy] = useState(false);
 
   // From a file of a project comes only that file; from the project come all of them.
@@ -131,12 +133,24 @@ function Form(props: {
       prompt: prompt.trim(),
       beam,
     };
-    const tasks = await run(() =>
-      library.transcribe(
+    const tasks = await run(async () => {
+      const ids = await library.transcribe(
         chosen.map((media) => media.id),
         options,
-      ),
-    );
+      );
+      for (const id of then.length && translator ? ids : []) {
+        await library.translateAfter(id, {
+          languages: then,
+          model: translator!.id,
+          service: null,
+          tone: "natural",
+          literal: 2,
+          otherwise: null,
+          name: "",
+        });
+      }
+      return ids;
+    });
     setBusy(false);
     if (tasks) go(tasks.length === 1 ? { page: "task", task: tasks[0] } : { page: "tasks" });
   };
@@ -264,6 +278,27 @@ function Form(props: {
                 ...spoken.map((code) => ({ value: code, label: words.language(code) })),
               ]}
             />
+          </Panel>
+          <Panel title={t.then}>
+            {translator?.state === "installed" ? (
+              <>
+                <div className="languages" role="group" aria-label={t.then}>
+                  {["pt-BR", "en", "es", "fr", "de", "it"]
+                    .filter((code) => code.split("-")[0] !== language)
+                    .map((code) => (
+                      <Checkbox
+                        key={code}
+                        label={words.language(code)}
+                        checked={then.includes(code)}
+                        onChange={(on) => setThen(on ? [...then, code] : then.filter((one) => one !== code))}
+                      />
+                    ))}
+                </div>
+                <p className="quiet text-small">{fill(t.thenHint, { name: translator.name })}</p>
+              </>
+            ) : (
+              <p className="quiet">{t.thenMissing}</p>
+            )}
           </Panel>
           <Panel title={t.advanced}>
             <Slider label={t.beam} value={beam} min={1} max={8} step={1} onChange={setBeam} />

@@ -237,6 +237,9 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
   const sending = outside && (services?.find((one) => one.id === outside)?.name || text.providers.compatible);
   const fresh = useNotices(tasks, settings);
   const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
+  const working = !!tasks?.some((task) => task.state === "running") && settings.awake === "yes";
+  const { library: core } = useDesk();
+  useEffect(() => void core.keepAwake(working).catch(() => {}), [core, working]);
   const active = {
     home: "home",
     models: "models",

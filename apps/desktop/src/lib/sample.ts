@@ -643,6 +643,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
     },
     saveTable: async () => true,
     notify: async () => {},
+    keepAwake: async () => {},
     async hideFinished() {
       tasks = tasks.map((one) => (one.finished ? { ...one, hidden: true } : one));
       tell({ kind: "tasks" });

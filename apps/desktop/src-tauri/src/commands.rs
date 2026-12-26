@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use cuebrook_core::{Media, Folder, FolderId, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
+use cuebrook_core::{Folder, FolderId, Media, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
 use cuebrook_library::{Event, Health, ImportView, Journal, Library, Line, Note, Pick, Problem, ProjectView, Result};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, ProjectEdit, ProjectSummary, Store};

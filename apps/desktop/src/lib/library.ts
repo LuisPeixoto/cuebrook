@@ -464,6 +464,7 @@ export interface Library {
   /** Says whether a place was chosen. */
   saveTable(name: string, text: string): Promise<boolean>;
   notify(title: string, body: string): Promise<void>;
+  keepAwake(on: boolean): Promise<void>;
   readTranscript(id: string): Promise<Transcript>;
   readText(ask: ExportAsk): Promise<string>;
   /** Says whether a place was chosen. */
@@ -562,6 +563,7 @@ const core: Omit<Library, "listen"> = {
   hideFinished: () => invoke("hide_finished"),
   forgetFinished: () => invoke("forget_finished"),
   saveTable: (name, text) => invoke("save_table", { name, text }),
+  keepAwake: (on) => invoke("keep_awake", { on }),
   notify: (title, body) => invoke("notify", { title, body }),
   readTranscript: (id) => invoke("read_transcript", { id }),
   readText: (ask) => invoke("read_text", { export: ask }),

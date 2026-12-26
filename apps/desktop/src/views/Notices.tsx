@@ -71,8 +71,10 @@ export function Notices({ settings, onChange }: Choice) {
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
   const proofs = useRead((library) => library.readAcceleration(), "acceleration", "tasks").value?.proofs ?? [];
   const models = useRead((library) => library.readModels(), "models").value?.models;
+  const providers = useRead((library) => library.readProviders(), "providers", "tasks").value;
   if (!value) return <Reading problem={problem} />;
   const all = noticesOf(value);
+  const near = (providers ?? []).filter((one) => one.hasKey && one.limit > 0 && one.spent >= one.limit * 0.9);
   const fell = proofs.filter((proof) => proof.fell);
   const seen = settings.seen ?? 0;
   const fresh = all.filter((task) => task.finished! > seen).length + fell.filter((proof) => proof.fell! > seen).length;
@@ -91,7 +93,7 @@ export function Notices({ settings, onChange }: Choice) {
       />
       <div className="with-side">
         <div className="stack">
-          {!all.length && !fell.length && (
+          {!all.length && !fell.length && !near.length && (
             <EmptyState
               title={t.empty}
               actions={
@@ -103,6 +105,18 @@ export function Notices({ settings, onChange }: Choice) {
               {t.emptyBody}
             </EmptyState>
           )}
+          {near.map((one) => (
+            <Notice
+              key={one.id}
+              tone="warning"
+              title={fill(one.spent >= one.limit ? t.limitReached : t.limitNear, {
+                name: one.name || text.providers.compatible,
+              })}
+              actions={<Button href={hrefOf({ page: "providers" })}>{t.changeLimit}</Button>}
+            >
+              {fill(t.limitBody, { spent: words.money(one.spent), limit: words.money(one.limit) })}
+            </Notice>
+          ))}
           {fell.map((proof) => (
             <Notice
               key={proof.model}

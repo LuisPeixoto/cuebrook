@@ -1,5 +1,6 @@
 //! The shell of the app: it opens the window and answers the few commands the interface may call.
 
+mod awake;
 mod commands;
 mod self_check;
 mod settings;
@@ -44,6 +45,7 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(awake::Awake::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
@@ -101,6 +103,7 @@ pub fn run() {
             speech::import_model,
             speech::set_offline,
             speech::read_hardware,
+            awake::keep_awake,
             text::read_layers,
             text::read_layer,
             text::main_layer,

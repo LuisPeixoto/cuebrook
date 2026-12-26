@@ -32,6 +32,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 notify-rust = "4.19"
 
+[target.'cfg(windows)'.dependencies]
+keepawake = "0.6"
+
 [dev-dependencies]
 tempfile.workspace = true
 

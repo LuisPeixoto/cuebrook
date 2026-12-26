@@ -5,7 +5,9 @@
       "binaries/cuebrook-ffmpeg",
       "binaries/cuebrook-ffprobe",
       "binaries/cuebrook-worker",
-      "binaries/cuebrook-worker-vulkan"
+      "binaries/cuebrook-worker-vulkan",
+      "binaries/cuebrook-writer",
+      "binaries/cuebrook-writer-vulkan"
     ],
     "linux": {
       "deb": {
