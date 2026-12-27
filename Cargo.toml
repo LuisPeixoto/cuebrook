@@ -15,6 +15,7 @@ publish = false
 cuebrook-audio = { path = "crates/cuebrook-audio" }
 cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-documents = { path = "crates/cuebrook-documents" }
+cuebrook-draw = { path = "crates/cuebrook-draw" }
 cuebrook-engine = { path = "crates/cuebrook-engine" }
 cuebrook-language = { path = "crates/cuebrook-language" }
 cuebrook-library = { path = "crates/cuebrook-library" }
@@ -34,6 +35,7 @@ encoding_rs = "0.8"
 fs4 = "1"
 # The keychain of each system. On Linux, the Secret Service by libdbus: the other way brings crates without a maintainer.
 keyring = { version = "3", features = ["apple-native", "crypto-rust", "sync-secret-service", "vendored", "windows-native"] }
+icu_segmenter = "2.4"
 krilla = { version = "0.8", default-features = false }
 rust_xlsxwriter = "0.107"
 rusqlite = { version = "0.44", features = ["backup", "bundled"] }
@@ -45,6 +47,8 @@ symphonia = { version = "0.5", default-features = false, features = ["flac"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+tiny-skia = "0.12"
+unicode-script = "0.5"
 whatlang = "0.16"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["serde", "v7"] }

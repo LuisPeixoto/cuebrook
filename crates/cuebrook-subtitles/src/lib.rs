@@ -1,13 +1,21 @@
 //! Subtitles: the formats, how a text becomes subtitles, and the rules of reading. Nothing here opens a file or a connection.
 
+mod check;
+mod cut;
 mod read;
+mod rules;
+mod style;
 mod write;
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub use check::{Fault, Line, Warning, check, fix};
+pub use cut::{Made, cut, wrap};
 pub use read::{Encoding, read, rows};
+pub use rules::{Rules, speed, width};
+pub use style::{Animation, Color, Mode, Side, Spot, Style};
 pub use write::write;
 
 /// A subtitle. The lines are parted by `\n`, and the marks of the format are gone.
