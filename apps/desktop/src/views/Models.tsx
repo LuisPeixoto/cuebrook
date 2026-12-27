@@ -18,6 +18,7 @@ import { Reading, Ready, sentenceOf } from "../App.tsx";
 import { RemoveModel } from "../dialogs/ModelDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Model } from "../lib/library.ts";
+import { fileName } from "../lib/plugins.ts";
 import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
@@ -201,7 +202,7 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
           </div>
           {own.length > 0 && (
             <Panel title={t.own}>
-              <KeyValues items={own.map((model) => ({ label: model.file, value: words.size(model.size) }))} />
+              <KeyValues items={own.map((model) => ({ label: fileName(model.file), value: words.size(model.size) }))} />
             </Panel>
           )}
         </div>

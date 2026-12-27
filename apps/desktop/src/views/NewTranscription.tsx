@@ -23,8 +23,10 @@ import { useSettings } from "../lib/desk-settings.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { LibraryView, Media, ModelsView, Provider } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
+import { fileName } from "../lib/plugins.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
+import { usePlugins } from "../lib/use-plugins.ts";
 import { languageCodes, useWords } from "../lib/words.ts";
 import { VoicesModel } from "./VoicesModel.tsx";
 
@@ -114,6 +116,7 @@ function Form(props: {
   const duration = chosen.reduce((sum, media) => sum + (media.probe.duration ?? 0), 0);
 
   const installed = all.filter((model) => model.kind === "speech" && model.state === "installed");
+  const plugins = usePlugins("transcription");
   const options = [
     ...installed.map((model) => ({
       value: model.id,
@@ -122,7 +125,8 @@ function Form(props: {
     })),
     ...own
       .filter((model) => model.file.endsWith(".bin"))
-      .map((model) => ({ value: model.file, label: model.file, hint: t.own })),
+      .map((model) => ({ value: model.file, label: fileName(model.file), hint: t.own })),
+    ...plugins.options,
   ];
   const wanted = [picked, props.preferred, suggested].find((id) => options.some((option) => option.value === id));
   const modelId = wanted ?? options[0]?.value;
@@ -132,7 +136,9 @@ function Form(props: {
   const arriving = live.models[offer.id] ?? offer.arriving;
 
   const service = outside ? props.providers.find((one) => one.id === picker) : undefined;
-  const serviceName = service && (service.name || text.providers.compatible);
+  const plugin = outside ? undefined : plugins.of(modelId);
+  const away = plugins.isAway(plugin);
+  const serviceName = service ? service.name || text.providers.compatible : away ? plugin!.name : undefined;
   const needsLanguage = !!service && !service.findsLanguage && !language;
   const cost = service?.price ? words.money((duration / 60_000) * service.price) : t.noPrice;
 
@@ -175,7 +181,7 @@ function Form(props: {
     if (tasks) go(tasks.length === 1 ? { page: "task", task: tasks[0] } : { page: "tasks" });
   };
   const start = () => {
-    if (service) setAsked(true);
+    if (service || away) setAsked(true);
     else if (model && model.memory > hardware.freeMemory) setWarned(true);
     else if (modelId) void send(modelId);
   };
@@ -385,7 +391,7 @@ function Form(props: {
                     },
                   ]
                 : []),
-              ...(service
+              ...(serviceName
                 ? [
                     { label: t.sends, value: fill(t.sendsAudio, { duration: words.duration(duration) }) },
                     { label: t.keeps, value: t.keepsWhat },
@@ -394,7 +400,7 @@ function Form(props: {
                 : [{ label: t.cost, value: t.noCost }]),
             ]}
           />
-          <PrivacyBadge connected={service && t.leaves} />
+          <PrivacyBadge connected={serviceName && t.leaves} />
           {needsLanguage && <Notice tone="warning" title={fill(t.needsLanguage, { name: serviceName! })} />}
           <Button
             variant="primary"
@@ -418,15 +424,15 @@ function Form(props: {
           onClose={() => setWarned(false)}
         />
       )}
-      {asked && service && (
+      {asked && serviceName && (
         <Dialog
           open
           onClose={() => setAsked(false)}
-          title={fill(t.sendTitle, { name: serviceName! })}
+          title={fill(t.sendTitle, { name: serviceName })}
           actions={
             <>
               <Button onClick={() => setAsked(false)}>{text.common.cancel}</Button>
-              <Button variant="primary" busy={busy} onClick={() => void send("")}>
+              <Button variant="primary" busy={busy} onClick={() => void send(service ? "" : modelId!)}>
                 {t.send}
               </Button>
             </>
@@ -440,7 +446,7 @@ function Form(props: {
               { label: t.estimate, value: cost },
             ]}
           />
-          {service.price !== null && <p className="quiet text-small">{text.providers.priceDate}</p>}
+          {service?.price != null && <p className="quiet text-small">{text.providers.priceDate}</p>}
         </Dialog>
       )}
       <Ready />

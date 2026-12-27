@@ -262,6 +262,15 @@ impl Bench<'_> {
             None => tools.to_raw(source, track.0, Raw::at(&self.file("start"), FULL, sides), &[], cancel)?,
         };
         (self.told)(35);
+        if let Some(plugin) = &how.plugin {
+            let out = Raw::at(&self.file("plugin"), FULL, sides);
+            let extensions = self.runner.engines.extensions()?;
+            extensions.sound(plugin, &raw, &out.file, cancel, &mut |percent| {
+                (self.told)(35 + u64::from(percent) * 20 / 100);
+            })?;
+            self.drop_file(&raw);
+            raw = out;
+        }
         if let Some(limit) = how.noise_limit() {
             raw = self.clean(&raw, limit)?;
         }

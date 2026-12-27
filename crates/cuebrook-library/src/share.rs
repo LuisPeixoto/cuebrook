@@ -306,7 +306,7 @@ impl Library {
 }
 
 /// The same name, with a number when it is taken. Nothing is ever written over.
-pub(crate) fn free_name(path: &Path) -> PathBuf {
+pub fn free_name(path: &Path) -> PathBuf {
     if !path.exists() {
         return path.to_owned();
     }

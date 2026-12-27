@@ -525,3 +525,65 @@ fn a_text_with_paragraphs_is_exported_in_them_and_what_was_heard_is_still_there(
     assert_eq!(text(true, "txt"), "the river rows\n");
     assert_eq!(text(false, "srt").matches("-->").count(), 3, "a subtitle is not a paragraph");
 }
+
+#[test]
+fn another_program_reads_and_starts_work_and_a_watched_folder_takes_what_is_new() {
+    use cuebrook_api::{Answer, Ask};
+    use cuebrook_library::{Usual, WatchPlan, Watched};
+    let here = here(&TALK);
+    let usual =
+        Usual { model: "m".into(), translator: "t".into(), project: "Entrada".into(), person: "Falante".into() };
+    let ask = |method: &str, path: &str, query: &[(&str, &str)], body: serde_json::Value| -> Answer {
+        let path = path.split('/').map(str::to_owned).collect();
+        let query = query.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect();
+        here.library.api(&Ask { method: method.into(), path, query, body }, &usual)
+    };
+    let none = serde_json::Value::Null;
+    let projects = ask("GET", "v1/projects", &[], none.clone());
+    let id = projects.body[0]["id"].as_str().unwrap().to_owned();
+    assert_eq!((projects.status, projects.body[0]["files"].as_u64()), (200, Some(1)));
+    assert_eq!(
+        ask("GET", &format!("v1/projects/{id}"), &[], none.clone()).body["files"][0]["texts"][0]["language"],
+        "en"
+    );
+    let subtitles =
+        ask("GET", &format!("v1/projects/{id}/subtitles"), &[("lang", "en"), ("format", "vtt")], none.clone());
+    assert!(subtitles.body["files"][0]["text"].as_str().unwrap().starts_with("WEBVTT"), "{subtitles:?}");
+    for (method, path, query, status) in [
+        ("GET", format!("v1/projects/{id}/subtitles"), vec![("lang", "ja")], 409),
+        ("GET", format!("v1/projects/{id}/subtitles"), vec![("format", "docx")], 404),
+        ("GET", "v1/projects/../../etc".into(), vec![], 404),
+        ("GET", "v1/tasks/nothing".into(), vec![], 404),
+        ("DELETE", format!("v1/projects/{id}"), vec![], 404),
+        ("POST", "v1/projects".into(), vec![], 404),
+    ] {
+        assert_eq!(ask(method, &path, &query, none.clone()).status, status, "{method} {path} {query:?}");
+    }
+    for (body, status) in [
+        (serde_json::json!({ "file": "relative.mp4" }), 404),
+        (serde_json::json!({ "file": "/nowhere/a.mp4" }), 404),
+        (serde_json::json!({ "file": env!("CARGO_MANIFEST_DIR") }), 404),
+        (serde_json::json!({ "path": "/a" }), 400),
+        (none.clone(), 400),
+    ] {
+        assert_eq!(ask("POST", "v1/transcriptions", &[], body.clone()).status, status, "{body}");
+    }
+
+    let folder = tempfile::tempdir().unwrap();
+    let video = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/scripts/fixtures/address.mp4");
+    let started = ask("POST", "v1/transcriptions", &[], serde_json::json!({ "file": video, "translate": ["pt-BR"] }));
+    assert_eq!((started.status, started.body["tasks"].as_array().unwrap().len()), (202, 2), "{started:?}");
+    let task = started.body["tasks"][0].as_str().unwrap();
+    assert_eq!(ask("GET", &format!("v1/tasks/{task}"), &[], none.clone()).body["kind"], "transcribe");
+
+    std::fs::copy(&video, folder.path().join("before.mp4")).unwrap();
+    let plan = WatchPlan { on: true, folder: Some(folder.path().to_owned()), ..WatchPlan::default() };
+    let mut seen = Watched::default();
+    let mut look = |plan: &WatchPlan| here.library.watch_once(plan, &mut seen, &usual).unwrap();
+    assert_eq!(look(&plan), 0, "what was there is left alone");
+    std::fs::copy(&video, folder.path().join("new.mp4")).unwrap();
+    std::fs::write(folder.path().join("notes.txt"), "x").unwrap();
+    std::fs::write(folder.path().join("broken.mp4"), "this is not a video").unwrap();
+    assert_eq!((look(&plan), look(&plan), look(&plan)), (0, 1, 0), "once, and only when it stopped growing");
+    assert_eq!(look(&WatchPlan { on: false, ..plan }), 0);
+}

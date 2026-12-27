@@ -13,12 +13,15 @@ import {
 import { useState } from "react";
 import { Reading, Ready } from "../../App.tsx";
 import { useText } from "../../lib/i18n/index.tsx";
+import type { Plugin } from "../../lib/plugins.ts";
 import type { Batch, FileFormat, LayerView, RenderAsk } from "../../lib/library.ts";
 import { readPicked } from "../../lib/picked.ts";
 import { hrefOf } from "../../lib/router.ts";
 import { parseTime } from "../../lib/time.ts";
 import { useDesk, useRead } from "../../lib/use-library.tsx";
+import { usePlugins } from "../../lib/use-plugins.ts";
 import { useWords } from "../../lib/words.ts";
+import { useSending } from "../Mind.tsx";
 import { pickKey } from "./TextEditor.tsx";
 
 const families = {
@@ -79,6 +82,8 @@ function Form(props: { media: string; name: string; duration: number; layers: La
   const [show, setShow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  const plugins = usePlugins("export");
+  const sending = useSending();
   const [start, end] = [parseTime(from), parseTime(to)];
   const badRange = range === "between" && (start === null || end === null || start >= end);
   const languages = layers.filter((one) => on.has(one.id));
@@ -160,6 +165,25 @@ function Form(props: { media: string; name: string; duration: number; layers: La
     }
     setBusy(false);
   };
+  /** The texts chosen in this page, by a plugin and with its own format. */
+  const saveWith = (plugin: Plugin, format: string) => {
+    const asks = languages.map((one) => ({
+      layer: one.id,
+      beside: both ? one.source : null,
+      format: "txt" as const,
+      times,
+      speakers,
+      from: batch.from,
+      to: batch.to,
+      only: batch.only,
+      verbatim,
+    }));
+    const make = async () => {
+      const made = await run(() => library.exportWithPlugin(plugin.id, format, asks, text.plugins.chooseFolder));
+      if (made) setSaid(fill(text.plugins.made, { names: made.join(", ") }));
+    };
+    sending.ask([plugins.isAway(plugin) ? { ...plugin, textPrice: null } : undefined], 0, () => void make());
+  };
   const copy = () =>
     run(async () => {
       const one = languages[0];
@@ -229,6 +253,28 @@ function Form(props: { media: string; name: string; duration: number; layers: La
               </Panel>
             )}
           </div>
+          {plugins.ready.length > 0 && (
+            <Panel title={text.nav.plugins}>
+              {plugins.ready.flatMap((plugin) =>
+                plugin.formats.map((format) => (
+                  <div key={`${plugin.id} ${format.id}`} className="line">
+                    <span className="two-lines">
+                      <strong>{format.name}</strong>
+                      <small className="quiet">{plugin.name}</small>
+                    </span>
+                    <Button
+                      icon="up"
+                      disabled={!languages.length || badRange}
+                      onClick={() => saveWith(plugin, format.id)}
+                    >
+                      {words.count(languages.length, text.plugins.exportOne)}
+                    </Button>
+                  </div>
+                )),
+              )}
+              <p className="quiet text-small">{text.plugins.exportHint}</p>
+            </Panel>
+          )}
           <Panel
             title={t.languages}
             actions={
@@ -318,6 +364,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
           </Panel>
         </div>
       </div>
+      {sending.dialog}
       <Ready />
     </>
   );

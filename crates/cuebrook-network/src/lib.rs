@@ -40,6 +40,12 @@ pub enum Purpose {
     Audio,
     Text,
     KeyTest,
+    /// A plugin asked, for an address that the person allowed.
+    Plugin,
+    /// The list of plugins, or the file of one, that the person asked for.
+    PluginFile,
+    /// The number of the newest version, or its file.
+    Update,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +82,8 @@ pub struct Call<'a> {
 
 pub struct Answer {
     pub status: u16,
+    /// Where the answer is, when it is not here.
+    pub location: Option<String>,
     pub text: String,
 }
 
@@ -144,8 +152,13 @@ impl Network {
 
     /// Asks for a part of a file.
     pub fn piece(&self, url: &str, from: u64, to: u64) -> Result<Piece, NetworkError> {
+        self.piece_for(url, from, to, Purpose::Model)
+    }
+
+    /// The same, of a file that is not a model.
+    pub fn piece_for(&self, url: &str, from: u64, to: u64, purpose: Purpose) -> Result<Piece, NetworkError> {
         let host = self.enter(url)?;
-        self.remember(host, Purpose::Model, 0);
+        self.remember(host, purpose, 0);
         let answer =
             self.agent.get(url).header("Range", format!("bytes={from}-{to}")).call().map_err(|error| match error {
                 Error::StatusCode(code @ 400..=499) if code != 408 && code != 429 => NetworkError::Refused(code),
@@ -187,13 +200,14 @@ impl Network {
             .build();
         let answer = self.agent.run(request).map_err(|_| NetworkError::NoAnswer)?;
         let status = answer.status().as_u16();
+        let location = answer.headers().get("location").and_then(|value| value.to_str().ok()).map(str::to_owned);
         let text = answer
             .into_body()
             .with_config()
             .limit(LARGEST_ANSWER)
             .read_to_string()
             .map_err(|_| NetworkError::NoAnswer)?;
-        Ok(Answer { status, text })
+        Ok(Answer { status, location, text })
     }
 }
 

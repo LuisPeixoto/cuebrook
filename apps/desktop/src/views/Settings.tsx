@@ -6,6 +6,7 @@ import { hrefOf, sections, type Section } from "../lib/router.ts";
 import { defaults, type Settings } from "../lib/settings.ts";
 import { useDesk } from "../lib/use-library.tsx";
 import { About } from "./About.tsx";
+import { Automation } from "./Automation.tsx";
 import { Diagnostics, ReportButton } from "./Diagnostics.tsx";
 import { General } from "./General.tsx";
 import { Performance } from "./Performance.tsx";
@@ -26,6 +27,7 @@ export function SettingsPages(props: {
     shortcuts: text.shortcuts.description,
     performance: text.performance.description,
     privacy: text.privacy.description,
+    automation: text.automation.description,
     diagnostics: text.diagnostics.description,
     components: undefined,
     about: undefined,
@@ -71,6 +73,7 @@ export function SettingsPages(props: {
           {section === "shortcuts" && <Shortcuts />}
           {section === "performance" && <Performance settings={settings} onChange={onChange} />}
           {section === "privacy" && <Privacy settings={settings} onChange={onChange} />}
+          {section === "automation" && <Automation />}
           {section === "diagnostics" && <Diagnostics />}
           {section === "components" && props.children}
           {section === "about" && <About />}

@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use cuebrook_engine::{Listener, Worker};
 use cuebrook_language::{Family, LiveTranslator, LocalTranslator, Translator};
-use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue, family_of};
+use cuebrook_models::{Folder, Installed, Model, ModelError, ModelKind, Network, State, catalogue, family_of};
+use cuebrook_plugins::Plugins;
 use cuebrook_voice::Voices;
 use serde::Serialize;
 
@@ -28,9 +29,14 @@ pub struct Models {
     downloads: Arc<Mutex<HashMap<String, Download>>>,
     /// One file at a time: two would only share the same connection.
     turn: Arc<Mutex<()>>,
+    /// They can bring models.
+    plugins: OnceLock<Arc<Plugins>>,
     journal: Arc<Journal>,
     tell: Tell,
 }
+
+/// A model that a plugin brought: `brought:com.example.radio/radio.bin`.
+const BROUGHT: &str = "brought:";
 
 #[derive(Clone)]
 struct Download {
@@ -67,6 +73,21 @@ pub struct ModelsView {
     pub offline: bool,
 }
 
+impl ModelsView {
+    /// The model that someone wants, when it is here. Without it, the suggestion for this computer, and then the most exact one that is here.
+    pub fn best(&self, kind: ModelKind, wanted: Option<&str>) -> Option<&str> {
+        let here = || self.models.iter().filter(|one| one.model.kind == kind && one.state == State::Installed);
+        let suggested = if kind == ModelKind::Translation { &self.suggested_translator } else { &self.suggested };
+        let own = wanted.and_then(|id| self.own.iter().find(|one| one.file == id)).map(|one| one.file.as_str());
+        let of = |id: &str| here().find(|one| one.model.id == id).map(|one| one.model.id.as_str());
+        wanted
+            .and_then(of)
+            .or(own)
+            .or_else(|| of(suggested))
+            .or_else(|| here().max_by_key(|one| one.model.accuracy).map(|one| one.model.id.as_str()))
+    }
+}
+
 /// The translator to begin with: the best one that leaves half of the memory free.
 fn suggest_translator(memory: u64) -> &'static str {
     if find("hy-mt3-7b").is_ok_and(|model| model.memory <= memory / 4) { "hy-mt3-7b" } else { "hy-mt3-1.8b" }
@@ -96,9 +117,25 @@ impl Models {
             network: Arc::default(),
             downloads: Arc::default(),
             turn: Arc::default(),
+            plugins: OnceLock::new(),
             journal,
             tell: Arc::new(tell),
         }
+    }
+
+    /// From now on the models of the plugins that are on can be chosen too.
+    pub fn with_plugins(&self, plugins: Arc<Plugins>) {
+        let _ = self.plugins.set(plugins);
+    }
+
+    fn brought(&self) -> impl Iterator<Item = (Installed, PathBuf)> {
+        let all = self.plugins.get().map(|plugins| plugins.models()).unwrap_or_default();
+        all.into_iter().filter_map(|path| {
+            let name = path.file_name()?.to_str()?;
+            let plugin = path.parent()?.file_name()?.to_str()?;
+            let size = path.metadata().ok()?.len();
+            Some((Installed { file: format!("{BROUGHT}{plugin}/{name}"), size }, path))
+        })
     }
 
     /// The door that the services share, so offline mode closes it for everyone.
@@ -125,7 +162,7 @@ impl Models {
             .collect();
         Ok(ModelsView {
             models,
-            own: self.folder.others(),
+            own: self.folder.others().into_iter().chain(self.brought().map(|(own, _)| own)).collect(),
             folder: self.dir.clone(),
             free: self.folder.free_space()?,
             suggested: suggest(hardware.memory, hardware.cores).to_owned(),
@@ -265,6 +302,9 @@ impl Models {
                 State::Changed => Err(Problem::ModelDamaged),
                 State::Absent | State::Partial { .. } => Err(Problem::ModelMissing),
             };
+        }
+        if id.starts_with(BROUGHT) {
+            return self.brought().find(|(own, _)| own.file == id).map(|(_, path)| path).ok_or(Problem::ModelMissing);
         }
         // Compared with the list, so a name can never point outside the folder.
         let own = self.folder.others().into_iter().find(|own| own.file == id).ok_or(Problem::ModelMissing)?;

@@ -41,6 +41,9 @@ runs:
     - if: steps.voice.outputs.cache-hit != 'true'
       shell: bash
       run: tools/build-voice.sh ${{ inputs.target }}
+    # It is made of the crates of this repository, so the cache of Rust is enough.
+    - shell: bash
+      run: tools/build-cli.sh ${{ inputs.target }}
     # The same programs for video cards. Only Windows and Linux need them: on Apple silicon the first ones already use the card.
     - if: runner.os == 'Linux'
       shell: bash

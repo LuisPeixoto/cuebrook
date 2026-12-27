@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "cuebrook": "0.2.0",
+  "protocol": 1,
+  "author": "Cuebrook",
+  "site": "https://github.com/LuisPeixoto/cuebrook",
+  "id": "com.cuebrook.libretranslate",
+  "name": "LibreTranslate",
+  "description": "Translates with the open service, with your key",
+  "kinds": [
+    "translation",
+    "provider"
+  ],
+  "needs": [
+    "texts",
+    "internet"
+  ],
+  "hosts": [
+    "libretranslate.com"
+  ],
+  "key": "LibreTranslate API key"
+}

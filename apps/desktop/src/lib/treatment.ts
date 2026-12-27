@@ -12,6 +12,7 @@ export const nothing: Treatment = {
   pitch: null,
   channels: "keep",
   cuts: [],
+  plugin: null,
 };
 /** The middle of each band, in hertz. The core has the same ones. */
 export const bands = [60, 200, 500, 1000, 3000, 8000, 14000];

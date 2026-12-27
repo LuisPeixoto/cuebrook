@@ -53,6 +53,8 @@ pub struct Treatment {
     pub channels: Channels,
     /// What a person took out by hand, in milliseconds of the original.
     pub cuts: Vec<(u64, u64)>,
+    /// A plugin that the sound goes through, before everything else.
+    pub plugin: Option<String>,
 }
 
 impl Treatment {

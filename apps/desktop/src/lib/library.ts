@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen as listenToCore } from "@tauri-apps/api/event";
 import { isApp } from "./backend.ts";
+import { pluginCore, type PluginLibrary } from "./plugins.ts";
 
 /** The shapes the core answers with (crates/cuebrook-library and crates/cuebrook-core). */
 export type TagColor = "neutral" | "red" | "blue" | "green" | "amber" | "purple";
@@ -252,7 +253,7 @@ export interface Provider {
 export interface Connection {
   at: number;
   host: string;
-  purpose: "model" | "audio" | "key-test";
+  purpose: "model" | "audio" | "text" | "key-test" | "plugin" | "plugin-file" | "update";
   sent: number;
 }
 /** A stretch of text that people change. What was heard stays apart. */
@@ -388,6 +389,7 @@ export interface VoicesAsk {
   /** What to call someone without a name. A number comes after it. */ name: string;
   roles: boolean;
   /** Keeps the voices, to know them in the other files of the project. */ remember: boolean;
+  /** A plugin that tells the voices apart, in the place of the model. */ plugin?: string | null;
 }
 export interface VoicesView {
   /** Who speaks when, as it was heard. */ turns: { from: number; to: number; speaker: string }[];
@@ -409,6 +411,7 @@ export interface Treatment {
   /** In half tones. */ pitch: number | null;
   channels: "keep" | "mono" | "stereo";
   /** Stretches of the original that a person took out. */ cuts: [number, number][];
+  /** A plugin that hears the sound before everything else. */ plugin?: string | null;
 }
 export interface SoundChoice {
   treatment: Treatment;
@@ -876,6 +879,8 @@ export interface ExportAsk {
   format: FileFormat;
   times: boolean;
   speakers?: boolean;
+  /** Only what is between these moments. */ from?: number | null;
+  to?: number | null;
   only?: string[];
   columns?: string[];
   /** What was heard, with nothing that was changed. */ verbatim?: boolean;
@@ -929,7 +934,7 @@ export type LibraryEvent =
   | { kind: "drop"; problem: Problem | null };
 
 /** Everything the screens ask of the library. */
-export interface Library {
+export interface Library extends PluginLibrary {
   state(): Promise<LibraryState>;
   restoreBackup(): Promise<void>;
   read(): Promise<LibraryView>;
@@ -1203,6 +1208,7 @@ const films = /Windows/.test(typeof navigator === "undefined" ? "" : navigator.u
   : "cuebrook://localhost";
 
 const core: Omit<Library, "listen"> = {
+  ...pluginCore,
   state: () => invoke("library_state"),
   restoreBackup: () => invoke("restore_backup"),
   read: () => invoke("read_library"),

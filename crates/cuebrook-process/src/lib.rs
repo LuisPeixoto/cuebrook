@@ -214,7 +214,8 @@ impl Talk {
         let mut child = Running(command.spawn()?);
         let input = child.0.stdin.take();
         let output = child.0.stdout.take().expect("it was asked for");
-        let (send, lines) = channel();
+        // Someone who talks without end waits for who listens, and does not fill the memory.
+        let (send, lines) = sync_channel(256);
         thread::spawn(move || {
             let mut output = io::BufReader::new(output);
             loop {

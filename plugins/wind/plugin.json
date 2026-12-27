@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "cuebrook": "0.2.0",
+  "protocol": 1,
+  "author": "Cuebrook",
+  "site": "https://github.com/LuisPeixoto/cuebrook",
+  "id": "com.cuebrook.wind",
+  "name": "Wind filter",
+  "description": "Takes away the rumble of the wind and of the hands on a microphone",
+  "kinds": [
+    "audio"
+  ],
+  "needs": [
+    "sound"
+  ]
+}

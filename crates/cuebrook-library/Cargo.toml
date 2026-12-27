@@ -10,6 +10,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
+cuebrook-api.workspace = true
 cuebrook-audio.workspace = true
 cuebrook-core.workspace = true
 cuebrook-documents.workspace = true
@@ -18,11 +20,13 @@ cuebrook-engine.workspace = true
 cuebrook-language.workspace = true
 cuebrook-media.workspace = true
 cuebrook-models.workspace = true
+cuebrook-plugins.workspace = true
 cuebrook-network.workspace = true
 cuebrook-providers.workspace = true
 cuebrook-storage.workspace = true
 cuebrook-subtitles.workspace = true
 cuebrook-voice.workspace = true
+dirs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

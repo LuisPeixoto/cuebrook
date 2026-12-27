@@ -2,7 +2,7 @@ import type { Library } from "./library.ts";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function until<T>(what: string, find: () => T | null | undefined | false, seconds = 90): Promise<T> {
+export async function until<T>(what: string, find: () => T | null | undefined | false, seconds = 90): Promise<T> {
   // By the clock: a window behind others has slow timers.
   for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
     const found = find();
@@ -14,24 +14,24 @@ async function until<T>(what: string, find: () => T | null | undefined | false, 
   throw new Error(`${what} did not appear: ${document.querySelector("main")?.textContent?.slice(0, 900)}`);
 }
 /** A button by what is written on it, as a person finds it. */
-const button =
+export const button =
   (name: string, where = "main") =>
   () =>
     [...document.querySelectorAll<HTMLButtonElement>(`${where} button:enabled, ${where} a`)].find((one) =>
       one.textContent?.trim().startsWith(name),
     );
-const press = async (name: string, where?: string) => (await until(`"${name}"`, button(name, where))).click();
-const check = async (name: string) =>
+export const press = async (name: string, where?: string) => (await until(`"${name}"`, button(name, where))).click();
+export const check = async (name: string) =>
   (
     await until(`the choice "${name}"`, () =>
       [...document.querySelectorAll<HTMLElement>("main label")].find((one) => one.textContent?.trim().startsWith(name)),
     )
   ).click();
-const step = async (media: string, name: string) => {
+export const step = async (media: string, name: string) => {
   location.hash = `#/media/${media}/${name}`;
   await until(`the page ${name}`, () => document.documentElement.dataset.ready?.includes(`/${name}`));
 };
-const idle = async (library: Library) => {
+export const idle = async (library: Library) => {
   for (const end = performance.now() + 240_000; performance.now() < end;) {
     const tasks = await library.readTasks();
     const failed = tasks.find((one) => one.state === "failed");

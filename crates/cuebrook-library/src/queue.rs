@@ -16,6 +16,7 @@ use cuebrook_voice::{VoiceError, Voices};
 use serde::{Deserialize, Serialize};
 
 use crate::meaning::Sense;
+use crate::plugins::Extensions;
 use crate::recordings::{LiveChoice, LiveEar};
 use crate::review::Mind;
 use crate::speakers::Ears;
@@ -82,6 +83,11 @@ pub trait Engines: Send + Sync {
     /// The model that knows what a text means.
     fn sense(&self, _threads: usize) -> Result<Sense> {
         Err(Problem::ModelMissing)
+    }
+
+    /// The plugins of the person.
+    fn extensions(&self) -> Result<Arc<Extensions>> {
+        Err(Problem::PluginMissing)
     }
 
     /// The program that knows voices.
@@ -345,7 +351,8 @@ impl Runner {
             serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
         let chosen = self.engines.choose(&options)?;
         // Asked before the long work, so a model that is missing is said now and not at the end.
-        let ears = options.voices.as_ref().map(|_| self.engines.ears()).transpose()?;
+        let ears =
+            options.voices.as_ref().filter(|ask| ask.plugin.is_none()).map(|_| self.engines.ears()).transpose()?;
         // What the glossaries of the project say is expected too.
         let prompt = {
             let glossaries = lock(&self.store).glossaries()?;
@@ -373,7 +380,7 @@ impl Runner {
             self.engines.allow(service, spent, self.engines.cost(service, Amount::Sound(total - request.offset)))?;
         }
         // What is left of the way is for the voices.
-        let share = if ears.is_some() { 85 } else { 100 };
+        let share = if options.voices.is_some() { 85 } else { 100 };
         let mut lost = None;
         let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
             Heard::Ready => {}
@@ -411,12 +418,12 @@ impl Runner {
             store.begin_text(layer)?;
             crate::recordings::note_marks(&mut store, task.media, layer)?;
         }
-        if let (Some(ask), Some(ears)) = (&options.voices, &ears) {
+        if let Some(ask) = &options.voices {
             let mut told = |percent: u8| {
                 let done = total * (share + (100 - share) * u64::from(percent) / 100) / 100;
                 (self.tell)(Event::Transcribing { task: task.id, done, total });
             };
-            self.find_voices(ears, layer, (&audio, map.as_ref()), ask, cancel, &mut told)?;
+            self.find_voices(ears.as_ref(), layer, (&audio, map.as_ref()), ask, cancel, &mut told)?;
         }
         if let Some(style) = &options.captions {
             match crate::captions::make(&self.store, layer, Some(style)) {

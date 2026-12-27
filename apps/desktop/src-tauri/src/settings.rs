@@ -2,19 +2,13 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+pub use cuebrook_library::data_dir;
 
 const FILE: &str = "settings.json";
 /// The settings are a handful of short values. Anything bigger is a damaged or hostile file.
 const MAX_BYTES: usize = 64 * 1024;
-
-/// The folder where the app keeps everything. `CUEBROOK_HOME` replaces it in tests and demonstrations.
-pub fn data_dir() -> Option<PathBuf> {
-    match std::env::var_os("CUEBROOK_HOME") {
-        Some(home) if !home.is_empty() => Some(PathBuf::from(home)),
-        _ => dirs::data_dir().map(|dir| dir.join("Cuebrook")),
-    }
-}
 
 /// Reads the settings. A file that is missing is `None`; one that cannot be used is an error, so the caller can say so.
 pub fn load(dir: &Path) -> Result<Option<String>, String> {

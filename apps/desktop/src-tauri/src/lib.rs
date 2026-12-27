@@ -1,11 +1,13 @@
 //! The shell of the app: it opens the window and answers the few commands the interface may call.
 
+mod automation;
 mod awake;
 mod captions;
 mod commands;
 mod context;
 mod dub;
 mod editor;
+mod plugins;
 mod recording;
 mod self_check;
 mod settings;
@@ -53,6 +55,7 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(automation::Automation::default())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
         .register_asynchronous_uri_scheme_protocol("cuebrook", |context, ask, answer| {
@@ -103,6 +106,7 @@ pub fn run() {
             commands::read_report,
             commands::save_report,
             commands::open_folder,
+            commands::open_page,
             speech::try_sample,
             speech::measure_model,
             speech::read_acceleration,
@@ -266,6 +270,21 @@ pub fn run() {
             speech::save_table,
             speech::notify,
             speech::read_transcript,
+            plugins::read_plugins,
+            plugins::install_plugin,
+            plugins::turn_plugin,
+            plugins::allow_plugin,
+            plugins::remove_plugin,
+            plugins::set_plugin_key,
+            plugins::read_offers,
+            plugins::bring_plugin,
+            plugins::export_with_plugin,
+            automation::read_automation,
+            automation::set_automation,
+            automation::choose_watched_folder,
+            automation::renew_password,
+            automation::read_password,
+            automation::set_command,
         ])
         .on_window_event(|window, event| {
             // Closing the window would end the recording without a word. The interface asks what to do.
@@ -292,6 +311,7 @@ pub fn run() {
             self_check::hear_a_file();
             commands::open_library(app.handle());
             editor::watch_backups(app.handle());
+            automation::start(app.handle());
             self_check::watch(app.handle());
             Ok(())
         })
@@ -300,6 +320,7 @@ pub fn run() {
         Ok(app) => app.run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 editor::close_sound(app);
+                automation::stop(app);
                 commands::close_library(app);
             }
         }),

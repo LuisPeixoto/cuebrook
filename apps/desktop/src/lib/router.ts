@@ -5,6 +5,7 @@ export const sections = [
   "shortcuts",
   "performance",
   "privacy",
+  "automation",
   "diagnostics",
   "components",
   "about",
@@ -44,6 +45,7 @@ export type Place =
   | { page: "model"; model: string }
   | { page: "benchmark" }
   | { page: "providers" }
+  | { page: "plugins" }
   | { page: "record" }
   | { page: "live" }
   | { page: "live-end"; media: string }
@@ -93,6 +95,7 @@ export function parseRoute(address: string): Route {
     page === "welcome" ||
     page === "models" ||
     page === "providers" ||
+    page === "plugins" ||
     page === "history" ||
     page === "glossaries" ||
     page === "library" ||
@@ -120,6 +123,7 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     model: () => `/models/${encodeURIComponent((place as { model: string }).model)}`,
     benchmark: () => "/models/benchmark",
     providers: () => "/providers",
+    plugins: () => "/plugins",
     record: () => "/record",
     live: () => "/live",
     "live-end": () => `/live/${(place as { media: string }).media}`,

@@ -171,6 +171,23 @@ jobs:
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: node apps/desktop/scripts/transcribe-check.mjs target/debug/cuebrook.exe
+      - name: The example plugins are built and checked
+        shell: bash
+        run: |
+          rustup target add wasm32-wasip1
+          CUEBROOK_CLI="$(ls -d "$PWD"/apps/desktop/src-tauri/binaries/cuebrook-cli-*)" tools/build-plugins.sh
+          cargo test -p cuebrook-cli --test library -- --ignored
+      - name: A plugin, the command, the local API and the watched folder, on Linux
+        if: runner.os == 'Linux'
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
+        run: dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/extend-check.mjs target/debug/cuebrook plugins/dist/final-cut-1.0.0.cueplugin'
+      - name: A plugin, the command, the local API and the watched folder
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
+        run: node apps/desktop/scripts/extend-check.mjs "target/debug/cuebrook$([ "$RUNNER_OS" = Windows ] && echo .exe)" plugins/dist/final-cut-1.0.0.cueplugin
 
   browser:
     name: Access and likeness

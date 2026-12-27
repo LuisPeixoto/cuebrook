@@ -139,6 +139,19 @@ export function Kbd({ keys }: KbdProps) {
   );
 }
 
+export interface CodeBlockProps {
+  /** What it is, for who does not see it. */ label: string;
+  children: string;
+}
+/** What is typed in a terminal, or what a program answers. A long line breaks, and nothing is cut. */
+export function CodeBlock({ label, children }: CodeBlockProps) {
+  return (
+    <pre className="cb-code" role="group" aria-label={label} translate="no">
+      <code>{children}</code>
+    </pre>
+  );
+}
+
 export interface ShortcutFieldProps {
   /** The action that the keys do. */ label: string;
   keys: string[];

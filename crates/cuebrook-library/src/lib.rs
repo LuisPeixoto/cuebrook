@@ -4,11 +4,13 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod automation;
 mod captions;
 mod cross;
 mod dub;
 mod editor;
 mod export;
+mod fetch;
 mod film;
 mod hardware;
 mod health;
@@ -16,6 +18,7 @@ mod import;
 mod journal;
 mod meaning;
 mod models;
+mod plugins;
 mod problem;
 mod project;
 mod providers;
@@ -24,6 +27,7 @@ mod ready;
 mod recordings;
 mod review;
 mod share;
+mod shop;
 mod sound;
 mod speakers;
 mod study;
@@ -45,6 +49,7 @@ use cuebrook_storage::Store;
 use serde::Serialize;
 
 pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proof, Trial};
+pub use automation::{Usual, WatchPlan, Watched};
 pub use captions::{CaptionState, CaptionView, Solution, StyleView, WarningView};
 pub use cross::{CrossAsk, CrossView, Looked};
 pub use cuebrook_audio::{Device, From as SoundFrom, Wanted, devices, pretend_with};
@@ -55,12 +60,14 @@ pub use cuebrook_subtitles::SubtitleFormat;
 pub use dub::{Accepted, DubChoice, DubLine, DubState, DubView};
 pub use editor::{Difference, Match, Named, Place};
 pub use export::{Batch, Export, FileFormat};
+pub use fetch::Promise;
 pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
 pub use meaning::{IndexView, NearView, Nearness, Sense};
 pub use models::{Local, ModelView, Models, ModelsView};
+pub use plugins::{Extensions, PluginView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
@@ -68,7 +75,9 @@ pub use queue::{Amount, Chosen, Engines, Options};
 pub use ready::ReadyView;
 pub use recordings::{LeftView, LiveChoice, LiveEar, LiveLine, Mark, Names, RecordAsk, RecordingView};
 pub use review::{Mind, ReviewAsk, ReviewView, SuggestionView};
+pub use share::free_name;
 pub use share::{Arrived, BackupPlan, BackupView, Contents, Sizes};
+pub use shop::{LIST as PLUGIN_LIST, Offer};
 pub use sound::{SoundChoice, SoundView};
 pub use speakers::{Ears, VoicesAsk, VoicesView};
 pub use study::{
@@ -122,6 +131,14 @@ pub enum Event {
 }
 
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// The folder where the app keeps everything. `CUEBROOK_HOME` replaces it in tests and demonstrations.
+pub fn data_dir() -> Option<PathBuf> {
+    match std::env::var_os("CUEBROOK_HOME") {
+        Some(home) if !home.is_empty() => Some(PathBuf::from(home)),
+        _ => dirs::data_dir().map(|dir| dir.join("Cuebrook")),
+    }
+}
 
 pub struct Library {
     dir: PathBuf,

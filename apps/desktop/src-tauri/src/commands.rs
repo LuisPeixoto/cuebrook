@@ -379,7 +379,30 @@ pub fn open_folder(shelf: Desk, folder: OwnFolder) -> Result<()> {
     show(&path)
 }
 
-/// Opens a folder in the file manager of the system.
+/// A page of the project that the person asked to see, in the browser of the system. The interface says which, never an address.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Page {
+    Source,
+    Releases,
+    Plugins,
+    CommandLine,
+    LocalApi,
+}
+
+#[tauri::command(async)]
+pub fn open_page(page: Page) -> Result<()> {
+    let end = match page {
+        Page::Source => "",
+        Page::Releases => "/releases",
+        Page::Plugins => "/blob/main/docs/guides/plugins.md",
+        Page::CommandLine => "/blob/main/docs/guides/command-line.md",
+        Page::LocalApi => "/blob/main/docs/guides/local-api.md",
+    };
+    show(std::path::Path::new(&format!("https://github.com/LuisPeixoto/cuebrook{end}")))
+}
+
+/// Opens a folder in the file manager of the system, or an address in its browser.
 pub(crate) fn show(folder: &std::path::Path) -> Result<()> {
     if crate::self_check::task().is_some() {
         return Ok(());

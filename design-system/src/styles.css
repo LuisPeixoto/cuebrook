@@ -295,6 +295,29 @@ a.cb-button--primary:hover {
   background: var(--surface-sunken);
   font: 600 14px/20px var(--font-text);
 }
+.cb-code {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--brand-ink);
+  border-radius: var(--radius);
+  background: var(--brand-ink);
+  color: var(--brand-white);
+  font:
+    500 0.875rem/1.6 "SF Mono",
+    Menlo,
+    "Cascadia Mono",
+    Consolas,
+    "Liberation Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cb-code code {
+  font: inherit;
+}
+[data-theme="dark"] .cb-code {
+  border-color: var(--line);
+}
 .cb-progress {
   --c: var(--accent);
   --h: 8px;
@@ -853,6 +876,9 @@ a.cb-button--primary:hover {
 }
 .cb-table [data-selected] > * {
   background: var(--surface-selected) !important;
+}
+.cb-table [data-align="end"] .cb-check {
+  display: inline-flex;
 }
 .cb-table__empty {
   padding: var(--space-6);
