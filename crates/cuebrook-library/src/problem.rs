@@ -70,6 +70,20 @@ pub enum Problem {
     NotAProject,
     /// A table without a column of terms.
     NotAGlossary,
+    /// A file that is not a plugin, and why.
+    NotAPlugin(String),
+    /// The file of a plugin does not match its signature.
+    PluginChanged,
+    /// The one that is installed was signed by another author.
+    PluginOfAnother,
+    /// It was made for another version of the app.
+    PluginTooNew,
+    /// It is not installed, or it is off.
+    PluginMissing,
+    /// The person did not allow something that it needs.
+    PluginNotAllowed(cuebrook_plugins::Need),
+    /// It ended, or its answer is not one.
+    PluginFailed(String),
     /// There is no microphone, or the one that was chosen left.
     NoDevice,
     /// The system did not let the app hear.

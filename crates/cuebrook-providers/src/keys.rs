@@ -16,7 +16,8 @@ impl Key {
         good.then(|| Self(text.to_owned()))
     }
 
-    pub(crate) fn reveal(&self) -> &str {
+    /// Only for who puts it in a request.
+    pub fn reveal(&self) -> &str {
         &self.0
     }
 }
@@ -68,24 +69,37 @@ impl Vault {
         Self { name: name.to_owned() }
     }
 
-    fn entry(&self, service: Service) -> Result<Entry, KeyError> {
-        Entry::new(&self.name, service.id()).map_err(|error| wrong(&error))
+    fn entry(&self, name: &str) -> Result<Entry, KeyError> {
+        Entry::new(&self.name, name).map_err(|error| wrong(&error))
     }
 
     pub fn get(&self, service: Service) -> Result<Option<Key>, KeyError> {
-        match self.entry(service)?.get_password() {
+        self.secret(service.id())
+    }
+
+    pub fn set(&self, service: Service, key: &Key) -> Result<(), KeyError> {
+        self.set_secret(service.id(), key)
+    }
+
+    pub fn remove(&self, service: Service) -> Result<(), KeyError> {
+        self.remove_secret(service.id())
+    }
+
+    /// A key that is not of one of the services of the app, by the name of who has it.
+    pub fn secret(&self, name: &str) -> Result<Option<Key>, KeyError> {
+        match self.entry(name)?.get_password() {
             Ok(text) => Ok(Key::new(&text)),
             Err(Error::NoEntry) => Ok(None),
             Err(error) => Err(wrong(&error)),
         }
     }
 
-    pub fn set(&self, service: Service, key: &Key) -> Result<(), KeyError> {
-        self.entry(service)?.set_password(key.reveal()).map_err(|error| wrong(&error))
+    pub fn set_secret(&self, name: &str, key: &Key) -> Result<(), KeyError> {
+        self.entry(name)?.set_password(key.reveal()).map_err(|error| wrong(&error))
     }
 
-    pub fn remove(&self, service: Service) -> Result<(), KeyError> {
-        match self.entry(service)?.delete_credential() {
+    pub fn remove_secret(&self, name: &str) -> Result<(), KeyError> {
+        match self.entry(name)?.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(wrong(&error)),
         }

@@ -760,7 +760,13 @@ impl Library {
         if let Some(options) = &ask.after {
             let live = ask.live.as_ref().is_some_and(|live| live.people);
             let voices = options.voices.clone().or_else(|| {
-                live.then(|| VoicesAsk { people: None, name: ask.names.person.clone(), roles: true, remember: false })
+                live.then(|| VoicesAsk {
+                    people: None,
+                    name: ask.names.person.clone(),
+                    roles: true,
+                    remember: false,
+                    plugin: None,
+                })
             });
             // The text that was made live is already there, and this one goes beside it. Without the model of voices, it goes without people.
             let voices = voices.filter(|_| self.queue.as_ref().is_some_and(|queue| queue.engines().ears().is_ok()));

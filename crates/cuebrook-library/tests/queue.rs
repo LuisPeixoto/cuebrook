@@ -10,10 +10,11 @@ use std::time::{Duration, Instant};
 use cuebrook_core::{MediaId, Millis, Name, Passage, Preparation, TaskId, TaskState, Word};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
-    Acceleration, Amount, Chosen, DubState, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem,
-    Providers, SoundFile, Vault,
+    Acceleration, Amount, Chosen, DubState, Engines, Extensions, Journal, Library, Local, Models, Motors, Options,
+    Pick, Problem, Providers, SoundFile, Vault,
 };
 use cuebrook_media::Tools;
+use cuebrook_plugins::{Plugins, Version};
 use cuebrook_storage::{NewProject, Task};
 use tempfile::TempDir;
 
@@ -699,9 +700,11 @@ fn a_key_is_nowhere_but_in_the_keychain() {
     providers.save_key("compatible", SECRET).unwrap();
     let none = PathBuf::new;
     let acceleration = Arc::new(Acceleration::new(home.path(), None, none(), none(), Arc::clone(&journal)));
+    let plugins = Arc::new(Plugins::open(&home.path().join("plugins"), Version(1, 0, 0)));
+    let extensions = Arc::new(Extensions::new(plugins, none(), models.network(), Vault::named("Cuebrook test")));
     let local = Arc::new(Local { models, program: none(), voice: none(), acceleration });
     let mut library = Library::open(home.path(), Some(tools()), journal, |_| {}).unwrap();
-    library.start_queue(Arc::new(Motors { local, providers: Arc::clone(&providers) }), 1).unwrap();
+    library.start_queue(Arc::new(Motors { local, providers: Arc::clone(&providers), extensions }), 1).unwrap();
     // Something to hear, or nothing would be sent.
     let noise: Vec<u8> = (0..48_000_i32).flat_map(|n| ((n * 7919 % 12_000 - 6_000) as i16).to_le_bytes()).collect();
     let one = media(&library, &sound(files.path(), &noise));

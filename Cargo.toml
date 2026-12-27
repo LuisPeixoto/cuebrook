@@ -32,6 +32,7 @@ cuebrook-voice = { path = "crates/cuebrook-voice" }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "alloc"] }
 base64 = "0.22"
 chardetng = "1"
+clap = { version = "4", features = ["derive"] }
 cosmic-text = "0.19"
 cpal = "0.18"
 dirs = "6"

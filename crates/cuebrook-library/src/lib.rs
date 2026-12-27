@@ -16,6 +16,7 @@ mod import;
 mod journal;
 mod meaning;
 mod models;
+mod plugins;
 mod problem;
 mod project;
 mod providers;
@@ -61,6 +62,7 @@ pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
 pub use meaning::{IndexView, NearView, Nearness, Sense};
 pub use models::{Local, ModelView, Models, ModelsView};
+pub use plugins::{Extensions, PluginView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
@@ -68,6 +70,7 @@ pub use queue::{Amount, Chosen, Engines, Options};
 pub use ready::ReadyView;
 pub use recordings::{LeftView, LiveChoice, LiveEar, LiveLine, Mark, Names, RecordAsk, RecordingView};
 pub use review::{Mind, ReviewAsk, ReviewView, SuggestionView};
+pub use share::free_name;
 pub use share::{Arrived, BackupPlan, BackupView, Contents, Sizes};
 pub use sound::{SoundChoice, SoundView};
 pub use speakers::{Ears, VoicesAsk, VoicesView};
@@ -122,6 +125,14 @@ pub enum Event {
 }
 
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// The folder where the app keeps everything. `CUEBROOK_HOME` replaces it in tests and demonstrations.
+pub fn data_dir() -> Option<PathBuf> {
+    match std::env::var_os("CUEBROOK_HOME") {
+        Some(home) if !home.is_empty() => Some(PathBuf::from(home)),
+        _ => dirs::data_dir().map(|dir| dir.join("Cuebrook")),
+    }
+}
 
 pub struct Library {
     dir: PathBuf,

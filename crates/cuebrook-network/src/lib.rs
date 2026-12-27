@@ -40,6 +40,8 @@ pub enum Purpose {
     Audio,
     Text,
     KeyTest,
+    /// A plugin asked, for an address that the person allowed.
+    Plugin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

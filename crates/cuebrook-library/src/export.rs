@@ -193,7 +193,7 @@ impl Library {
         Ok(Some(list.collect()))
     }
 
-    fn rows(&self, export: &Export) -> Result<Vec<Row>> {
+    pub(crate) fn rows(&self, export: &Export) -> Result<Vec<Row>> {
         let layer = self.store().layer(export.layer)?;
         let mut segments = self.current(export.layer)?;
         if export.verbatim {
@@ -372,7 +372,8 @@ impl Library {
         Ok(self.plan(batch)?.into_iter().map(|(path, _)| path).collect())
     }
 
-    fn plan(&self, batch: &Batch) -> Result<Vec<(PathBuf, Export)>> {
+    /// The files that a batch makes, without making them.
+    pub fn plan(&self, batch: &Batch) -> Result<Vec<(PathBuf, Export)>> {
         let store = self.store();
         let mut taken = HashSet::new();
         let mut out = Vec::new();

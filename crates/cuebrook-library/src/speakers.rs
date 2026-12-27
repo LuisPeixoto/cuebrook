@@ -42,6 +42,9 @@ pub struct VoicesAsk {
     /// Keeps what tells each voice from the others, to know them in the other files of the project.
     #[serde(default)]
     pub remember: bool,
+    /// A plugin that tells voices apart, in the place of the model of the app.
+    #[serde(default)]
+    pub plugin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -62,20 +65,20 @@ impl Runner {
         let layer = task.layer.ok_or(Problem::NotFound)?;
         let ask: VoicesAsk =
             serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
-        let ears = self.engines.ears()?;
+        let ears = ask.plugin.is_none().then(|| self.engines.ears()).transpose()?;
         let entry = lock(&self.store).one_media(task.media)?;
         let audio = self.sound(task);
         let (heard, map) = self.sound_of(task.id, &entry, cancel)?;
         self.tools.raw_sound(&heard, &audio, cancel)?;
         let total = fs::metadata(&audio)?.len() / 32;
-        self.find_voices(&ears, layer, (&audio, map.as_ref()), &ask, cancel, &mut |percent| {
+        self.find_voices(ears.as_ref(), layer, (&audio, map.as_ref()), &ask, cancel, &mut |percent| {
             (self.tell)(Event::Transcribing { task: task.id, done: total * u64::from(percent) / 100, total });
         })
     }
 
     pub(crate) fn find_voices(
         &self,
-        ears: &Ears,
+        ears: Option<&Ears>,
         layer: LayerId,
         (audio, map): (&Path, Option<&TimeMap>),
         ask: &VoicesAsk,
@@ -90,14 +93,20 @@ impl Runner {
             !store.signatures(project)?.is_empty()
         };
         let ask = &VoicesAsk { remember: ask.remember || kept, ..ask.clone() };
-        let search = Search {
-            audio,
-            voices: &ears.model,
-            people: ask.people,
-            signatures: ask.remember,
-            threads: self.threads(),
+        let mut found = match (&ask.plugin, ears) {
+            (Some(plugin), _) => self.engines.extensions()?.people(plugin, audio, ask.people, cancel, told)?,
+            (None, None) => return Err(Problem::ModelMissing),
+            (None, Some(ears)) => {
+                let search = Search {
+                    audio,
+                    voices: &ears.model,
+                    people: ask.people,
+                    signatures: ask.remember,
+                    threads: self.threads(),
+                };
+                ears.voices.people(&search, cancel, told)?
+            }
         };
-        let mut found = ears.voices.people(&search, cancel, told)?;
         if let Some(map) = map {
             for turn in &mut found.turns {
                 (turn.from, turn.to) = (map.original(turn.from), map.original_end(turn.to));
@@ -344,7 +353,7 @@ mod tests {
     }
 
     fn ask() -> VoicesAsk {
-        VoicesAsk { people: None, name: "Falante".into(), roles: true, remember: false }
+        VoicesAsk { people: None, name: "Falante".into(), roles: true, remember: false, plugin: None }
     }
 
     fn people(turns: &[(u64, u64, usize)], signatures: &[&[f32]]) -> People {

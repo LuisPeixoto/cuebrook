@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use cuebrook_language::Translator;
 
+use crate::plugins::plugin_of;
 use crate::recordings::{LiveChoice, LiveEar};
 use crate::speakers::Ears;
 use crate::{Amount, Chosen, Engines, Library, Local, Options, Problem, Result, Translation, lock, now};
@@ -259,10 +260,14 @@ impl From<KeyError> for Problem {
 pub struct Motors {
     pub local: Arc<Local>,
     pub providers: Arc<Providers>,
+    pub extensions: Arc<crate::Extensions>,
 }
 
 impl Engines for Motors {
     fn choose(&self, options: &Options) -> Result<Chosen> {
+        if let Some(plugin) = plugin_of(&options.model) {
+            return Ok(Chosen { engine: self.extensions.engine(plugin)?, model: PathBuf::new(), voice: None });
+        }
         match &options.service {
             None => self.local.choose(options),
             Some(id) => {
@@ -289,6 +294,9 @@ impl Engines for Motors {
     }
 
     fn thinker(&self, mind: &crate::Mind, threads: usize) -> Result<Box<dyn cuebrook_language::Thinker>> {
+        if let Some(plugin) = plugin_of(&mind.model) {
+            return self.extensions.thinker(plugin);
+        }
         match &mind.service {
             None => self.local.thinker(mind, threads),
             Some(id) => {
@@ -314,7 +322,14 @@ impl Engines for Motors {
         self.local.ears()
     }
 
+    fn extensions(&self) -> Result<Arc<crate::Extensions>> {
+        Ok(Arc::clone(&self.extensions))
+    }
+
     fn translator(&self, options: &Translation, threads: usize) -> Result<Box<dyn Translator>> {
+        if let Some(plugin) = plugin_of(&options.model) {
+            return self.extensions.translator(plugin);
+        }
         match &options.service {
             None => self.local.translator(&options.model, threads),
             Some(id) => Ok(Box::new(self.providers.writer(service(id)?)?)),
