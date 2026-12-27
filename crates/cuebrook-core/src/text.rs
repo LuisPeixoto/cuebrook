@@ -73,6 +73,7 @@ pub enum Role {
     Host,
     Narrator,
     Guest,
+    Participant,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
