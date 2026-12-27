@@ -34,7 +34,7 @@ encoding_rs = "0.8"
 fs4 = "1"
 # The keychain of each system. On Linux, the Secret Service by libdbus: the other way brings crates without a maintainer.
 keyring = { version = "3", features = ["apple-native", "crypto-rust", "sync-secret-service", "vendored", "windows-native"] }
-krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
+krilla = { version = "0.8", default-features = false }
 rust_xlsxwriter = "0.107"
 rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
