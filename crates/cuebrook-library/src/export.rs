@@ -1,13 +1,57 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use cuebrook_core::{LayerId, Segment};
+use cuebrook_core::{LayerId, Moment, Segment, SegmentId};
+use cuebrook_documents::{Document, Row, docx, pdf, xlsx};
 use cuebrook_subtitles::{Cue, SubtitleFormat, write};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
-use crate::{Library, Problem, Result};
+use crate::{Library, Problem, Result, lock, now};
+
+/// Every kind of file that a text can become.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FileFormat {
+    Srt,
+    Vtt,
+    Ass,
+    Ssa,
+    Sbv,
+    Txt,
+    Csv,
+    Json,
+    Docx,
+    Pdf,
+    Xlsx,
+}
+
+impl FileFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Docx => "docx",
+            Self::Pdf => "pdf",
+            Self::Xlsx => "xlsx",
+            other => other.subtitles().map_or("txt", SubtitleFormat::extension),
+        }
+    }
+
+    fn subtitles(self) -> Option<SubtitleFormat> {
+        Some(match self {
+            Self::Srt => SubtitleFormat::Srt,
+            Self::Vtt => SubtitleFormat::Vtt,
+            Self::Ass => SubtitleFormat::Ass,
+            Self::Ssa => SubtitleFormat::Ssa,
+            Self::Sbv => SubtitleFormat::Sbv,
+            Self::Txt => SubtitleFormat::Txt,
+            Self::Csv => SubtitleFormat::Csv,
+            Self::Json => SubtitleFormat::Json,
+            Self::Docx | Self::Pdf | Self::Xlsx => return None,
+        })
+    }
+}
 
 /// What to export, and how.
 #[derive(Debug, Clone, Deserialize)]
@@ -17,10 +61,50 @@ pub struct Export {
     /// The one that goes under each text: the original of a translation, or a translation.
     #[serde(default)]
     pub beside: Option<LayerId>,
-    pub format: SubtitleFormat,
-    /// Only for TXT, that has no times of its own.
+    pub format: FileFormat,
+    /// For the formats that are to be read, and not to be shown over a video.
     #[serde(default)]
     pub times: bool,
+    #[serde(default)]
+    pub speakers: bool,
+    /// Only what is between these moments.
+    #[serde(default)]
+    pub from: Option<u64>,
+    #[serde(default)]
+    pub to: Option<u64>,
+    /// Only these. Empty is all of them.
+    #[serde(default)]
+    pub only: Vec<SegmentId>,
+    /// The names of the columns of a table, in the language of who exports: start, end, speaker, text and the text beside.
+    #[serde(default)]
+    pub columns: Option<[String; 5]>,
+}
+
+/// Many files at once.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Batch {
+    pub layers: Vec<LayerId>,
+    pub formats: Vec<FileFormat>,
+    /// `{project}`, `{media}`, `{language}` and `{date}` take their values.
+    pub name: String,
+    #[serde(default)]
+    pub folders: bool,
+    #[serde(flatten)]
+    pub how: BatchHow,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BatchHow {
+    /// The original goes under each translation.
+    pub both: bool,
+    pub times: bool,
+    pub speakers: bool,
+    pub from: Option<u64>,
+    pub to: Option<u64>,
+    pub only: Vec<SegmentId>,
+    pub columns: Option<[String; 5]>,
 }
 
 fn line(text: &str) -> String {
@@ -54,10 +138,16 @@ impl Library {
 
     /// A text in a format that other programs read. What was said is not changed in any of them.
     pub fn text_of(&self, export: &Export) -> Result<String> {
+        let bytes = self.bytes_of(export)?;
+        String::from_utf8(bytes).map_err(|_| Problem::Unexpected("export: not a text".into()))
+    }
+
+    fn rows(&self, export: &Export) -> Result<Vec<Row>> {
+        let layer = self.store().layer(export.layer)?;
         let segments = self.current(export.layer)?;
         let mut under: HashMap<_, Vec<String>> = HashMap::new();
         if let Some(beside) = export.beside {
-            let is_source = self.store().layer(export.layer)?.source == Some(beside);
+            let is_source = layer.source == Some(beside);
             for one in self.current(beside)? {
                 // Both ways: a translation points to its original.
                 let key = if is_source { Some(one.id) } else { one.source };
@@ -70,21 +160,75 @@ impl Library {
                 under = of.into_iter().filter_map(|(id, source)| Some((id, under.get(&source)?.clone()))).collect();
             }
         }
-        let cues: Vec<_> = segments
+        let names: HashMap<_, _> =
+            self.store().speakers(layer.media)?.into_iter().map(|speaker| (speaker.id, speaker.name)).collect();
+        let only: HashSet<_> = export.only.iter().collect();
+        let inside = |one: &Segment| {
+            // A selection made in the original is one of its translations too.
+            let picked = only.is_empty() || only.contains(&one.id) || one.source.is_some_and(|id| only.contains(&id));
+            picked && export.from.is_none_or(|from| one.to > from) && export.to.is_none_or(|to| one.from < to)
+        };
+        Ok(segments
             .iter()
-            .filter(|one| !one.text.trim().is_empty())
-            .map(|one| {
-                let mut text = line(&one.text);
-                for other in under.get(&one.id).into_iter().flatten() {
-                    text.push('\n');
-                    text.push_str(other);
-                }
+            .filter(|one| !one.text.trim().is_empty() && inside(one))
+            .map(|one| Row {
+                from: one.from,
                 // A subtitle of no time is not read by some players.
-                Cue { from: one.from, to: one.to.max(one.from + 1), text, speaker: String::new() }
+                to: one.to.max(one.from + 1),
+                speaker: one
+                    .speaker
+                    .and_then(|id| names.get(&id).cloned())
+                    .filter(|_| export.speakers)
+                    .unwrap_or_default(),
+                text: line(&one.text),
+                beside: under.get(&one.id).map(|texts| texts.join(" ")),
+            })
+            .collect())
+    }
+
+    pub fn bytes_of(&self, export: &Export) -> Result<Vec<u8>> {
+        let rows = self.rows(export)?;
+        let Some(format) = export.format.subtitles() else {
+            let (layer, media, project, beside) = {
+                let store = self.store();
+                let layer = store.layer(export.layer)?;
+                let media = store.one_media(layer.media)?.media;
+                let project = store.project(media.project)?.name;
+                let beside = export.beside.map(|id| store.layer(id)).transpose()?;
+                (layer, media.name, project, beside)
+            };
+            let document = Document {
+                title: media.into(),
+                subtitle: project.into(),
+                language: layer.language,
+                beside_language: beside.map(|layer| layer.language),
+                rows,
+                columns: export
+                    .columns
+                    .clone()
+                    .unwrap_or_else(|| ["Start", "End", "Speaker", "Text", "Translation"].map(String::from)),
+                times: export.times,
+                speakers: export.speakers,
+            };
+            let written = match export.format {
+                FileFormat::Docx => docx(&document),
+                FileFormat::Xlsx => xlsx(&document),
+                _ => pdf(&document, &mut lock(&self.pages)),
+            };
+            return written.map_err(|_| Problem::Unexpected("export: not written".into()));
+        };
+        if format == SubtitleFormat::Json {
+            return self.json(export);
+        }
+        let cues: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                let text = row.beside.iter().fold(row.text.clone(), |text, beside| text + "\n" + beside);
+                Cue { from: row.from, to: row.to, text, speaker: row.speaker.clone() }
             })
             .collect();
-        if export.format != SubtitleFormat::Txt {
-            return Ok(write(&cues, export.format));
+        if format != SubtitleFormat::Txt {
+            return Ok(write(&cues, format).into_bytes());
         }
         let mut out = String::new();
         for cue in &cues {
@@ -92,15 +236,128 @@ impl Library {
             if export.times {
                 let _ = write!(out, "[{:02}:{:02}:{:02}] ", seconds / 3_600, seconds / 60 % 60, seconds % 60);
             }
+            if !cue.speaker.is_empty() {
+                let _ = write!(out, "{}: ", cue.speaker);
+            }
             let _ = writeln!(out, "{}", cue.text);
             if export.beside.is_some() {
                 out.push('\n');
             }
         }
-        Ok(out)
+        Ok(out.into_bytes())
+    }
+
+    /// Everything that is known about a text, for other programs: words, times and confidence too.
+    fn json(&self, export: &Export) -> Result<Vec<u8>> {
+        let layer = self.store().layer(export.layer)?;
+        let rows = self.rows(export)?;
+        let segments: HashMap<_, _> =
+            self.current(export.layer)?.into_iter().map(|one| ((one.from, line(&one.text)), one)).collect();
+        let list: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                let words = segments.get(&(row.from, row.text.clone())).map(|one| &one.words);
+                json!({
+                    "from": row.from, "to": row.to, "text": row.text, "speaker": row.speaker, "beside": row.beside, "words": words
+                })
+            })
+            .collect();
+        let whole = json!({ "language": layer.language, "times": "milliseconds", "segments": list });
+        serde_json::to_vec_pretty(&whole).map_err(|_| Problem::Unexpected("export: not written".into()))
     }
 
     pub fn export(&self, export: &Export, path: &Path) -> Result<()> {
-        save(path, self.text_of(export)?.as_bytes())
+        save(path, &self.bytes_of(export)?)
     }
+
+    /// The names that a batch will give, to show them before.
+    pub fn batch_names(&self, batch: &Batch) -> Result<Vec<PathBuf>> {
+        Ok(self.plan(batch)?.into_iter().map(|(path, _)| path).collect())
+    }
+
+    fn plan(&self, batch: &Batch) -> Result<Vec<(PathBuf, Export)>> {
+        let store = self.store();
+        let mut taken = HashSet::new();
+        let mut out = Vec::new();
+        for id in &batch.layers {
+            let layer = store.layer(*id)?;
+            let media = store.one_media(layer.media)?.media;
+            let project = store.project(media.project)?.name;
+            let name = [
+                ("{project}", project.as_str()),
+                ("{media}", media.name.as_str()),
+                ("{language}", &layer.language),
+                ("{date}", &date(now())),
+            ]
+            .iter()
+            .fold(batch.name.clone(), |name, (mark, value)| name.replace(mark, value));
+            let stem = clean_name(&name);
+            for format in &batch.formats {
+                let folder = if batch.folders { PathBuf::from(clean_name(&layer.language)) } else { PathBuf::new() };
+                let path = (1..)
+                    .map(|turn| {
+                        let number = if turn > 1 { format!(" {turn}") } else { String::new() };
+                        folder.join(format!("{stem}{number}.{}", format.extension()))
+                    })
+                    .find(|path| taken.insert(path.clone()))
+                    .expect("the numbers do not end");
+                let how = batch.how.clone();
+                out.push((
+                    path,
+                    Export {
+                        layer: *id,
+                        beside: layer.source.filter(|_| how.both),
+                        format: *format,
+                        times: how.times,
+                        speakers: how.speakers,
+                        from: how.from,
+                        to: how.to,
+                        only: how.only,
+                        columns: how.columns,
+                    },
+                ));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Writes every file of a batch inside a folder. The ones with the same name are replaced, because this is what doing it again means.
+    pub fn export_batch(&self, batch: &Batch, folder: &Path) -> Result<usize> {
+        let plan = self.plan(batch)?;
+        for (path, export) in &plan {
+            let whole = folder.join(path);
+            fs::create_dir_all(whole.parent().ok_or(Problem::NoPermission)?)?;
+            self.export(export, &whole)?;
+        }
+        Ok(plan.len())
+    }
+}
+
+/// A name that every system accepts.
+pub(crate) fn clean_name(name: &str) -> String {
+    let safe: String =
+        name.chars()
+            .map(|c| {
+                if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .take(150)
+            .collect();
+    let safe = safe.trim().trim_end_matches('.').trim();
+    if safe.is_empty() { "Cuebrook".to_owned() } else { safe.to_owned() }
+}
+
+/// `2026-12-26`, UTC.
+pub(crate) fn date(at: Moment) -> String {
+    // Howard Hinnant's algorithm: the calendar from the days since 1970.
+    let days = at.0.div_euclid(86_400_000) + 719_468;
+    let (era, of_era) = (days.div_euclid(146_097), days.rem_euclid(146_097));
+    let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let part = (5 * of_year + 2) / 153;
+    let (day, month) = (of_year - (153 * part + 2) / 5 + 1, if part < 10 { part + 3 } else { part - 9 });
+    format!("{:04}-{month:02}-{day:02}", year + era * 400 + i64::from(month <= 2))
 }

@@ -56,6 +56,8 @@ pub enum Problem {
     Locked,
     /// A file that the user chose and has no subtitle that can be read.
     NotSubtitles,
+    /// A file that is not a project or a backup of this app, or that is damaged.
+    NotAProject,
     /// A table without a column of terms.
     NotAGlossary,
     /// The engine ended without an answer.

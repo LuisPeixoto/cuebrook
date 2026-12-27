@@ -3,6 +3,7 @@
 mod error;
 mod library;
 mod media;
+mod pack;
 mod schema;
 mod tasks;
 mod text;
@@ -15,6 +16,7 @@ use rusqlite::Connection;
 pub use error::{Result, StorageError};
 pub use library::{NewProject, ProjectEdit, ProjectSummary};
 pub use media::{MediaEntry, NewMedia, StoredTrack};
+pub use pack::Pack;
 pub use tasks::{NewTask, Task, TaskKind};
 pub use text::{Edit, Found, NewLayer};
 

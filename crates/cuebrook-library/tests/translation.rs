@@ -14,8 +14,8 @@ use cuebrook_core::{
 use cuebrook_engine::EngineError;
 use cuebrook_language::{Job, Translator};
 use cuebrook_library::{
-    Amount, Change, Chosen, Engines, Export, Journal, Library, Options, Place, Problem, SubtitleFormat, TranslateAsk,
-    TranslatedLine, Translation,
+    Amount, BackupPlan, Batch, Change, Chosen, Contents, Engines, Export, FileFormat, Journal, Library, Options, Place,
+    Problem, TranslateAsk, TranslatedLine, Translation,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewLayer, NewMedia, NewProject, Task};
@@ -141,6 +141,11 @@ fn here(lines: &[&str]) -> Here {
     let desk = Arc::new(Desk::default());
     library.start_queue(Arc::new(Motor(Arc::clone(&desk))), 1).unwrap();
     Here { _home: home, library, desk, media, source }
+}
+
+fn export(layer: LayerId, beside: Option<LayerId>, format: FileFormat, times: bool) -> Export {
+    let json = serde_json::json!({ "layer": layer, "beside": beside, "format": format, "times": times });
+    serde_json::from_value(json).unwrap()
 }
 
 fn ask(languages: &[&str], service: Option<&str>) -> TranslateAsk {
@@ -348,14 +353,14 @@ fn a_translation_that_is_still_right_is_kept() {
 fn a_translation_is_exported_alone_or_with_its_original() {
     let here = here(&["One.", " ", "Three."]);
     let layer = here.translate(&["es"])[0];
-    let text = |layer, beside, format, times| here.library.text_of(&Export { layer, beside, format, times }).unwrap();
-    assert_eq!(text(layer, None, SubtitleFormat::Txt, false), "es: One.\nes: Three.\n");
+    let text = |layer, beside, format, times| here.library.text_of(&export(layer, beside, format, times)).unwrap();
+    assert_eq!(text(layer, None, FileFormat::Txt, false), "es: One.\nes: Three.\n");
     assert_eq!(
-        text(layer, Some(here.source), SubtitleFormat::Txt, true),
+        text(layer, Some(here.source), FileFormat::Txt, true),
         "[00:00:00] es: One.\nOne.\n\n[00:00:02] es: Three.\nThree.\n\n"
     );
     assert_eq!(
-        text(here.source, Some(layer), SubtitleFormat::Srt, false),
+        text(here.source, Some(layer), FileFormat::Srt, false),
         "1\n00:00:00,000 --> 00:00:00,900\nOne.\nes: One.\n\n2\n00:00:02,000 --> 00:00:02,900\nThree.\nes: Three.\n\n"
     );
 }
@@ -383,7 +388,7 @@ fn subtitles_of_another_program_are_translated_with_their_times() {
     assert!(here.library.opened_subtitles().is_none());
     let id = here.library.translate(&[kept.media], &ask(&["pt-BR"], None)).unwrap()[0];
     let layer = here.until(id, TaskState::Done).layer.unwrap();
-    let out = here.library.text_of(&Export { layer, beside: None, format: SubtitleFormat::Srt, times: false }).unwrap();
+    let out = here.library.text_of(&export(layer, None, FileFormat::Srt, false)).unwrap();
     assert!(out.starts_with("1\n00:00:01,200 --> 00:00:03,480\npt-BR: Every river"), "{out}");
     std::fs::write(&file, "a letter").unwrap();
     assert_eq!(here.library.open_subtitles(&file), Err(Problem::NotSubtitles));
@@ -508,4 +513,99 @@ fn a_long_day_of_editing_is_undone_to_the_start() {
     assert_eq!(here.library.store().segments(here.source).unwrap(), first);
     while here.library.undo_text(here.source, true).unwrap().is_some() {}
     assert_eq!(here.library.store().segments(here.source).unwrap(), last);
+}
+
+#[test]
+fn a_batch_has_a_file_for_each_language_and_format() {
+    let here = here(&["One.", "Two."]);
+    let layers = here.translate(&["es", "pt-BR"]);
+    let marina = here.library.new_speaker(here.media, "Marina").unwrap();
+    let ids: Vec<_> = here.library.store().segments(here.source).unwrap().iter().map(|one| one.id).collect();
+    here.library.change_text(here.source, &Change::Speaker { ids: vec![ids[0]], speaker: Some(marina) }).unwrap();
+    let batch = |json: serde_json::Value| -> Batch { serde_json::from_value(json).unwrap() };
+    let whole = batch(serde_json::json!({
+        "layers": [here.source, layers[0], layers[1]], "formats": ["srt", "txt", "docx", "xlsx", "json", "pdf"],
+        "name": "{project}: {media}_{language}", "folders": true, "speakers": true, "times": true, "both": true,
+    }));
+    let names = here.library.batch_names(&whole).unwrap();
+    assert_eq!((names.len(), names[0].clone()), (18, ["en", "Rio  Interview_en.srt"].iter().collect::<PathBuf>()));
+    let out = tempfile::tempdir().unwrap();
+    assert_eq!(here.library.export_batch(&whole, out.path()), Ok(18));
+    let read = |name: &str| std::fs::read_to_string(out.path().join(name)).unwrap();
+    assert_eq!(read("en/Rio  Interview_en.txt"), "[00:00:00] Marina: One.\n[00:00:01] Two.\n");
+    assert!(read("pt-BR/Rio  Interview_pt-BR.srt").contains("pt-BR: Two.\nTwo.\n"));
+    assert!(read("es/Rio  Interview_es.json").contains("\"beside\": \"One.\""));
+    // One name for all of them, and still no file over another. Only what was picked, in every language.
+    let same = batch(serde_json::json!({ "layers": layers, "formats": ["txt"], "name": "../x", "only": [ids[1]] }));
+    let names = here.library.batch_names(&same).unwrap();
+    assert_eq!(names, [PathBuf::from(".. x.txt"), PathBuf::from(".. x 2.txt")]);
+    here.library.export_batch(&same, out.path()).unwrap();
+    assert_eq!(read(".. x.txt"), "es: Two.\n");
+    let range = batch(serde_json::json!({ "layers": [here.source], "formats": ["txt"], "name": "r", "to": 950 }));
+    here.library.export_batch(&range, out.path()).unwrap();
+    assert_eq!(read("r.txt"), "One.\n");
+}
+
+#[test]
+fn a_project_goes_to_another_computer_and_comes_whole() {
+    let there = here(&["One.", "Two."]);
+    let layer = there.translate(&["es"])[0];
+    there.write(there.source, 0, |one| one.text = "One!".into());
+    let project = there.library.store().one_media(there.media).unwrap().media.project;
+    let speaker = there.library.new_speaker(there.media, "Marina").unwrap();
+    let first = there.library.store().segments(there.source).unwrap()[0].id;
+    there.library.change_text(there.source, &Change::Speaker { ids: vec![first], speaker: Some(speaker) }).unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("Rio.cuebrook");
+    there.library.share(project, Contents::Texts, &file).unwrap();
+
+    let other = here(&["Another."]);
+    let arrived = other.library.bring(&file, None).unwrap();
+    assert_eq!((arrived.name.as_str(), arrived.media, arrived.converted), ("Rio", 1, false));
+    let media = other.library.store().media(arrived.project).unwrap()[0].media.id;
+    let views = other.library.layer_views(media).unwrap();
+    assert_eq!(views.iter().map(|one| (one.segments, one.outdated)).collect::<Vec<_>>(), [(2, 0), (2, 1)]);
+    let source = views[0].layer.id;
+    let people = other.library.speakers(media).unwrap();
+    let said = other.library.store().segments(source).unwrap();
+    assert_eq!((said[0].text.as_str(), said[0].speaker), ("One!", Some(people[0].id)));
+    assert_ne!(said[0].id, first, "the ids are new");
+    // The history came too, and works.
+    other.library.undo_text(source, false).unwrap();
+    other.library.undo_text(source, false).unwrap();
+    assert_eq!(other.texts(source)[0], "One.");
+    // Twice is two projects, and in the same computer too.
+    assert_ne!(other.library.bring(&file, None).unwrap().project, arrived.project);
+    assert_eq!(there.texts(layer), ["es: One.", "es: Two."]);
+    there.library.bring(&file, None).unwrap();
+
+    std::fs::write(&file, "not a project").unwrap();
+    assert_eq!(other.library.bring(&file, None), Err(Problem::NotAProject));
+    assert_eq!(other.library.store().projects().unwrap().len(), 3, "nothing is left of what did not come");
+}
+
+#[test]
+fn a_backup_brings_everything_back_and_the_old_ones_leave() {
+    let here = here(&["One."]);
+    let folder = tempfile::tempdir().unwrap();
+    assert_eq!(here.library.back_up(), Err(Problem::NotFound), "nobody said where");
+    let plan = BackupPlan { folder: Some(folder.path().to_owned()), daily: true, keep: 2 };
+    here.library.set_backup_plan(&plan).unwrap();
+    assert_eq!(here.library.back_up_today(), Ok(true));
+    assert_eq!(here.library.back_up_today(), Ok(false), "one is enough for a day");
+    let first = here.library.backups()[0].name.clone();
+    here.write(here.source, 0, |one| one.text = "Lost.".into());
+    let database = here.library.unpack_backup(&first).unwrap();
+    for _ in 0..3 {
+        std::thread::sleep(Duration::from_millis(20));
+        here.library.back_up().unwrap();
+    }
+    assert_eq!(here.library.backups().len(), 2);
+    assert_eq!(here.library.unpack_backup("../library.db"), Err(Problem::NotFound));
+    let (home, source) = (here._home, here.source);
+    drop(here.library);
+    Library::restore(home.path(), &database).unwrap();
+    let journal = Arc::new(Journal::open(home.path(), "test"));
+    let library = Library::open(home.path(), None, journal, |_| {}).unwrap();
+    assert_eq!(library.store().segments(source).unwrap()[0].text, "One.");
 }

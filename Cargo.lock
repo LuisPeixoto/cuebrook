@@ -1012,6 +1012,7 @@ version = "0.2.0"
 dependencies = [
  "cuebrook-audio",
  "cuebrook-core",
+ "cuebrook-documents",
  "cuebrook-engine",
  "cuebrook-language",
  "cuebrook-media",
@@ -1027,6 +1028,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "whatlang",
+ "zip",
 ]
 
 [[package]]
@@ -1090,6 +1092,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]
