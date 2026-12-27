@@ -24,7 +24,7 @@ crates/cuebrook-documents DOCX, PDF and XLSX, with the letters of any writing   
 crates/cuebrook-voice     who speaks, clean sound, separation, noises, and the voice of the dubbing   exists
 voice                     the program that runs those models, over sherpa-onnx           exists
 crates/cuebrook-plugins   plugins: their packages, permissions, and the box where they run   exists
-crates/cuebrook-api       the server of the local API                                    exists
+crates/cuebrook-api       the server of the local API, and the one of the films on Linux  exists
 crates/cuebrook-seal      files that only open with a password, in the format of age     exists
 crates/cuebrook-cli       the command of the terminal, and the program of that box       exists
 plugins                   three complete plugins, and the list to discover them          exists

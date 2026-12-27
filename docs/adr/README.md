@@ -21,6 +21,7 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0015](0015-local-api.md) | The local API is a small server of our own, off by default | 10 |
 | [0016](0016-encryption.md) | A project with a password leaves the library when it closes | 10 |
 | [0017](0017-updates.md) | Updates come from one signed list, by our own code | 10 |
+| [0018](0018-films-on-linux.md) | On Linux, the films reach the window by an address of this computer | 10 |
 
 ## Still open
 

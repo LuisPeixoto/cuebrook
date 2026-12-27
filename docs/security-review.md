@@ -26,6 +26,14 @@ tried and what is left. It was made by who wrote the code, on 2026-12-27. **Nobo
 | Hold it | 16 at once, ten seconds for each, and limits for every size | The same |
 | Send a recording to a service through it | It never uses a service, nor a plugin | `another_program_reads…` |
 
+On Linux there is another server, only for the films that the window plays ([why](adr/0018-films-on-linux.md)):
+
+| Someone could… | What stops it | Tried by |
+|---|---|---|
+| Ask for a film from another program, or from a page of the internet | It listens only to `127.0.0.1`, and the address has 256 bits made at each opening. Another name for this computer is refused | `nobody_else_gets_anything` |
+| Read another file of the computer | It takes the number of a film of the library, and never a path | The same |
+| Hold it | 16 at once, and who leaves is forgotten | `one_that_is_paused…` |
+
 **What is left.** Any program of the same person can read the keychain or the library. That is so with or without the API.
 
 ## Updates
