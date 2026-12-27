@@ -17,6 +17,14 @@ CREATE TABLE signatures (
 -- What a person chose to do to the sound of a file, and whether the text is made from what comes out. Written by who asks.
 ALTER TABLE media ADD COLUMN sound TEXT NOT NULL DEFAULT '{}';
 
+-- Moments that a person marked while it was recorded.
+CREATE TABLE marks (
+  media TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  note TEXT NOT NULL
+) STRICT;
+CREATE INDEX marks_media ON marks(media, at);
+
 -- The treatments that a person saved, for any project.
 CREATE TABLE treatments (
   id TEXT PRIMARY KEY,

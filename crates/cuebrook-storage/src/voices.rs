@@ -101,6 +101,28 @@ impl Store {
         Ok(self.connection.execute(sql, [project.to_string()])?)
     }
 
+    /// The moments that were marked while a file was recorded.
+    pub fn marks(&self, media: MediaId) -> Result<Vec<(u64, String)>> {
+        let mut statement =
+            self.connection.prepare_cached("SELECT at, note FROM marks WHERE media = ?1 ORDER BY at")?;
+        let rows =
+            statement.query_map([media.to_string()], |row| Ok((row.get::<_, i64>(0)?.unsigned_abs(), row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn set_marks(&mut self, media: MediaId, marks: &[(u64, String)]) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute("DELETE FROM marks WHERE media = ?1", [media.to_string()])?;
+        for (at, note) in marks {
+            transaction.execute(
+                "INSERT INTO marks (media, at, note) VALUES (?1, ?2, ?3)",
+                params![media.to_string(), time(*at)?, note],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// What was chosen for the sound of a file, as who asked wrote it.
     pub fn sound_choice(&self, media: MediaId) -> Result<String> {
         let sql = "SELECT sound FROM media WHERE id = ?1";

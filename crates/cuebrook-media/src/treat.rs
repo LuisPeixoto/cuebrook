@@ -48,6 +48,16 @@ impl Raw {
     }
 }
 
+/// A source of a recording: raw sound at [`FULL`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recorded {
+    pub file: PathBuf,
+    pub channels: usize,
+    /// 32-bit floats, and not 16 bits.
+    pub fine: bool,
+    pub title: String,
+}
+
 /// How a sound is written for people.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -226,6 +236,58 @@ impl Tools {
             SoundFile::Wav => arguments([&"-c:a", &"pcm_s16le", &"-rf64", &"auto", &"-f", &"wav"]),
             SoundFile::Mp3 => arguments([&"-c:a", &"libmp3lame", &"-b:a", &"192k", &"-f", &"mp3"]),
         });
+        list.push(input(&fresh));
+        let done = self.quiet(&list, cancel).and_then(|()| {
+            File::options().write(true).open(&fresh)?.sync_all()?;
+            Ok(fs::rename(&fresh, out)?)
+        });
+        if done.is_err() {
+            let _ = fs::remove_file(&fresh);
+        }
+        done
+    }
+
+    /// Makes one file of what was recorded. One source is a WAV. With more than one, the first track is all of them together, for who only
+    /// listens, and each one follows alone. It only gets its name when it is whole.
+    pub fn write_recording(&self, sources: &[Recorded], together: &str, out: &Path, cancel: &AtomicBool) -> Result<()> {
+        let fresh = out.with_extension("new");
+        let mut list = arguments([&"-nostdin", &"-v", &"error", &"-y"]);
+        for one in sources {
+            let format = if one.fine { "f32le" } else { "s16le" };
+            let channels = one.channels.to_string();
+            list.extend(arguments([
+                &"-f",
+                &format,
+                &"-ar",
+                &FULL.to_string(),
+                &"-ac",
+                &channels,
+                &"-i",
+                &input(&one.file),
+            ]));
+        }
+        let fine = sources.iter().any(|one| one.fine);
+        if let [_] = sources {
+            let codec = if fine { "pcm_s24le" } else { "pcm_s16le" };
+            list.extend(arguments([&"-c:a", &codec, &"-rf64", &"auto", &"-f", &"wav"]));
+        } else {
+            let all: String = (0..sources.len()).map(|at| format!("[{at}:a]")).collect();
+            let graph = format!(
+                "{all}amix=inputs={}:duration=longest:normalize=0,alimiter=limit=0.97:level=0[all]",
+                sources.len()
+            );
+            list.extend(arguments([&"-filter_complex", &graph, &"-map", &"[all]"]));
+            for at in 0..sources.len() {
+                list.extend(arguments([&"-map", &format!("{at}:a")]));
+            }
+            let sample = if fine { "s32" } else { "s16" };
+            list.extend(arguments([&"-c:a", &"flac", &"-sample_fmt", &sample, &"-frame_size", &"4096"]));
+            let titles = std::iter::once(together).chain(sources.iter().map(|one| one.title.as_str()));
+            for (at, title) in titles.enumerate() {
+                list.extend(arguments([&format!("-metadata:s:a:{at}"), &format!("title={title}")]));
+            }
+            list.extend(arguments([&"-f", &"matroska"]));
+        }
         list.push(input(&fresh));
         let done = self.quiet(&list, cancel).and_then(|()| {
             File::options().write(true).open(&fresh)?.sync_all()?;

@@ -17,4 +17,4 @@ pub use render::{Codec, Container, Encoder, Image, Look, Over, Render, SoundCode
 pub use scan::{Found, scan};
 pub use sound::{FULL, Measured, Meter, STEP, cut, silences};
 pub use tools::{Limits, MediaError, Result, Tools};
-pub use treat::{Raw, SoundFile, last_filters, tone_filters};
+pub use treat::{Raw, Recorded, SoundFile, last_filters, tone_filters};
