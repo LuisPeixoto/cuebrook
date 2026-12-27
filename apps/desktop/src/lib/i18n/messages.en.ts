@@ -2488,6 +2488,8 @@ export const en: Messages = {
     unplayable: "The piece is ready, but this system does not play its format here.",
     unplayableBody:
       "The final video does not change. To watch it on this page, install the video codecs of the system.",
+    unplayablePackage:
+      "The final video does not change. The AppImage shows only the light preview; the .deb and .rpm packages play the video.",
     same: "Preview identical to the final file",
     tracks: "Tracks of the file",
     addTrack: "Add audio track",

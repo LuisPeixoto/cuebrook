@@ -1215,6 +1215,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     renderSample: async () => ({ pace: 180, bitRate: 18_000_000 }),
     sampleAddress: () => null,
     filmAddress: () => null,
+    playsFilms: () => true,
     frameAddress: () => null,
   } satisfies Partial<Library>;
   return answers;

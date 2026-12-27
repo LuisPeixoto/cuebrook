@@ -128,7 +128,8 @@ if (translator) {
   );
 }
 
-// Subtitles over a video that the window plays, and over one that it does not.
+// Subtitles over a video that the window plays, and over one that it does not. An AppImage plays none, and has the light preview for all.
+const plays = !process.env.APPIMAGE_EXTRACT_AND_RUN;
 const films = join(base, "Filmes");
 mkdirSync(films);
 for (const name of ["address.mp4", "address.avi"]) copyFileSync(join(here, "fixtures", name), join(films, name));
@@ -145,7 +146,7 @@ const heard = open("transcribe", films);
 say(heard.good, `they were transcribed: ${heard.text.slice(0, 80)}`);
 const captioned = open("captions", films);
 say(
-  captioned.good && /drift=\d{1,3}ms/.test(captioned.text),
+  captioned.good && (plays ? /drift=\d{1,3}ms/ : /light light/).test(captioned.text),
   `subtitles over the video, in step with the sound: ${captioned.text}`,
 );
 const rendered = open("render", films);
@@ -153,7 +154,7 @@ const video = existsSync(join(base, "chosen"))
   ? readdirSync(join(base, "chosen")).filter((name) => name.endsWith(".mp4"))
   : [];
 say(
-  rendered.good && video.length === 1,
+  rendered.good && video.length === 1 && (plays ? /piece=\d/ : /piece=not-played/).test(rendered.text),
   `a finished video, and a piece of it watched before: ${rendered.text} ${video.join(", ")}`,
 );
 home = first;

@@ -1232,6 +1232,8 @@ export interface Library extends PluginLibrary {
   sampleAddress(turn: number): string | null;
   /** The address of the video, for the window to play. Null where there is no core. */
   filmAddress(media: string): string | null;
+  /** False where the window has nothing that plays a video, and only the light preview is left. */
+  playsFilms(): boolean;
   /** The address of a picture of the light preview. */
   frameAddress(media: string, at: number): string | null;
   listen(hear: (event: LibraryEvent) => void): () => void;
@@ -1239,7 +1241,7 @@ export interface Library extends PluginLibrary {
 
 declare global {
   interface Window {
-    /** Only on Linux: where the films are. */
+    /** Only on Linux: where the films are. Nothing in it is that this package does not play them. */
     cuebrookFilms?: string;
   }
 }
@@ -1470,6 +1472,7 @@ const core: Omit<Library, "listen"> = {
   renderSample: (ask, at) => invoke("render_sample", { ask, at: Math.round(at) }),
   sampleAddress: (turn) => `${played()}/sample/${turn}`,
   filmAddress: (media) => `${played()}/film/${media}`,
+  playsFilms: () => played() !== "",
   frameAddress: (media, at) => `${films}/frame/${media}/${Math.max(0, Math.round(at))}`,
 };
 

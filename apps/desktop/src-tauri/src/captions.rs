@@ -187,6 +187,10 @@ fn file_of(library: &Library, parts: &[&str]) -> Option<(PathBuf, &'static str)>
 /// What plays a video on Linux reads only addresses of the web, so there the films come by one of this computer, that only the window knows
 /// (docs/adr/0018-films-on-linux.md). When it does not start, the light preview is what is left.
 pub fn films_by_the_web<R: Runtime>() -> TauriPlugin<R> {
+    // An AppImage has the window inside, and not what plays a video, that has parts under the GPL. There, asking for a film stops the window for ever.
+    if std::env::var_os("APPIMAGE").is_some() || std::env::var_os("APPDIR").is_some() {
+        return tauri::plugin::Builder::new("films").js_init_script("window.cuebrookFilms = '';".to_owned()).build();
+    }
     let app = Arc::new(OnceLock::<AppHandle<R>>::new());
     let known = Arc::clone(&app);
     let films = Films::start(Arc::new(move |parts: &[&str]| {

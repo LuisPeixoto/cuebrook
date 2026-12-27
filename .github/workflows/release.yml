@@ -133,7 +133,7 @@ jobs:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
         run: |
           sudo apt-get install -y gnome-keyring dbus-x11
-          dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/install-check.mjs target/${{ matrix.target }}/release/bundle'
+          dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/install-check.mjs target/${{ matrix.target }}/release/bundle'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
