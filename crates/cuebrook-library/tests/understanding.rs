@@ -589,12 +589,15 @@ fn another_program_reads_and_starts_work_and_a_watched_folder_takes_what_is_new(
     assert_eq!(look(&WatchPlan { on: false, ..plan }), 0);
 }
 
-/// The files of a folder that have these letters in them. The `-shm` of SQLite has only numbers of pages, and Windows locks it while it is open.
+/// The files of a folder that have these letters in them. Windows does not let anyone read two that are locked while the library is open: the
+/// `-shm` of SQLite, that has only numbers of pages, and the lock itself, that is empty.
 fn with(dir: &std::path::Path, letters: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
         if entry.path().is_dir() {
             found.extend(with(&entry.path(), letters));
+        } else if entry.file_name() == "library.lock" {
+            assert_eq!(entry.metadata().unwrap().len(), 0);
         } else if entry.file_name().to_string_lossy().ends_with("-shm") {
         } else if std::fs::read(entry.path()).unwrap().windows(letters.len()).any(|part| part == letters.as_bytes()) {
             found.push(entry.path());
