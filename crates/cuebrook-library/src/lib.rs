@@ -70,7 +70,7 @@ pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
 pub use leave::{Keep, Parts, leave};
 pub use meaning::{IndexView, NearView, Nearness, Sense};
-pub use models::{Local, ModelView, Models, ModelsView};
+pub use models::{Found, Local, ModelView, Models, ModelsView};
 pub use plugins::{Extensions, PluginView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};

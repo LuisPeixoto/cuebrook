@@ -39,6 +39,7 @@ export const en: Messages = {
   },
   dates: { today: "Today, {time}", yesterday: "Yesterday, {time}" },
   counts: {
+    models: { one: "{count} model", other: "{count} models" },
     languages: { one: "{count} language", other: "{count} languages" },
     passages: { one: "{count} passage", other: "{count} passages" },
     terms: { one: "{count} term", other: "{count} terms" },
@@ -52,6 +53,12 @@ export const en: Messages = {
     faults: { one: "{count} fault found", other: "{count} faults found" },
   },
   welcome: {
+    foundTitle: "We found them in this computer already",
+    foundBody: "{models} in {folder}. Using this folder saves a download of {size}.",
+    useFound: "Use the models that were found",
+    haveFolder: "I already have the models in a folder",
+    chooseFolder: "Choose the folder of the models",
+    copying: "Copying and checking {name}",
     title: "We chose a model for this computer",
     description: "You can change it when you want. No account and no key are needed.",
     tagline: "Speech into text, text into any language. All on your computer.",
@@ -2587,6 +2594,7 @@ export const en: Messages = {
     "password-short": "The password needs at least 8 characters.",
     "project-busy": "A task or a recording of this project is still going. It closes when that ends.",
     "not-signed": "This copy cannot check updates. Download the new version in the page of the project.",
+    "no-models-there": "This folder has no models of the catalogue, or the ones that it has are here already.",
     "model-missing": "The chosen model is not installed.",
     "model-damaged": "The file of the model is damaged. Download it again.",
     "out-of-memory": "There was not enough memory. Try a smaller model.",

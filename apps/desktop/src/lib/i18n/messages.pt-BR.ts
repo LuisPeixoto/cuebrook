@@ -37,6 +37,7 @@ export const ptBR = {
   },
   dates: { today: "Hoje, {time}", yesterday: "Ontem, {time}" },
   counts: {
+    models: { one: "{count} modelo", other: "{count} modelos" },
     languages: { one: "{count} idioma", other: "{count} idiomas" },
     passages: { one: "{count} trecho", other: "{count} trechos" },
     terms: { one: "{count} termo", other: "{count} termos" },
@@ -50,6 +51,12 @@ export const ptBR = {
     faults: { one: "{count} falha encontrada", other: "{count} falhas encontradas" },
   },
   welcome: {
+    foundTitle: "Já encontramos neste computador",
+    foundBody: "{models} em {folder}. Usar esta pasta evita baixar {size}.",
+    useFound: "Usar os modelos encontrados",
+    haveFolder: "Já tenho os modelos em uma pasta",
+    chooseFolder: "Escolha a pasta com os modelos",
+    copying: "Copiando e conferindo {name}",
     title: "Escolhemos um modelo para este computador",
     description: "Você pode trocar quando quiser. Nenhuma conta ou chave é necessária.",
     tagline: "Fala em texto, texto em qualquer idioma. Tudo no seu computador.",
@@ -2592,6 +2599,7 @@ export const ptBR = {
     "password-short": "A senha precisa de pelo menos 8 caracteres.",
     "project-busy": "Ainda há uma tarefa ou gravação deste projeto em andamento. Ele fecha quando ela terminar.",
     "not-signed": "Esta cópia não consegue conferir atualizações. Baixe a versão nova na página do projeto.",
+    "no-models-there": "Nesta pasta não há modelos do catálogo, ou os que há já estão aqui.",
     "model-missing": "O modelo escolhido não está instalado.",
     "model-damaged": "O arquivo do modelo está danificado. Baixe-o de novo.",
     "out-of-memory": "Faltou memória. Tente um modelo menor.",

@@ -388,6 +388,10 @@ pub fn models(order: &Models) -> Done<()> {
                 Ok((one.state == State::Installed && one.arriving.is_none()).then(|| println!()))
             })
         }
+        Models::Bring { folder } => {
+            rack.bring_from(folder).map_err(fail)?.iter().for_each(|id| println!("{id}"));
+            Ok(())
+        }
         Models::Remove { id } => rack.remove(id).map_err(fail),
     }
 }

@@ -99,6 +99,8 @@ pub enum Models {
     List,
     /// Bring a model
     Get { id: String },
+    /// Bring the models that are in a folder, such as the one of the full installation
+    Bring { folder: PathBuf },
     /// Take a model away
     Remove { id: String },
 }

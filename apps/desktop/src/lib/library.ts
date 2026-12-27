@@ -944,6 +944,11 @@ export type LibraryEvent =
   | { kind: "drop"; problem: Problem | null };
 
 /** Everything the screens ask of the library. */
+export interface FoundModels {
+  folder: string;
+  models: string[];
+  size: number;
+}
 export interface Library extends PluginLibrary {
   state(): Promise<LibraryState>;
   restoreBackup(): Promise<void>;
@@ -994,6 +999,10 @@ export interface Library extends PluginLibrary {
   /** Whether the file is the one that was published. */
   verifyModel(id: string): Promise<boolean>;
   importModel(title: string): Promise<boolean>;
+  /** Models that are already in this computer. With a title, in the folder that the person chooses. */
+  findModels(title: string | null): Promise<FoundModels | null>;
+  /** Copies what was found. Says which ones. */
+  bringModels(): Promise<string[]>;
   setOffline(offline: boolean): Promise<void>;
   readHardware(): Promise<Hardware>;
   readAcceleration(): Promise<Acceleration>;
@@ -1273,6 +1282,8 @@ const core: Omit<Library, "listen"> = {
   removeModel: (id) => invoke("remove_model", { id }),
   verifyModel: (id) => invoke("verify_model", { id }),
   importModel: (title) => invoke("import_model", { title }),
+  findModels: (title) => invoke("find_models", { title }),
+  bringModels: () => invoke("bring_models"),
   setOffline: (offline) => invoke("set_offline", { offline }),
   readHardware: () => invoke("read_hardware"),
   readAcceleration: () => invoke("read_acceleration"),

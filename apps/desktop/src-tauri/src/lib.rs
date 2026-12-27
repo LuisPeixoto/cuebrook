@@ -59,6 +59,7 @@ pub fn run() {
         .manage(automation::Automation::default())
         .manage(updates::Restart::default())
         .manage(updates::Leaving::default())
+        .manage(speech::Near::default())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
         .manage(editor::Asked::default())
@@ -130,6 +131,8 @@ pub fn run() {
             speech::remove_model,
             speech::verify_model,
             speech::import_model,
+            speech::find_models,
+            speech::bring_models,
             speech::set_offline,
             speech::read_hardware,
             awake::keep_awake,

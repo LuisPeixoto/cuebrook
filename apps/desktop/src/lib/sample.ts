@@ -596,6 +596,9 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     removeModel: (key) => setModel(key, { arriving: null, state: "absent" }),
     verifyModel: async () => true,
     importModel: async () => true,
+    findModels: async (title) =>
+      empty || title ? null : { folder: "/Volumes/Cuebrook/cuebrook-models", models: ["whisper-medium"], size: 1.5e9 },
+    bringModels: async () => [],
     async setOffline(on) {
       offline = on;
       tell({ kind: "models" });

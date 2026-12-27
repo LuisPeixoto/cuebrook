@@ -29,6 +29,8 @@ pub enum Problem {
     DifferentFile,
     ToolsMissing,
     ModelMissing,
+    /// A folder that the user chose and has none of the models of the catalogue.
+    NoModelsThere,
     /// A file that the user chose and is not a model.
     NotAModel,
     /// Strict offline mode is on.

@@ -27,3 +27,14 @@ To take a version back, publish another one with a larger number. The app refuse
 
 `tools/pack-components.sh` makes the packages of the programs that are built. Put them beside the installers of the last version and make the list again with that same version: the app is the same, and the components are
 newer.
+
+## The full installation
+
+For computers without internet, `tools/full-package.mjs` makes a folder with the installer and the models already chosen: transcription, translation, speakers and review, some 6.7 GB. It is more than a release of GitHub takes in one
+file, so it is not published: who needs it makes it, and takes it in a disk.
+
+```bash
+node tools/full-package.mjs /Volumes/Disk/Cuebrook --installer Cuebrook_1.0.0_x64-setup.exe
+```
+
+The first run finds the folder `cuebrook-models` beside the app, in the downloads or in a disk that is plugged in. On a Mac the person points at it. Each file is checked with the same checksum of a download.

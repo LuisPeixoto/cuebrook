@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Acceleration, AccelerationView, Connection, Event, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
+    Acceleration, AccelerationView, Connection, Event, Found, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
     ModelsView, Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault,
     hardware,
 };
@@ -112,6 +112,46 @@ pub fn import_model<R: Runtime>(app: AppHandle<R>, models: Rack, title: String) 
     let chosen = app.dialog().file().set_title(title).add_filter("Whisper", &["bin"]).blocking_pick_file();
     let Some(path) = chosen.and_then(|path| path.into_path().ok()) else { return Ok(false) };
     models.import(&path).map(|_| true)
+}
+
+/// The folder that was found or chosen. The interface says to use it, and never which one it is.
+#[derive(Default)]
+pub struct Near(std::sync::Mutex<Option<PathBuf>>);
+
+/// Models that are already in this computer: near by themselves, or in the folder that the person chooses.
+#[tauri::command(async)]
+pub fn find_models<R: Runtime>(
+    app: AppHandle<R>,
+    models: Rack,
+    near: State<'_, Near>,
+    title: Option<String>,
+) -> Result<Option<Found>> {
+    let found = match title {
+        None => {
+            let program = std::env::current_exe().ok();
+            // Beside the app, and not inside it.
+            let depth = if cfg!(target_os = "macos") { 4 } else { 1 };
+            models.near(program.as_deref().and_then(|path| path.ancestors().nth(depth)))
+        }
+        Some(title) => {
+            let chosen = match crate::self_check::chosen_files() {
+                Some(files) => files.into_iter().next(),
+                None => {
+                    app.dialog().file().set_title(title).blocking_pick_folder().and_then(|path| path.into_path().ok())
+                }
+            };
+            let Some(folder) = chosen else { return Ok(None) };
+            Some(models.found_in(&folder).ok_or(Problem::NoModelsThere)?)
+        }
+    };
+    *near.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found.as_ref().map(|one| one.folder.clone());
+    Ok(found)
+}
+
+#[tauri::command(async)]
+pub fn bring_models(models: Rack, near: State<'_, Near>) -> Result<Vec<String>> {
+    let folder = near.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    models.bring_from(&folder.ok_or(Problem::ModelMissing)?)
 }
 
 #[tauri::command(async)]
