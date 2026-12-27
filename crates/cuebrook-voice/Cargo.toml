@@ -1,0 +1,21 @@
+[package]
+name = "cuebrook-voice"
+description = "Who speaks when, a voice without noise or music, and what else is heard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cuebrook-process.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

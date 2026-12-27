@@ -1036,6 +1036,7 @@ dependencies = [
  "cuebrook-providers",
  "cuebrook-storage",
  "cuebrook-subtitles",
+ "cuebrook-voice",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1120,6 +1121,16 @@ dependencies = [
  "icu_segmenter",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "cuebrook-voice"
+version = "0.2.0"
+dependencies = [
+ "cuebrook-process",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
