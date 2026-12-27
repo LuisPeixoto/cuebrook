@@ -23,7 +23,8 @@ if (!process.argv[2] || !existsSync(program) || !model) {
   process.exit(2);
 }
 const base = mkdtempSync(join(tmpdir(), "cuebrook-"));
-const [home, files] = [join(base, "home"), join(base, "Gravação de março")];
+const files = join(base, "Gravação de março");
+let home = join(base, "home");
 mkdirSync(join(home, "models"), { recursive: true });
 mkdirSync(files);
 copyFileSync(model, join(home, "models", "ggml-tiny.bin"));
@@ -126,6 +127,28 @@ if (translator) {
     `the text is in Portuguese: ${translated.text.slice(0, 200)}`,
   );
 }
+
+// Subtitles over a video that the window plays, and over one that it does not.
+const films = join(base, "Filmes");
+mkdirSync(films);
+for (const name of ["address.mp4", "address.avi"]) copyFileSync(join(here, "fixtures", name), join(films, name));
+const second = join(base, "second");
+mkdirSync(join(second, "models"), { recursive: true });
+copyFileSync(model, join(second, "models", "ggml-tiny.bin"));
+for (const name of ["settings.json", "acceleration.json"])
+  if (existsSync(join(home, name))) copyFileSync(join(home, name), join(second, name));
+const first = home;
+home = second;
+const came = open("import", films);
+say(came.good, `two videos came in: ${came.text}`);
+const heard = open("transcribe", films);
+say(heard.good, `they were transcribed: ${heard.text.slice(0, 80)}`);
+const captioned = open("captions", films);
+say(
+  captioned.good && /drift=\d{1,3}ms/.test(captioned.text),
+  `subtitles over the video, in step with the sound: ${captioned.text}`,
+);
+home = first;
 
 // The same recording by an outside service, that here is a server of this computer.
 const server = spawn(process.execPath, [
