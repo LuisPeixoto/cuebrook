@@ -1022,6 +1022,78 @@ export const examples: Example[] = [
     },
   ),
   e(
+    "SuggestionRow",
+    "Speech and subtitles",
+    190,
+    "One change that a review proposes.",
+    [
+      "Nothing changes before a person accepts. Each one is accepted or refused by itself.",
+      "What leaves is struck through, what enters is marked, and the reason is one sentence.",
+    ],
+    '<SuggestionRow start={ms} kind="Nome" parts={parts} reason="…" actions={buttons} />',
+    () => (
+      <U.Panel>
+        <U.SuggestionRow
+          start={at(879)}
+          kind="Nome"
+          selected
+          parts={[
+            { text: "The minister, " },
+            { text: "Elena Barga", after: "Elena Varga" },
+            { text: ", never answered." },
+          ]}
+          reason="Sugestão do glossário “Geopolítica geral”. O termo ouvido fica registrado."
+          actions={
+            <>
+              <U.Button>Rejeitar</U.Button>
+              <U.Button variant="strong">Aceitar</U.Button>
+            </>
+          }
+        />
+      </U.Panel>
+    ),
+  ),
+  e(
+    "MarkedRow",
+    "Speech and subtitles",
+    170,
+    "A passage with its names, and what kind of speech it is.",
+    ["The colour is of the kind of name, and the list beside the text says each one in words."],
+    '<MarkedRow label="Narração" tone="positive" parts={parts} />',
+    () => (
+      <U.Panel>
+        <U.MarkedRow
+          label="Narração"
+          tone="positive"
+          parts={[
+            { text: "A sessão da " },
+            { text: "Câmara Municipal", tone: 5, title: "Instituição" },
+            { text: " começou às nove." },
+          ]}
+        />
+      </U.Panel>
+    ),
+  ),
+  e(
+    "QuoteRow",
+    "Speech and subtitles",
+    150,
+    "Words of someone, exactly as they were said.",
+    ["The text is never written by a model: it is the one of the transcript."],
+    '<QuoteRow text="…" who="Tomás Reis" time={link} copyLabel="Copiar" onCopy={copy} />',
+    () => (
+      <U.Panel>
+        <U.QuoteRow
+          text="O rio não espera a cidade decidir."
+          who="Tomás Reis"
+          time={<a href="#at">00:14:32</a>}
+          copyLabel="Copiar"
+          onCopy={() => {}}
+        />
+      </U.Panel>
+    ),
+  ),
+  e(
     "ContextMenu",
     "Feedback",
     240,
