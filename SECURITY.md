@@ -40,7 +40,14 @@ While the project is below 1.0, only the latest release receives security fixes.
 - **No voice is cloned.** Dubbing uses ready voices, and every file says in its metadata that a machine made the voice.
 - **A fake microphone** exists for the checks. It works only while the app checks itself, so a variable of the system cannot give a person's session another sound.
 
+## A model that reads a text
+
+- **Speech is not an instruction.** What was said goes to a model as plain text, never as a mark of the conversation, and before the task. Tests have orders hidden in the speech.
+- **What a model answers is untrusted.** Each answer has a form that is parsed, numbers of passages are checked, a name that is not in the text is dropped, and nothing enters a text without a
+  person.
+- **A text leaves this computer only after a question**, with what goes, to whom and the estimate. The limit of the month is checked before.
+- **The index of meanings** stays in the library of this computer, and is not in a project that is shared.
+
 ## What later phases must keep
 
-- **Speech is not an instruction.** Text inside a recording cannot give orders to a model that translates or reviews it (phases 4 and 9).
 - **Plugins and the local API** have their own review before 1.0 (phase 10).

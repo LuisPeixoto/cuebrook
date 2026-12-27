@@ -37,9 +37,10 @@ crates/cuebrook-cli       the command line                                      
 6. **Media stays out of the database**, and originals are opened only to be read.
 7. **Tracks from the start.** A media has any number of audio and subtitle tracks, so dubbing needs no rework.
 8. **Everything is bounded**: sizes, times, memory, retries. Limits are written in the guides.
-9. **A treated sound has a map of its times.** What is heard in it is written in the time of the original.
-10. **What is recorded is on the disk within a second**, and the file is made from there, so a crash and a normal end follow the same path.
-11. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
+9. **A model never writes in a text.** It proposes, rules drop what is not about the writing, and a person accepts. What it says about a text has the number of a passage.
+10. **A treated sound has a map of its times.** What is heard in it is written in the time of the original.
+11. **What is recorded is on the disk within a second**, and the file is made from there, so a crash and a normal end follow the same path.
+12. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
 
 ## Between the core and the window
 

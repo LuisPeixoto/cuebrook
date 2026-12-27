@@ -32,6 +32,10 @@ no key, and takes a recording from import to the finished video without another 
 - **Who speaks**, found with no account, and a sound treatment that keeps every time right.
 - **Live**: a meeting written and translated as it happens, with captions over any other app. A crash loses at most a second.
 - **Dubbing** with ready voices, in the time of the original, always marked as synthetic. Nobody's voice is imitated.
+- **Review and analysis** by a model of your own computer: suggestions one by one, a summary with the moment of each sentence, chapters, quotes and minutes. A false
+  or offensive statement comes out with the same words.
+- **Names and offices**: a ready glossary of countries, officials and organisations, with date and source.
+- **A library that is searched by meaning**, also from one language to another.
 - **Projects** for seventeen formats of audio and video. The originals are never touched.
 
 [Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version),
@@ -48,7 +52,7 @@ These are pictures of the approved design, not of the running app.
 
 ## What it will do
 
-- **Understand** names, offices and terms of politics and journalism, and never change what was said.
+- **Grow** with plugins, a command line, a local API and encrypted projects.
 
 The [roadmap](docs/roadmap.md) says when each of the 59 screens and 534 requirements arrives, in ten phases.
 
@@ -87,6 +91,9 @@ npm run tauri dev
 | [Sound treatment](docs/guides/sound.md) | Noise, silence, volume, separation of voice and music, and times that stay right |
 | [Recording and live](docs/guides/live.md) | Recording, live text and translation, captions over other apps, permissions |
 | [Dubbing](docs/guides/dubbing.md) | Synthetic voices in the time of the original |
+| [Review and analysis](docs/guides/review-and-analysis.md) | Suggestions, summary, quotes, minutes, names and cross review |
+| [Glossaries](docs/guides/glossaries.md) | Terms, offices with date and source, and the ready one of geopolitics |
+| [Library](docs/guides/library.md) | Searching everything, by word and by meaning |
 | [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |

@@ -9,6 +9,13 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- Text review by a model of this computer: grammar, punctuation, misheard words and names, accepted one by one. What changes the meaning is never suggested.
+- Analysis: summary, titles, chapters, topics, quotes, questions and answers, minutes and notes, each one with its moment.
+- People and context: names, offices and terms underlined, and what each passage does.
+- A ready glossary of 951 countries, capitals, offices, organisations and terms, with categories, dates and sources. Offices ask to be checked again after 90 days.
+- Cross review of translations by a second and a third engine, words translated in more than one way, and idioms explained.
+- Search by meaning in the whole library, from one language to another, with saved searches and topics.
+- Paragraphs, and a verbatim text, in the exported files. Names that a project always expects.
 - Speakers found by themselves, also when they speak at once, with interruptions, roles and a list of passages in doubt. A project can know the same voices in other files.
 - Sound treatment in a copy: noise, reverberation, silence, volume, equaliser, speed, pitch, cuts, and voice apart from music. Texts and subtitles keep the times of the original.
 - Recording, and live transcription of the microphone and of the sound of the computer, with translation and captions over any other app. A crash loses at most a second.
@@ -59,6 +66,7 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Known limits
 
+- The review and the analysis were measured with short texts made for the tests. The offices of the ready glossary come from Wikidata and were not checked one by one.
 - Recording was tried with a file in the place of the microphone, and not yet with real devices on every system.
 - With four people or more, speakers can be joined. Saying how many there are helps.
 - Video cards were tried on two computers: a virtual Mac, where the card was right and slower, and a Mac with a Radeon, whose card wrote the wrong text and was refused.
