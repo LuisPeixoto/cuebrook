@@ -122,25 +122,47 @@ impl Library {
     }
 }
 
+impl Library {
+    /// Brings one file into a project with nobody looking: for the folder that is watched and for other programs.
+    pub fn bring_file(&self, project: ProjectId, path: &std::path::Path) -> Result<MediaId> {
+        let path = std::path::absolute(path)?;
+        let format = Format::from_file_name(&last(&path)).ok_or(Problem::NoSound)?;
+        let tools = self.tools.as_ref().ok_or(Problem::ToolsMissing)?;
+        let found = tools.examine(&path, format, &AtomicBool::new(false))?;
+        if !found.check.can_import() || found.probe.audio.is_empty() {
+            return Err(Problem::NoSound);
+        }
+        let file = entry(&path, &found, None)?;
+        let ids = self.change(|store, now| store.add_media(project, &[file], now))?;
+        self.journal.write(Note::Imported { files: 1 });
+        self.worker.wake();
+        ids.first().copied().ok_or(Problem::NotFound)
+    }
+}
+
+fn entry(path: &std::path::Path, found: &Examined, stream: Option<u32>) -> Result<NewMedia> {
+    // A path that is not Unicode cannot be written in the library. It exists on Linux, and it is said instead of guessed.
+    let text = path.to_str().ok_or_else(|| Problem::Unexpected("file: name is not Unicode".into()))?;
+    let stem = path.file_stem().map(|name| name.to_string_lossy()).unwrap_or_default();
+    let name = Name::new(&stem.chars().filter(|c| !c.is_control()).take(Name::MAX).collect::<String>());
+    Ok(NewMedia {
+        name: name.map_err(Problem::Refused)?,
+        path: text.to_owned(),
+        size: found.size,
+        modified: found.modified,
+        signature: found.signature.clone(),
+        format: found.format,
+        probe: found.probe.clone(),
+        stream,
+    })
+}
+
 impl Import {
     fn accepted(&self, pick: Pick) -> Result<NewMedia> {
         let path = self.paths.get(pick.file).ok_or(Problem::NotFound)?;
         let found =
             self.examined[pick.file].as_ref().filter(|found| found.check.can_import()).ok_or(Problem::NotFound)?;
-        // A path that is not Unicode cannot be written in the library. It exists on Linux, and it is said instead of guessed.
-        let text = path.to_str().ok_or_else(|| Problem::Unexpected("file: name is not Unicode".into()))?;
-        let stem = path.file_stem().map(|name| name.to_string_lossy()).unwrap_or_default();
-        let name = Name::new(&stem.chars().filter(|c| !c.is_control()).take(Name::MAX).collect::<String>());
-        Ok(NewMedia {
-            name: name.map_err(Problem::Refused)?,
-            path: text.to_owned(),
-            size: found.size,
-            modified: found.modified,
-            signature: found.signature.clone(),
-            format: found.format,
-            probe: found.probe.clone(),
-            stream: pick.stream,
-        })
+        entry(path, found, pick.stream)
     }
 }
 

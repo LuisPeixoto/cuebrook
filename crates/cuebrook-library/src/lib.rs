@@ -4,6 +4,7 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod automation;
 mod captions;
 mod cross;
 mod dub;
@@ -46,6 +47,7 @@ use cuebrook_storage::Store;
 use serde::Serialize;
 
 pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proof, Trial};
+pub use automation::{Usual, WatchPlan, Watched};
 pub use captions::{CaptionState, CaptionView, Solution, StyleView, WarningView};
 pub use cross::{CrossAsk, CrossView, Looked};
 pub use cuebrook_audio::{Device, From as SoundFrom, Wanted, devices, pretend_with};

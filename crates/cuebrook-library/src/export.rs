@@ -29,6 +29,11 @@ pub enum FileFormat {
 }
 
 impl FileFormat {
+    /// It can be read as a text, and is not a file of another program.
+    pub fn is_text(self) -> bool {
+        !matches!(self, Self::Docx | Self::Pdf | Self::Xlsx)
+    }
+
     pub fn extension(self) -> &'static str {
         match self {
             Self::Docx => "docx",

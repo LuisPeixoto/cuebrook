@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+cuebrook-api.workspace = true
 cuebrook-audio.workspace = true
 cuebrook-core.workspace = true
 cuebrook-documents.workspace = true
