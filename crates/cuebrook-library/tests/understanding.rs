@@ -294,6 +294,12 @@ fn a_review_only_suggests_and_what_a_person_decides_can_be_undone() {
     assert!(!open.iter().any(|(fix, before)| *fix != Fix::Punctuation && before == "i found a paper"), "{open:?}");
     assert!(open.contains(&(Fix::Grammar, "we was there twice".into())), "{open:?}");
 
+    let shown = here.library.review_view(here.source).unwrap().suggestions;
+    let grammar =
+        shown.iter().find(|one| one.suggestion.fix == Fix::Grammar && one.suggestion.before.starts_with("we")).unwrap();
+    let parts: Vec<_> = grammar.parts.iter().map(|cut| (cut.text.as_str(), cut.after.as_deref())).collect();
+    assert_eq!(parts, [("we ", None), ("was", Some("were")), (" there twice", None)]);
+
     let ids = |fix: Fix| -> Vec<_> {
         let view = here.library.review_view(here.source).unwrap();
         view.suggestions.iter().filter(|one| one.suggestion.fix == fix).map(|one| one.suggestion.id).collect()

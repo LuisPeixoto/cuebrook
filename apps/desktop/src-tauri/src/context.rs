@@ -2,7 +2,7 @@
 
 use cuebrook_core::context::Uneven;
 use cuebrook_core::review::Verdict;
-use cuebrook_core::{GlossaryId, LayerId, MediaId, ProjectId, SuggestionId, TaskId};
+use cuebrook_core::{GlossaryId, LayerId, MediaId, Name, ProjectId, SuggestionId, TaskId};
 use cuebrook_library::{
     AnalysisView, ContextView, CrossAsk, CrossView, IdiomView, IndexView, NearView, ReadyView, Result, ReviewAsk,
     ReviewView, StudyAsk,
@@ -34,6 +34,12 @@ pub fn study_text(shelf: Desk, layer: LayerId, ask: StudyAsk) -> Result<TaskId> 
 #[tauri::command(async)]
 pub fn read_analysis(shelf: Desk, media: MediaId) -> Result<Option<AnalysisView>> {
     shelf.get()?.analysis_view(media)
+}
+
+#[tauri::command(async)]
+pub fn rename_media(shelf: Desk, media: MediaId, name: &str) -> Result<()> {
+    let name = Name::new(name).map_err(cuebrook_library::Problem::Refused)?;
+    shelf.get()?.change(|store, _| store.rename_media(media, &name))
 }
 
 #[tauri::command(async)]

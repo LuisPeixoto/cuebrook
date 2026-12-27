@@ -46,6 +46,30 @@ pub struct SuggestionView {
     pub suggestion: Suggestion,
     pub from: u64,
     pub to: u64,
+    /// The passage cut where it would change. The interface counts letters in another way, so it gets the pieces.
+    pub parts: Vec<Cut>,
+}
+
+/// A piece of a passage, and what would enter in its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Cut {
+    pub text: String,
+    pub after: Option<String>,
+}
+
+fn parts(one: &Suggestion) -> Vec<Cut> {
+    let (mut out, mut at) = (Vec::new(), 0);
+    for piece in &one.pieces {
+        let (Some(before), Some(text)) = (one.before.get(at..piece.from), one.before.get(piece.from..piece.to)) else {
+            continue;
+        };
+        out.push(Cut { text: before.to_owned(), after: None });
+        out.push(Cut { text: text.to_owned(), after: Some(piece.text.clone()) });
+        at = piece.to;
+    }
+    out.push(Cut { text: one.before[at..].to_owned(), after: None });
+    out.retain(|cut| !cut.text.is_empty() || cut.after.is_some());
+    out
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -378,6 +402,7 @@ impl Library {
                 suggestion: one.clone(),
                 from: segment.from,
                 to: segment.to,
+                parts: parts(one),
             }));
         }
         Ok(view)

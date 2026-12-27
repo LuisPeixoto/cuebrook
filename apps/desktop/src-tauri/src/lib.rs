@@ -172,6 +172,7 @@ pub fn run() {
             context::judge_suggestions,
             context::study_text,
             context::read_analysis,
+            context::rename_media,
             context::read_context,
             context::use_name,
             context::keep_name,
