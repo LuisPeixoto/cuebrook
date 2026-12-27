@@ -36,7 +36,7 @@ pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proo
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
-pub use editor::{Difference, Match, Place};
+pub use editor::{Difference, Match, Named, Place};
 pub use export::{Batch, Export, FileFormat};
 pub use hardware::{Hardware, hardware};
 pub use health::Health;

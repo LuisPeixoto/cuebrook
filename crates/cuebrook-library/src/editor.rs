@@ -5,9 +5,10 @@ use std::sync::atomic::AtomicBool;
 
 use cuebrook_audio::Source;
 use cuebrook_core::edit::realign;
-use cuebrook_core::find::{Piece, Query, pieces, replace_all};
+use cuebrook_core::find::{Piece, Query, find_all, pieces, replace_all};
 use cuebrook_core::{
-    LayerId, MediaId, Origin, ProjectId, Role, Segment, SegmentId, Speaker, SpeakerId, TaskId, Word, base_language,
+    LayerId, MediaId, Origin, ProjectId, Role, Segment, SegmentId, Shelf, Speaker, SpeakerId, TaskId, Word,
+    base_language,
 };
 use cuebrook_engine::{Heard, Request};
 use cuebrook_storage::{Edit, Found, NewTask, Task, TaskKind};
@@ -24,6 +25,17 @@ pub struct Match {
     #[serde(flatten)]
     pub found: Found,
     pub pieces: Vec<Piece>,
+}
+
+/// A file, for who searches by its name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Named {
+    pub media: MediaId,
+    pub name: String,
+    pub project: ProjectId,
+    pub project_name: String,
+    pub duration: Option<Millis>,
 }
 
 /// Where to look.
@@ -224,6 +236,31 @@ impl Library {
                     if out.len() == MOST {
                         return Ok(out);
                     }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The files that have these letters in their name, in the projects that are open to work.
+    pub fn named(&self, text: &str) -> Result<Vec<Named>> {
+        let query = Query { text: text.to_owned(), case: false, whole: false, similar: false };
+        let store = self.store();
+        let mut out = Vec::new();
+        for summary in store.projects()? {
+            let project = summary.project;
+            if project.shelf != Shelf::Active {
+                continue;
+            }
+            for media in store.media(project.id)?.into_iter().map(|entry| entry.media) {
+                if !find_all(media.name.as_str(), &query).is_empty() {
+                    out.push(Named {
+                        media: media.id,
+                        name: media.name.into(),
+                        project: project.id,
+                        project_name: project.name.as_str().to_owned(),
+                        duration: media.probe.duration,
+                    });
                 }
             }
         }

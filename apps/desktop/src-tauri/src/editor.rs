@@ -7,7 +7,8 @@ use cuebrook_audio::{Player, Spot};
 use cuebrook_core::find::Query;
 use cuebrook_core::{LayerId, MediaId, ProjectId, SegmentId, Speaker, SpeakerId, TaskId};
 use cuebrook_library::{
-    Arrived, BackupPlan, BackupView, Batch, Contents, Difference, Library, Match, Note, Options, Place, Problem, Sizes,
+    Arrived, BackupPlan, BackupView, Batch, Contents, Difference, Library, Match, Named, Note, Options, Place, Problem,
+    Sizes,
 };
 use cuebrook_storage::Edit;
 use serde::Serialize;
@@ -103,6 +104,11 @@ pub fn merge_speakers(shelf: Desk, media: MediaId, from: SpeakerId, into: Speake
 #[tauri::command(async)]
 pub fn find_text(shelf: Desk, place: Place, query: Query) -> Result<Vec<Match>> {
     shelf.get()?.find(place, &query)
+}
+
+#[tauri::command(async)]
+pub fn find_files(shelf: Desk, text: &str) -> Result<Vec<Named>> {
+    shelf.get()?.named(text)
 }
 
 #[tauri::command(async)]

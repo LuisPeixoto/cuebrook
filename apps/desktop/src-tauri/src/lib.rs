@@ -136,6 +136,7 @@ pub fn run() {
             editor::save_speaker,
             editor::merge_speakers,
             editor::find_text,
+            editor::find_files,
             editor::replace_text,
             editor::read_edits,
             editor::read_differences,
