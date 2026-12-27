@@ -533,7 +533,7 @@ mod tests {
         let place = |picture: &Picture| {
             let wide = picture.width as usize;
             let found =
-                picture.pixels.as_chunks::<4>().0.iter().position(|point| point[..3] == [0xF4, 0x43, 0x2C]).unwrap();
+                picture.pixels.as_chunks::<4>().0.iter().position(|point| point[..3] == [0xF2, 0x45, 0x2D]).unwrap();
             found % wide
         };
         let first = place(&drawer.draw(&cue, &style, 1_100, 1920, 1080).unwrap());

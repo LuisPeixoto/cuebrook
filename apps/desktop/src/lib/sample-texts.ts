@@ -5,7 +5,12 @@ import type {
   Edit,
   Match,
   Query,
+  Drawn,
+  Rules,
   Speaker,
+  Style,
+  StyleView,
+  Warning,
   Where,
   Choices,
   Glossary,
@@ -20,6 +25,8 @@ import type {
   Term,
   TextLine,
 } from "./library.ts";
+import { readingSpeed } from "@cuebrook/ui";
+import { captionColors } from "./caption-colors.ts";
 import { sampleMedia, sampleProject, sampleText } from "./sample-ids.ts";
 
 const HOUR = 3_600_000;
@@ -252,6 +259,125 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       ];
   const choices = new Map<string, Choices>();
   if (!empty) choices.set(sampleProject, { notes: "Pedir à Lúcia a lista dos moradores de 1987." });
+  const plainStyle: Style = {
+    font: "Archivo",
+    size: 44,
+    bold: true,
+    italic: false,
+    side: "center",
+    color: captionColors.colors[0].value,
+    opacity: 100,
+    outline: 0,
+    outlineColor: captionColors.grounds[1].value,
+    shadow: 0,
+    background: captionColors.grounds[0].value,
+    backgroundOpacity: 78,
+    spacing: 0,
+    lineHeight: 1.35,
+    spot: "bottom",
+    margin: 6,
+    sides: 10,
+    mode: "sentence",
+    highlight: captionColors.lights[0].value,
+    animation: "none",
+    entrance: 120,
+    bySpeaker: false,
+  };
+  const ready: StyleView[] = [
+    { id: "documentary", name: "", style: plainStyle },
+    {
+      id: "cinema",
+      name: "",
+      style: { ...plainStyle, background: null, color: captionColors.colors[1].value, shadow: 60 },
+    },
+    { id: "outline", name: "", style: { ...plainStyle, background: null, outline: 4, size: 48 } },
+    { id: "highlight", name: "", style: { ...plainStyle, background: null, outline: 3, size: 56, mode: "highlight" } },
+    {
+      id: "speakers",
+      name: "",
+      style: {
+        ...plainStyle,
+        background: captionColors.grounds[2].value,
+        color: captionColors.colors[2].value,
+        bySpeaker: true,
+      },
+    },
+  ];
+  let ownStyles: StyleView[] = empty
+    ? []
+    : [{ id: "rio", name: "Rio, trailer", style: { ...plainStyle, background: captionColors.grounds[3].value } }];
+  let style = plainStyle;
+  let rules: Rules = {
+    line: 42,
+    lines: 2,
+    speed: 17,
+    shortest: 1000,
+    longest: 7000,
+    gap: 80,
+    split: true,
+    meaning: true,
+    pauses: true,
+    overlaps: true,
+  };
+  let accepted: string[] = [];
+  const captionsOf = (text: Layer) => `captions ${text.id}`;
+  const cueWarnings = (cues: Segment[]): Warning[] =>
+    cues
+      .flatMap((cue): Warning[] => {
+        const fast = readingSpeed(cue.text, cue.to - cue.from);
+        const long = Math.max(...cue.text.split("\n").map((line) => line.length));
+        return [
+          ...(fast > rules.speed + 1 ? [{ id: cue.id, fault: "fast" as const, value: fast, simple: true }] : []),
+          ...(long > rules.line ? [{ id: cue.id, fault: "line" as const, value: long, simple: true }] : []),
+        ];
+      })
+      .filter((one) => !accepted.includes(`${one.id} ${one.fault}`));
+  /** Cuts at the middle, that is enough to build the screens. The core does it by meaning. */
+  const makeCues = (text: Layer) =>
+    (texts.get(text.id) ?? []).map((one, at) => {
+      // One of them is long and leaves too soon, so the check has something to say.
+      if (at === 4) return { ...one, id: id(), source: one.id, reviewed: false, locked: false, to: one.from + 2_600 };
+      const list = one.text.split(" ");
+      const half = Math.ceil(list.length / 2);
+      const lines = one.text.length > 38 ? `${list.slice(0, half).join(" ")}\n${list.slice(half).join(" ")}` : one.text;
+      return { ...one, id: id(), text: lines, source: one.id, reviewed: false, locked: false, to: one.to - 60 };
+    });
+  /** A drawing by the page, so the screens can be looked at without the core. */
+  const paint = (text: string, look: Style, width: number, height: number): Drawn | null => {
+    if (!text.trim()) return null;
+    const canvas = document.createElement("canvas");
+    const pen = canvas.getContext("2d")!;
+    const size = (look.size * Math.min(width, height)) / 1080;
+    const font = `${look.italic ? "italic " : ""}${look.bold ? 700 : 400} ${size}px ${look.font}, sans-serif`;
+    pen.font = font;
+    const lines = text.split("\n");
+    const line = size * look.lineHeight;
+    const pad = size * 0.4;
+    canvas.width = Math.ceil(Math.max(...lines.map((one) => pen.measureText(one).width)) + pad * 2);
+    canvas.height = Math.ceil(line * lines.length + pad);
+    if (look.background) {
+      pen.globalAlpha = look.backgroundOpacity / 100;
+      pen.fillStyle = look.background;
+      pen.fillRect(0, 0, canvas.width, canvas.height);
+      pen.globalAlpha = 1;
+    }
+    pen.font = font;
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    lines.forEach((one, at) => {
+      const y = pad / 2 + line * (at + 0.5);
+      if (look.outline) {
+        pen.strokeStyle = look.outlineColor;
+        pen.lineWidth = (look.outline * 2 * Math.min(width, height)) / 1080;
+        pen.strokeText(one, canvas.width / 2, y);
+      }
+      pen.fillStyle = look.color;
+      pen.fillText(one, canvas.width / 2, y);
+    });
+    const edge = (height * look.margin) / 100;
+    const y = { top: edge, middle: (height - canvas.height) / 2, bottom: height - edge - canvas.height }[look.spot];
+    return { x: (width - canvas.width) / 2, y, width: canvas.width, height: canvas.height, image: canvas.toDataURL() };
+  };
   let last: { media: string; at: number } | null = null;
   let playing: ReturnType<typeof setInterval> | undefined;
   let backups: Backups = {
@@ -653,6 +779,92 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     async restoreFromBackup() {
       return changed(undefined);
     },
+    async makeCaptions(key) {
+      const text = layers.find((one) => one.id === key)!;
+      const name = captionsOf(text);
+      if (!texts.has(name)) {
+        texts.set(name, makeCues(text));
+        layers.push({ ...text, id: name, kind: "subtitles", source: text.id, engine: "", state: null });
+      }
+      return changed(name);
+    },
+    captionStates: async (key) =>
+      layers
+        .filter((one) => one.media === key && one.kind !== "subtitles" && one.chosen && texts.get(one.id)?.length)
+        .map((one) => {
+          const cues = texts.get(captionsOf(one));
+          return {
+            text: one.id,
+            layer: cues ? captionsOf(one) : null,
+            language: one.language,
+            cues: cues?.length ?? 0,
+            warnings: cueWarnings(cues ?? []).length,
+          };
+        }),
+    async readCaptions(key) {
+      const one = layers.find((item) => item.id === key);
+      const file = one && media(one.media);
+      if (!one || !file) return missing();
+      const { back, forth } = book(key);
+      const cues = texts.get(key)!;
+      return {
+        layer: one,
+        text: layers.find((item) => item.id === one.source)!,
+        rules,
+        style,
+        cues,
+        warnings: cueWarnings(cues),
+        behind: 0,
+        mediaName: file.name,
+        duration: file.probe.duration ?? 0,
+        undo: back.length,
+        redo: forth.length,
+      };
+    },
+    followText: async () => 0,
+    keepCaptions: async () => {},
+    async setRules(key, next) {
+      rules = next;
+      tell({ kind: "text", layer: key });
+    },
+    async fixCaptions(key, only) {
+      const cues = texts.get(key)!;
+      const found = cueWarnings(cues).filter(
+        (one) => !only.length || only.some(([cue, fault]) => cue === one.id && fault === one.fault),
+      );
+      accepted = [...accepted, ...found.map((one) => `${one.id} ${one.fault}`)];
+      tell({ kind: "text", layer: key });
+      return found.length;
+    },
+    async readSolution(key, cue) {
+      const one = texts.get(key)!.find((item) => item.id === cue);
+      return one ? { from: one.from, to: one.to + 700, text: one.text, speed: 15 } : null;
+    },
+    async acceptCaption(key, cue, fault) {
+      accepted = [...accepted, `${cue} ${fault}`];
+      tell({ kind: "text", layer: key });
+    },
+    async setStyle(key, next) {
+      style = next;
+      tell({ kind: "text", layer: key });
+    },
+    readStyles: async () => ({ ready, own: ownStyles }),
+    async saveStyle(key, name, next) {
+      ownStyles = [...ownStyles.filter((one) => one.id !== key), { id: key, name, style: next }];
+      return changed(undefined);
+    },
+    async removeStyle(key) {
+      ownStyles = ownStyles.filter((one) => one.id !== key);
+      return changed(undefined);
+    },
+    readFonts: async () => ["Archivo", "Arial", "Georgia", "Helvetica"],
+    async drawCaption(key, _beside, look, at, width, height) {
+      const cue = texts.get(key)?.findLast((one) => one.from <= at);
+      return cue && cue.to > at ? paint(cue.text, look ?? style, width, height) : null;
+    },
+    drawSample: async (text, _language, look, _at, width, height) => paint(text, look, width, height),
+    filmAddress: () => null,
+    frameAddress: () => null,
   } satisfies Partial<Library>;
   return answers;
 }

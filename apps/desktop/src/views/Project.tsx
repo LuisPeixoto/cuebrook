@@ -9,6 +9,7 @@ import {
   PageHeader,
   Panel,
   Picture,
+  Progress,
   RadioCards,
   TextArea,
   Waveform,
@@ -222,6 +223,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
         </div>
         <div className="stack">
           <Sound media={selected} />
+          <Progresses media={selected} />
           <Notes project={id} />
           <Panel title={t.originals}>
             <p className="quiet text-small">{t.originalsBody}</p>
@@ -247,6 +249,40 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
       )}
       <Ready />
     </>
+  );
+}
+
+/** How much of each language of the selected file was reviewed. */
+function Progresses({ media }: { media: Media }) {
+  const t = useText();
+  const words = useWords();
+  const layers = useRead(
+    (library) => library.readLayers(media.id),
+    `layers ${media.id}`,
+    "library",
+    "text",
+    "tasks",
+  ).value;
+  const shown = layers?.filter((one) => one.chosen && one.kind !== "subtitles" && one.segments > 0) ?? [];
+  if (!shown.length) return null;
+  return (
+    <Panel title={t.languages.progress}>
+      {shown.map((one) => (
+        <a
+          key={one.id}
+          className="plain-link"
+          href={hrefOf({ page: "media", media: media.id, step: "languages" })}
+          aria-label={words.language(one.language)}
+        >
+          <Progress
+            size="sm"
+            label={words.language(one.language)}
+            value={(one.reviewed * 100) / one.segments}
+            detail={`${words.number(Math.floor((one.reviewed * 100) / one.segments))}%`}
+          />
+        </a>
+      ))}
+    </Panel>
   );
 }
 

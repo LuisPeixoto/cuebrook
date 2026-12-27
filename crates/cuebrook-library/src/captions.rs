@@ -1,6 +1,7 @@
 //! Subtitles in the library: made from a text, kept in step with it, checked, and drawn.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use cuebrook_core::{Layer, LayerId, LayerKind, MediaId, Origin, Segment, SegmentId, SpeakerId};
 use cuebrook_draw::{Drawer, Picture};
@@ -190,53 +191,59 @@ fn follow(
     (out, into, left)
 }
 
-impl Library {
-    /// The layer of subtitles of a text, when there is one.
-    fn captions_of(store: &Store, text: &Layer) -> Result<Option<Layer>> {
-        let layers = store.layers(text.media)?;
-        Ok(layers.into_iter().find(|one| one.kind == LayerKind::Subtitles && one.source == Some(text.id)))
-    }
+/// The layer of subtitles of a text, when there is one.
+fn captions_of(store: &Store, text: &Layer) -> Result<Option<Layer>> {
+    let layers = store.layers(text.media)?;
+    Ok(layers.into_iter().find(|one| one.kind == LayerKind::Subtitles && one.source == Some(text.id)))
+}
 
+/// Makes the subtitles of a text, or says which ones it already has.
+pub(crate) fn make(held: &Mutex<Store>, text: LayerId, style: Option<&Style>) -> Result<LayerId> {
+    let mut store = lock(held);
+    let of = store.layer(text)?;
+    if of.kind == LayerKind::Subtitles {
+        return Ok(text);
+    }
+    if let Some(layer) = captions_of(&store, &of)? {
+        return Ok(layer.id);
+    }
+    if of.kind == LayerKind::Transcript {
+        store.begin_text(text)?;
+    }
+    let passages = store.segments(text)?;
+    if passages.is_empty() {
+        return Err(Problem::NoText);
+    }
+    let options = Options {
+        rules: Rules::of(&of.language),
+        style: style.map(Style::safe).unwrap_or_default(),
+        made: marks(&passages),
+        as_is: of.engine.is_empty() && passages.iter().all(|one| one.origin == Origin::Imported),
+        ..Options::default()
+    };
+    let new = NewLayer {
+        media: of.media,
+        kind: LayerKind::Subtitles,
+        language: of.language.clone(),
+        source: Some(text),
+        name: String::new(),
+        engine: String::new(),
+    };
+    // Cutting a long text takes a moment, and the library is not held meanwhile.
+    drop(store);
+    let cues = fresh(&passages, &options, &of.language);
+    let mut store = lock(held);
+    let layer = store.add_layer(&new, now())?;
+    store.add_segments(layer, &cues)?;
+    keep(&mut store, layer, &options)?;
+    drop(store);
+    Ok(layer)
+}
+
+impl Library {
     /// Makes the subtitles of a text, or says which ones it already has.
     pub fn make_captions(&self, text: LayerId, style: Option<&Style>) -> Result<LayerId> {
-        let mut store = self.store();
-        let of = store.layer(text)?;
-        if of.kind == LayerKind::Subtitles {
-            return Ok(text);
-        }
-        if let Some(layer) = Self::captions_of(&store, &of)? {
-            return Ok(layer.id);
-        }
-        if of.kind == LayerKind::Transcript {
-            store.begin_text(text)?;
-        }
-        let passages = store.segments(text)?;
-        if passages.is_empty() {
-            return Err(Problem::NoText);
-        }
-        let options = Options {
-            rules: Rules::of(&of.language),
-            style: style.map(Style::safe).unwrap_or_default(),
-            made: marks(&passages),
-            as_is: of.engine.is_empty() && passages.iter().all(|one| one.origin == Origin::Imported),
-            ..Options::default()
-        };
-        let new = NewLayer {
-            media: of.media,
-            kind: LayerKind::Subtitles,
-            language: of.language.clone(),
-            source: Some(text),
-            name: String::new(),
-            engine: String::new(),
-        };
-        // Cutting a long text takes a moment, and the library is not held meanwhile.
-        drop(store);
-        let cues = fresh(&passages, &options, &of.language);
-        let mut store = self.store();
-        let layer = store.add_layer(&new, now())?;
-        store.add_segments(layer, &cues)?;
-        keep(&mut store, layer, &options)?;
-        drop(store);
+        let layer = make(&self.store, text, style)?;
         (self.tell)(Event::Library);
         Ok(layer)
     }
@@ -246,7 +253,7 @@ impl Library {
         let store = self.store();
         let mut out = Vec::new();
         for text in store.layers(media)?.into_iter().filter(|one| one.kind != LayerKind::Subtitles && one.chosen) {
-            let layer = Self::captions_of(&store, &text)?;
+            let layer = captions_of(&store, &text)?;
             let (cues, warnings) = match &layer {
                 Some(layer) => {
                     let (cues, options) = (store.segments(layer.id)?, options(&store, layer)?);
@@ -498,7 +505,7 @@ impl Library {
     pub(crate) fn style_for(&self, id: LayerId) -> Result<Style> {
         let store = self.store();
         let layer = store.layer(id)?;
-        let of = if layer.kind == LayerKind::Subtitles { Some(layer) } else { Self::captions_of(&store, &layer)? };
+        let of = if layer.kind == LayerKind::Subtitles { Some(layer) } else { captions_of(&store, &layer)? };
         of.map_or_else(|| Ok(Style::default()), |of| Ok(options(&store, &of)?.style))
     }
 
@@ -514,7 +521,7 @@ impl Library {
             Some(beside) => {
                 let text = store.layer(beside)?;
                 // Its own subtitles when it has them, because their lines are already good.
-                let from = Self::captions_of(&store, &text)?.map_or(beside, |one| one.id);
+                let from = captions_of(&store, &text)?.map_or(beside, |one| one.id);
                 (store.segments(from)?, text.language)
             }
             None => (Vec::new(), String::new()),

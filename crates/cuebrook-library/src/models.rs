@@ -355,8 +355,14 @@ mod tests {
         let models = Models::new(&folder, Arc::new(Journal::open(dir.path(), "test")), |_| {});
         assert_eq!(models.file("own.bin"), Ok(folder.join("own.bin")));
         let models = Arc::new(models);
-        let options =
-            Options { model: "own.bin".into(), service: None, language: None, prompt: String::new(), beam: 5 };
+        let options = Options {
+            model: "own.bin".into(),
+            service: None,
+            language: None,
+            prompt: String::new(),
+            beam: 5,
+            captions: None,
+        };
         let own = folder.join("own.bin");
         let journal = Arc::new(Journal::open(dir.path(), "test"));
         let acceleration = Arc::new(Acceleration::new(dir.path(), None, PathBuf::new(), PathBuf::new(), journal));

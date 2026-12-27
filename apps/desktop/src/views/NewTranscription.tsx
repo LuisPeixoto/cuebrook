@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { LowMemory } from "../dialogs/ModelDialogs.tsx";
+import { useSettings } from "../lib/desk-settings.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { LibraryView, Media, ModelsView, Provider } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
@@ -82,6 +83,10 @@ function Form(props: {
   const [asked, setAsked] = useState(false);
   const [picker, setPicker] = useState(props.providers[0]?.id ?? "");
   const [then, setThen] = useState<string[]>([]);
+  const [captions, setCaptions] = useState(false);
+  const { settings } = useSettings();
+  const looks = useRead((library) => library.readStyles(), "styles", "library").value;
+  const styles = looks && [...looks.ready, ...looks.own];
   const translator = all.find((one) => one.id === props.models.suggestedTranslator);
   const [busy, setBusy] = useState(false);
 
@@ -132,6 +137,7 @@ function Form(props: {
       language: language || null,
       prompt: prompt.trim(),
       beam,
+      captions: captions ? (styles?.find((one) => one.id === settings.captionStyle) ?? styles?.[0])?.style : null,
     };
     const tasks = await run(async () => {
       const ids = await library.transcribe(
@@ -280,6 +286,7 @@ function Form(props: {
             />
           </Panel>
           <Panel title={t.then}>
+            <Checkbox label={text.steps.captions} hint={t.captionsHint} checked={captions} onChange={setCaptions} />
             {translator?.state === "installed" ? (
               <>
                 <div className="languages" role="group" aria-label={t.then}>

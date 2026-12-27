@@ -275,7 +275,7 @@ mod tests {
         let ready = Style::ready();
         let lit = styled(std::slice::from_ref(&cue), SubtitleFormat::Ass, &ready[3].1);
         assert_eq!(lit.matches("Dialogue:").count(), 3, "one for each word: {lit}");
-        assert!(lit.contains("Então\\Na {\\1c&H002C43F4&}água{\\1c&H00FFFFFF&}"), "{lit}");
+        assert!(lit.contains("Então\\Na {\\1c&H002D45F2&}água{\\1c&H00FFFFFF&}"), "{lit}");
         let speaker = styled(std::slice::from_ref(&cue), SubtitleFormat::Ass, &ready[4].1);
         assert!(speaker.contains("Style: Speaker2,Archivo,") && speaker.contains(",Speaker2,Tomás,"), "{speaker}");
     }

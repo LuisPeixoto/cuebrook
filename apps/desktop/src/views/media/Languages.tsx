@@ -37,10 +37,11 @@ export function Languages({ media }: { media: string }) {
     "text",
     "passage",
   );
+  const captions = useRead((library) => library.captionStates(media), `captions ${media}`, "library", "text").value;
   const [exporting, setExporting] = useState<LayerView | null>(null);
   if (!layers) return <Reading problem={problem} />;
   const original = layers.find((one) => one.kind === "transcript" && one.chosen);
-  const shown = layers.filter((one) => one.chosen);
+  const shown = layers.filter((one) => one.chosen && one.kind !== "subtitles");
   const nameOf = (one: LayerView) =>
     one === original
       ? fill(t.original, {
@@ -63,15 +64,15 @@ export function Languages({ media }: { media: string }) {
       <div className="table-box">
         <DataTable
           caption={text.steps.languages}
-          minWidth={700}
+          minWidth={820}
           rows={shown}
           rowKey={(one) => one.id}
           columns={[
-            { id: "language", label: text.translation.language, width: 28, render: nameOf },
+            { id: "language", label: text.translation.language, width: 22, render: nameOf },
             {
               id: "reviewed",
               label: t.reviewed,
-              width: 26,
+              width: 20,
               render: (one) => {
                 const percent = one.segments ? Math.floor((one.reviewed / one.segments) * 100) : 0;
                 return <Progress size="sm" hideLabel label={nameOf(one)} value={percent} hint={`${percent}%`} />;
@@ -80,14 +81,32 @@ export function Languages({ media }: { media: string }) {
             {
               id: "outdated",
               label: t.outdated,
-              width: 14,
+              width: 12,
               align: "end",
               render: (one) => (one.source ? words.number(one.outdated) : ""),
             },
             {
+              id: "captions",
+              label: text.steps.captions,
+              width: 18,
+              render: (one) => {
+                const state = captions?.find((item) => item.text === one.id);
+                if (!state) return "";
+                return (
+                  <a href={hrefOf({ page: "media", media, step: "captions" }, { language: one.language })}>
+                    {!state.layer
+                      ? t.makeCaptions
+                      : state.warnings
+                        ? words.count(state.warnings, text.check.warnings)
+                        : text.captions.noWarnings}
+                  </a>
+                );
+              },
+            },
+            {
               id: "state",
               label: text.tasks.state,
-              width: 20,
+              width: 16,
               render: (one) => <Chip tone={tones[languageState(one)]}>{t.states[languageState(one)]}</Chip>,
             },
             {

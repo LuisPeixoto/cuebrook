@@ -28,6 +28,7 @@ import { speeds, useSound, useSpot, type Sound, type Spot } from "../../lib/soun
 import { useDesk, useRead } from "../../lib/use-library.tsx";
 import { useWords } from "../../lib/words.ts";
 import { EditorTimeline } from "./EditorTimeline.tsx";
+import { Film } from "./Film.tsx";
 import { Rows } from "./Rows.tsx";
 import { Side } from "./Side.tsx";
 import { Writing } from "./Writing.tsx";
@@ -119,6 +120,7 @@ function Editor({
 
   const speakers = useRead((library) => library.readSpeakers(media), `speakers ${media}`, "library", "text").value;
   const others = useRead((library) => library.otherLanguages(layer.id), `languages ${layer.id}`, "library").value;
+  const file = useRead((library) => library.readMedia(media), `file ${media}`, "library").value;
   const tasks = useRead((library) => library.readTasks(), "tasks", "tasks").value;
   const again = tasks?.some(
     (task) => task.kind === "rehear" && task.layer === layer.id && ["waiting", "running"].includes(task.state),
@@ -426,22 +428,25 @@ function Editor({
         sideLabel={e.details}
         side={
           line && (
-            <Side
-              key={keyOf(line)}
-              line={line}
-              number={all.indexOf(line) + 1}
-              view={view}
-              layer={layer}
-              sound={sound}
-              speakers={speakers ?? []}
-              language={languageOf.get(baseOf(line).id)}
-              busy={!!again}
-              onWrite={() => setWriting(keyOf(line))}
-              onChange={change}
-              onState={mark}
-              onNext={() => move(1)}
-              onSpeaker={speak}
-            />
+            <>
+              {file?.probe.video && <Film media={file} sound={sound} />}
+              <Side
+                key={keyOf(line)}
+                line={line}
+                number={all.indexOf(line) + 1}
+                view={view}
+                layer={layer}
+                sound={sound}
+                speakers={speakers ?? []}
+                language={languageOf.get(baseOf(line).id)}
+                busy={!!again}
+                onWrite={() => setWriting(keyOf(line))}
+                onChange={change}
+                onState={mark}
+                onNext={() => move(1)}
+                onSpeaker={speak}
+              />
+            </>
           )
         }
       >

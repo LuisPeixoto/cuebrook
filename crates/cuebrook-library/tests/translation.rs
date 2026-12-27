@@ -701,7 +701,7 @@ fn five_languages_leave_with_no_warning() {
     assert_eq!(here.library.export_batch(&batch, folder.path()), Ok(15));
     let read = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap();
     let ass = read("es.ass");
-    assert!(ass.contains("Style: Default,Archivo,71") && ass.contains("\\1c&H002C43F4&"), "{ass}");
+    assert!(ass.contains("Style: Default,Archivo,71") && ass.contains("\\1c&H002D45F2&"), "{ass}");
     let srt = read("pt-BR.srt");
     assert!(srt.contains("pt-BR: ") && srt.contains("river does not wait"), "both languages: {srt}");
 

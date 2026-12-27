@@ -39,7 +39,9 @@ export function Export({ media }: { media: string }) {
   const file = useRead((library) => library.readMedia(media), `file ${media}`, "library").value;
   if (!layers || !file || main === undefined) return <Reading problem={problem} />;
   // Of each language, the version that a person chose.
-  const ready = layers.filter((one) => one.segments > 0 && (one.source ? one.chosen : one.id === main));
+  const ready = layers.filter(
+    (one) => one.kind !== "subtitles" && one.segments > 0 && (one.source ? one.chosen : one.id === main),
+  );
   return <Form media={media} name={file.name} duration={file.probe.duration ?? 0} layers={ready} />;
 }
 

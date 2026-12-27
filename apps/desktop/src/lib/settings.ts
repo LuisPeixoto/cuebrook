@@ -27,6 +27,8 @@ export type Settings = { [K in keyof typeof choices]: (typeof choices)[K][number
   model?: string;
   /** The keys that are not the ones of the app. */
   keys?: Partial<Keys>;
+  /** The look of new subtitles: a style that comes with the app, or a saved one. */
+  captionStyle?: string;
   /** When the notices were last marked as read. */
   seen?: number;
 };
@@ -59,6 +61,9 @@ export function readSettings(data: unknown): Settings {
     settings.lastProject = source.lastProject;
   }
   if (typeof source.model === "string" && source.model.length <= 200) settings.model = source.model;
+  if (typeof source.captionStyle === "string" && /^[\w-]{1,64}$/.test(source.captionStyle)) {
+    settings.captionStyle = source.captionStyle;
+  }
   const keys = readKeys(source.keys);
   if (Object.keys(keys).length) settings.keys = keys;
   if (typeof source.seen === "number" && Number.isFinite(source.seen)) settings.seen = source.seen;

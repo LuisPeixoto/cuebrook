@@ -108,7 +108,7 @@ pub struct Style {
 
 const WHITE: Color = Color([0xFF, 0xFF, 0xFF]);
 const INK: Color = Color([0x17, 0x12, 0x0F]);
-const SIGNAL: Color = Color([0xF4, 0x43, 0x2C]);
+const SIGNAL: Color = Color([0xF2, 0x45, 0x2D]);
 
 impl Default for Style {
     fn default() -> Self {
