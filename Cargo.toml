@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 unicode-normalization = "0.1"
+cuebrook-api = { path = "crates/cuebrook-api" }
 cuebrook-audio = { path = "crates/cuebrook-audio" }
 cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-documents = { path = "crates/cuebrook-documents" }

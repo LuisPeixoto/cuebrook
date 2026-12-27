@@ -1035,6 +1035,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cuebrook-api"
+version = "0.2.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cuebrook-audio"
 version = "0.2.0"
 dependencies = [
@@ -1142,6 +1152,7 @@ name = "cuebrook-library"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "cuebrook-api",
  "cuebrook-audio",
  "cuebrook-core",
  "cuebrook-documents",
