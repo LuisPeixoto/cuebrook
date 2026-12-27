@@ -1,5 +1,5 @@
 import { Button, Checkbox, CodeBlock, Notice, Panel, Select, TextField, Toggle } from "@cuebrook/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { AutomationPlan, WatchPlan } from "../lib/plugins.ts";
@@ -16,23 +16,33 @@ export function Automation() {
   const t = text.automation;
   const words = useWords();
   const { library, run } = useDesk();
-  const { value, problem, again } = useRead((library) => library.readAutomation(), "automation");
+  const { value: read, problem, again } = useRead((library) => library.readAutomation(), "automation");
+  /** What was asked and is not read back yet. A second click that comes before the answer starts from here, and a new reading takes its place. */
+  const asked = useRef<{ plan: AutomationPlan; over: unknown } | null>(null);
+  const [shown, setShown] = useState<typeof asked.current>(null);
   const projects = useRead((library) => library.read(), "library").value?.projects;
   const [port, setPort] = useState<string | null>(null);
   const [said, setSaid] = useState("");
-  if (!value) return <Reading problem={problem} />;
+  if (!read) return <Reading problem={problem} />;
+  const value = shown?.over === read ? { ...read, ...shown.plan } : read;
   const act = async (work: () => Promise<unknown>) => {
     setSaid("");
     await run(work);
     again();
   };
-  const change = (part: Partial<AutomationPlan>) => {
-    const { api, port, watch } = value;
+  const change = async (part: (now: AutomationPlan) => Partial<AutomationPlan>) => {
+    const { api, port, watch } = asked.current?.over === read ? asked.current.plan : read;
     // What is made by itself has its names in the language of the interface.
-    const plan = { api, port, watch, project: t.inbox, person: text.speakers.unnamed, ...part };
-    return act(() => library.setAutomation(plan));
+    const now = { api, port, watch, project: t.inbox, person: text.speakers.unnamed };
+    const mine = { plan: { ...now, ...part(now) }, over: read };
+    asked.current = mine;
+    setShown(mine);
+    setSaid("");
+    await run(() => library.setAutomation(mine.plan));
+    // The last one reads for all of them.
+    if (asked.current === mine) again();
   };
-  const watch = (part: Partial<WatchPlan>) => change({ watch: { ...value.watch, ...part } });
+  const watch = (part: Partial<WatchPlan>) => change((now) => ({ watch: { ...now.watch, ...part } }));
   const typed = port ?? String(value.port);
   const good = /^\d{4,5}$/.test(typed) && Number(typed) >= 1024 && Number(typed) <= 65_535;
   const copy = (what: string, done: string) =>
@@ -132,7 +142,12 @@ export function Automation() {
       </div>
       <div className="stack">
         <Panel title={t.api}>
-          <Toggle label={t.turnApi} hint={t.apiHint} checked={value.api} onChange={(api) => void change({ api })} />
+          <Toggle
+            label={t.turnApi}
+            hint={t.apiHint}
+            checked={value.api}
+            onChange={(api) => void change(() => ({ api }))}
+          />
           {value.api && value.problem && <Notice tone="warning" title={t.apiProblem} />}
           <div className="pair">
             <TextField label={t.address} readOnly value="127.0.0.1" />
@@ -144,7 +159,7 @@ export function Automation() {
               onChange={(event) => setPort(event.target.value)}
               onBlur={() => {
                 if (good && Number(typed) !== value.port)
-                  void change({ port: Number(typed) }).then(() => setPort(null));
+                  void change(() => ({ port: Number(typed) })).then(() => setPort(null));
               }}
             />
           </div>

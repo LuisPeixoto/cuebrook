@@ -288,9 +288,14 @@ fn acceleration_of<R: Runtime>(
     acceleration
 }
 
-/// In a check, another name: it never touches the keys of the person who runs it.
+/// In a check, another name: it never touches the keys of the person who runs it. It is the one of its folder, because macOS asks the person before
+/// a program that was built again reads what the one before kept.
 pub fn vault() -> Vault {
-    if crate::self_check::task().is_some() { Vault::named("Cuebrook check") } else { Vault::default() }
+    if crate::self_check::task().is_none() {
+        return Vault::default();
+    }
+    let folder = settings::data_dir().and_then(|dir| Some(dir.parent()?.file_name()?.to_string_lossy().into_owned()));
+    Vault::named(&format!("Cuebrook check {}", folder.unwrap_or_default()))
 }
 
 /// As the models, the same for the whole life of the app. Both go out by the same door.

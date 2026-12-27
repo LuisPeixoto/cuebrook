@@ -246,6 +246,10 @@ fn usual_when<R: Runtime>(app: &AppHandle<R>, plan: &Plan) -> Usual {
 /// The port closes before the library.
 pub fn stop<R: Runtime>(app: &AppHandle<R>) {
     *lock(&app.state::<Automation>().server) = None;
+    // The last step of a check leaves nothing in the keychain of who ran it.
+    if crate::self_check::task().is_some_and(|task| task == "wait") {
+        let _ = speech::vault().remove_secret(PASSWORD);
+    }
 }
 
 type Desktop<'a> = State<'a, Automation>;
