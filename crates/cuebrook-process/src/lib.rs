@@ -92,13 +92,7 @@ fn run(
     let mut command = Command::new(program);
     let input = if feed.is_some() { Stdio::piped() } else { Stdio::null() };
     command.args(arguments).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        // Without this a black window would blink at every file.
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    hide(&mut command);
     let child = Running(command.spawn()?);
     let Some(feed) = feed else { return listen(child, limits, cancel, take) };
     thread::scope(|scope| {
@@ -201,6 +195,78 @@ fn listen(mut child: Running, limits: Limits, cancel: &AtomicBool, mut take: imp
     Err(ProcessError::Failed(messages))
 }
 
+/// A program that stays open and answers in lines while it is given things to do. It ends when this is dropped.
+pub struct Talk {
+    // The order matters: closing the input is how the program learns that there is no more.
+    input: Option<std::process::ChildStdin>,
+    lines: std::sync::mpsc::Receiver<Vec<u8>>,
+    child: Running,
+}
+
+/// A line larger than this is not ours.
+const LONGEST_LINE: usize = 4 << 20;
+
+impl Talk {
+    pub fn start(program: &Path, arguments: &[OsString]) -> Result<Self> {
+        let mut command = Command::new(program);
+        command.args(arguments).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        hide(&mut command);
+        let mut child = Running(command.spawn()?);
+        let input = child.0.stdin.take();
+        let output = child.0.stdout.take().expect("it was asked for");
+        let (send, lines) = channel();
+        thread::spawn(move || {
+            let mut output = io::BufReader::new(output);
+            loop {
+                let mut line = Vec::new();
+                let most = LONGEST_LINE as u64;
+                match io::BufRead::read_until(&mut (&mut output).take(most), b'\n', &mut line) {
+                    Ok(1..) if line.ends_with(b"\n") && send.send(line).is_ok() => {}
+                    _ => break,
+                }
+            }
+        });
+        Ok(Self { input, lines, child })
+    }
+
+    /// Gives it something. A program that left says so here.
+    pub fn give(&mut self, bytes: &[u8]) -> Result<()> {
+        let input = self.input.as_mut().ok_or(ProcessError::Cancelled)?;
+        input.write_all(bytes)?;
+        Ok(input.flush()?)
+    }
+
+    /// The next line, waiting this long at most. None is that nothing came, and an error is that nothing more will.
+    pub fn line(&self, patience: Duration) -> Result<Option<Vec<u8>>> {
+        match self.lines.recv_timeout(patience) {
+            Ok(line) => Ok(Some(line)),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(ProcessError::Failed("it left".into())),
+        }
+    }
+
+    /// Says that there is no more, and waits a moment for it to leave by itself.
+    pub fn close(mut self, patience: Duration) {
+        self.input = None;
+        let start = Instant::now();
+        while start.elapsed() < patience && matches!(self.child.0.try_wait(), Ok(None)) {
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+fn hide(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        // Without this a black window would blink at every file.
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
 /// Keeps the end of what comes, however much it is.
 fn tail(mut from: impl Read, kept: &Mutex<Vec<u8>>) {
     let mut piece = [0; 1024];
@@ -269,6 +335,30 @@ mod tests {
         let (start, now) = (Instant::now(), AtomicBool::new(true));
         let answer = pump(Path::new("/bin/sh"), &arguments, limits, &now, feed, |_| {});
         assert!(matches!(answer, Err(ProcessError::Cancelled)) && start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_program_that_stays_open_answers_each_thing_and_leaves_when_told() {
+        let script = ["-c", "while read x; do echo \"got $x\"; done; echo bye"].map(OsString::from);
+        let mut talk = Talk::start(Path::new("/bin/sh"), &script).unwrap();
+        for word in ["one", "água"] {
+            talk.give(format!("{word}\n").as_bytes()).unwrap();
+            assert_eq!(talk.line(Duration::from_secs(5)).unwrap().unwrap(), format!("got {word}\n").as_bytes());
+        }
+        assert!(talk.line(Duration::from_millis(20)).unwrap().is_none());
+        let start = Instant::now();
+        talk.close(Duration::from_secs(5));
+        assert!(start.elapsed() < Duration::from_secs(3));
+        // One that leaves by itself says it, and does not hang who waits.
+        let mut gone = Talk::start(Path::new("/bin/sh"), &["-c", "exit 1"].map(OsString::from)).unwrap();
+        assert!(gone.line(Duration::from_secs(5)).is_err());
+        thread::sleep(Duration::from_millis(50));
+        assert!(gone.give(b"x\n").is_err());
+        // Dropping it stops one that would never leave.
+        let deaf = Talk::start(Path::new("/bin/sh"), &["-c", "sleep 30"].map(OsString::from)).unwrap();
+        let start = Instant::now();
+        drop(deaf);
+        assert!(start.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
