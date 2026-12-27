@@ -18,6 +18,8 @@ crates/cuebrook-models    catalogue, downloads, integrity, licences             
 crates/cuebrook-network   the only door to the internet, that offline mode closes          exists
 crates/cuebrook-providers external services, and the keys in the keychain of the system   exists
 crates/cuebrook-subtitles formats, and later segmentation and the rules of reading     exists
+crates/cuebrook-audio     plays the light copy, from any moment and at any speed        exists
+crates/cuebrook-documents DOCX, PDF and XLSX, with the letters of any writing             exists
 crates/cuebrook-cli       the command line                                             phase 10
 ```
 

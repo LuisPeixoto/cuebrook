@@ -78,6 +78,7 @@ npm run tauri dev
 | Document | What it is for |
 |---|---|
 | [Transcription](docs/guides/transcription.md) | Models, video cards, outside services and what to do when something goes wrong |
+| [Editor](docs/guides/editor.md) | Reviewing with the keyboard, speakers, history, export, backups and sharing |
 | [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
