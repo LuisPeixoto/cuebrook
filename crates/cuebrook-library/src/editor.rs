@@ -7,7 +7,7 @@ use cuebrook_audio::Source;
 use cuebrook_core::edit::realign;
 use cuebrook_core::find::{Piece, Query, find_all, pieces, replace_all};
 use cuebrook_core::{
-    LayerId, MediaId, Origin, ProjectId, Role, Segment, SegmentId, Shelf, Speaker, SpeakerId, TaskId, Word,
+    LayerId, MediaId, Millis, Origin, ProjectId, Role, Segment, SegmentId, Shelf, Speaker, SpeakerId, TaskId, Word,
     base_language,
 };
 use cuebrook_engine::{Heard, Request};
@@ -173,7 +173,7 @@ fn cut(light: &std::path::Path, from: u64, to: u64, out: &std::path::Path) -> Re
     source.seek(from);
     let mut file = BufWriter::new(File::create(out)?);
     let mut left = usize::try_from((to - from) * 16).unwrap_or(usize::MAX);
-    while let Some(block) = source.next().filter(|_| left > 0) {
+    while let Some(block) = source.block().filter(|_| left > 0) {
         for sample in block.iter().take(left) {
             #[allow(clippy::cast_possible_truncation, reason = "it is clamped to the size")]
             let value = (sample * 32_768.0).round().clamp(-32_768.0, 32_767.0) as i16;

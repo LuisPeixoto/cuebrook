@@ -44,7 +44,7 @@ fn a_moment_is_found_to_the_sample() {
         source.seek(at);
         let mut samples = Vec::new();
         while samples.len() < 16_001 {
-            let Some(block) = source.next() else { break };
+            let Some(block) = source.block() else { break };
             samples.extend(block);
         }
         #[allow(clippy::cast_possible_truncation, reason = "a small number")]
@@ -55,7 +55,7 @@ fn a_moment_is_found_to_the_sample() {
         assert_eq!(value(next).unwrap_or(0), after, "{at}");
     }
     source.seek(99_000);
-    assert!(source.next().is_none());
+    assert!(source.block().is_none());
     assert!(Source::open(Path::new("/nowhere.flac")).is_err());
 }
 

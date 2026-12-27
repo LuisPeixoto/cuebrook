@@ -68,7 +68,7 @@ impl Source {
     }
 
     /// The next block, from −1 to 1. None is the end.
-    pub fn next(&mut self) -> Option<Vec<f32>> {
+    pub fn block(&mut self) -> Option<Vec<f32>> {
         if self.skip == usize::MAX {
             return None;
         }

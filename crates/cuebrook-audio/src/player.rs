@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -86,7 +86,7 @@ struct Turn {
     over: bool,
 }
 
-fn work(path: &PathBuf, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) {
+fn work(path: &Path, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) {
     let belt = Arc::new(Belt::default());
     let mut turn: Option<Turn> = None;
     let mut stream: Option<Stream> = None;
@@ -161,7 +161,7 @@ fn fill(turn: &mut Turn, belt: &Belt) {
         if belt.samples.lock().unwrap_or_else(PoisonError::into_inner).len() >= AHEAD {
             return;
         }
-        match turn.source.next() {
+        match turn.source.block() {
             Some(block) => {
                 let ready = turn.stretch.take(&block);
                 belt.samples.lock().unwrap_or_else(PoisonError::into_inner).extend(ready);

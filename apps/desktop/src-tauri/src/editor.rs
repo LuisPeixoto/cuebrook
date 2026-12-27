@@ -263,12 +263,11 @@ pub fn watch_backups<R: Runtime>(app: &AppHandle<R>) {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(120));
-            if let Ok(library) = app.state::<Shelf>().get() {
-                if let Err(problem) = library.back_up_today() {
-                    app.state::<Shelf>()
-                        .journal()
-                        .write(Note::CommandFailed { command: "backup".into(), code: problem.code() });
-                }
+            let shelf = app.state::<Shelf>();
+            if let Ok(library) = shelf.get()
+                && let Err(problem) = library.back_up_today()
+            {
+                shelf.journal().write(Note::CommandFailed { command: "backup".into(), code: problem.code() });
             }
         }
     });
