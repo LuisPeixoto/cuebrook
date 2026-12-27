@@ -456,6 +456,35 @@ pub fn open_page(page: Page) -> Result<()> {
     show(std::path::Path::new(&format!("https://github.com/LuisPeixoto/cuebrook{end}")))
 }
 
+/// The texts of the licences that come with the app, by the names that the page of them shows.
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Notice {
+    Cuebrook,
+    Packages,
+    Ffmpeg,
+    Whisper,
+    Llama,
+    Voices,
+    Archivo,
+    Twemoji,
+}
+
+#[tauri::command(async)]
+pub fn read_licence<R: Runtime>(app: AppHandle<R>, name: Notice) -> Result<String> {
+    let file = match name {
+        Notice::Cuebrook => "LICENCE.txt",
+        Notice::Packages => "THIRD-PARTY.txt",
+        Notice::Ffmpeg => "FFMPEG-LICENCE.txt",
+        Notice::Whisper => "WHISPER-LICENCE.txt",
+        Notice::Llama => "LLAMA-LICENCE.txt",
+        Notice::Voices => "VOICE-LICENCES.txt",
+        Notice::Archivo => "ARCHIVO-LICENCE.txt",
+        Notice::Twemoji => "TWEMOJI-LICENCE.txt",
+    };
+    Ok(std::fs::read_to_string(crate::speech::shipped(&app, file))?)
+}
+
 /// Opens a folder in the file manager of the system, or an address in its browser.
 pub(crate) fn show(folder: &std::path::Path) -> Result<()> {
     if crate::self_check::task().is_some() {

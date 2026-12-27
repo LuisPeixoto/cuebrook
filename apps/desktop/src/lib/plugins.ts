@@ -109,6 +109,8 @@ export interface Leaving {
   /** The app can take itself away. */ itself: boolean;
   system: string;
 }
+export const notices = ["cuebrook", "packages", "ffmpeg", "whisper", "llama", "voices", "archivo", "twemoji"] as const;
+export type Notice = (typeof notices)[number];
 export type Page = "source" | "releases" | "plugins" | "command-line" | "local-api";
 
 export interface PluginLibrary {
@@ -132,6 +134,8 @@ export interface PluginLibrary {
   readPassword(): Promise<string>;
   setCommand(on: boolean): Promise<void>;
   openPage(page: Page): Promise<void>;
+  /** The whole text of a licence that comes with the app. */
+  readLicence(name: Notice): Promise<string>;
   readUpdates(): Promise<UpdatesView>;
   lookForUpdates(): Promise<void>;
   setUpdatePlan(plan: UpdatePlan): Promise<void>;
@@ -161,6 +165,7 @@ export const pluginCore: PluginLibrary = {
   readPassword: () => invoke("read_password"),
   setCommand: (on) => invoke("set_command", { on }),
   openPage: (page) => invoke("open_page", { page }),
+  readLicence: (name) => invoke("read_licence", { name }),
   readUpdates: () => invoke("read_updates"),
   lookForUpdates: () => invoke("look_for_updates"),
   setUpdatePlan: (plan) => invoke("set_update_plan", { plan }),

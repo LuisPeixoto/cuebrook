@@ -119,6 +119,7 @@ pub fn run() {
             commands::save_report,
             commands::open_folder,
             commands::open_page,
+            commands::read_licence,
             speech::try_sample,
             speech::measure_model,
             speech::read_acceleration,

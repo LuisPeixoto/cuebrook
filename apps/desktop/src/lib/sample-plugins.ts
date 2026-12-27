@@ -195,6 +195,7 @@ export function samplePlugins(empty: boolean, start: number, tell: (event: Libra
       automation = { ...automation, command: { ...automation.command, installed } };
     },
     openPage: async () => {},
+    readLicence: async () => "MIT License\n\nCopyright (c) 2026\n\nPermission is hereby granted, free of charge…",
     readUpdates: async () => updates,
     readLeaving: async () => ({
       parts: { projects: 4.2e9, choices: 12e6, models: 14.6e9, rest: 4.8e9 },

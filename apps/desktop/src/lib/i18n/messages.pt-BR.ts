@@ -2635,6 +2635,25 @@ export const ptBR = {
     rules: "Regras",
   },
   about: {
+    copy: "Copiar informações",
+    commercial: "Uso comercial",
+    allowed: "Permitido",
+    conditions: "Com condições",
+    texts: "Textos completos das licenças",
+    textsBody:
+      "O Cuebrook existe graças ao trabalho de centenas de projetos. Aqui estão as licenças de tudo o que vem no aplicativo.",
+    which: "Licença de",
+    choose: "Escolha",
+    notices: {
+      cuebrook: "Cuebrook",
+      packages: "Bibliotecas do aplicativo",
+      ffmpeg: "FFmpeg",
+      whisper: "whisper.cpp e Silero VAD",
+      llama: "llama.cpp",
+      voices: "Vozes e modelos de som",
+      archivo: "Archivo, letra da interface",
+      twemoji: "Emojis das legendas",
+    },
     version: "Versão {version}",
     tagline: "Fala em texto, texto em qualquer idioma. Tudo no seu computador.",
     openSource: "Software de código aberto, licença MIT",
@@ -2646,6 +2665,8 @@ export const ptBR = {
     ffmpeg:
       "O FFmpeg é um programa separado, usado sem alterações. O código-fonte exato está em ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz, e a receita usada para construí-lo está no código-fonte do Cuebrook, em tools/build-ffmpeg.sh.",
     roles: {
+      sherpa: "Falantes, vozes e sons",
+      wasmi: "Caixa onde os plugins rodam",
       tauri: "Aplicativo para computador",
       react: "Interface",
       ffmpeg: "Leitura de áudio e vídeo",

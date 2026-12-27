@@ -2630,6 +2630,25 @@ export const en: Messages = {
     rules: "Rules",
   },
   about: {
+    copy: "Copy the details",
+    commercial: "Commercial use",
+    allowed: "Allowed",
+    conditions: "With conditions",
+    texts: "Full texts of the licences",
+    textsBody:
+      "Cuebrook exists because of the work of hundreds of projects. Here are the licences of everything that comes in the app.",
+    which: "Licence of",
+    choose: "Choose",
+    notices: {
+      cuebrook: "Cuebrook",
+      packages: "Libraries of the app",
+      ffmpeg: "FFmpeg",
+      whisper: "whisper.cpp and Silero VAD",
+      llama: "llama.cpp",
+      voices: "Voices and models of sound",
+      archivo: "Archivo, letters of the interface",
+      twemoji: "Emoji of the subtitles",
+    },
     version: "Version {version}",
     tagline: "Speech into text, text into any language. All on your computer.",
     openSource: "Open-source software, MIT licence",
@@ -2641,6 +2660,8 @@ export const en: Messages = {
     ffmpeg:
       "FFmpeg is a separate program, used without changes. Its exact source is at ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz, and the recipe used to build it is in the source code of Cuebrook, at tools/build-ffmpeg.sh.",
     roles: {
+      sherpa: "Speakers, voices and sounds",
+      wasmi: "The box where plugins run",
       tauri: "Desktop app",
       react: "Interface",
       ffmpeg: "Reading of audio and video",
