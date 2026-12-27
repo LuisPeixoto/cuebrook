@@ -5,11 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use cuebrook_api::{Answer, Ask};
-use cuebrook_core::{Format, LayerKind, MediaId, ProjectId, TaskId, language_name};
+use cuebrook_core::{Format, LayerKind, MediaId, ProjectId, TaskId, Treatment, language_name};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{Export, FileFormat, Library, Options, Problem, Result, TranslateAsk, VoicesAsk};
+use crate::{Export, FileFormat, Library, Options, Problem, Result, SoundChoice, TranslateAsk, VoicesAsk};
 
 /// What a transcription asked by another program can say.
 #[derive(Deserialize)]
@@ -42,7 +42,7 @@ pub struct Usual {
 }
 
 /// The folder that is watched, and what to do with what arrives.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WatchPlan {
     pub on: bool,
@@ -51,6 +51,8 @@ pub struct WatchPlan {
     pub language: Option<String>,
     pub translate: Vec<String>,
     pub speakers: bool,
+    /// What to do with the sound before it is heard. The original stays as it is.
+    pub treatment: Option<Treatment>,
 }
 
 /// What is known of the files of the watched folder.
@@ -187,6 +189,7 @@ impl Library {
             translate: work.translate,
             speakers: work.speakers,
             names: work.names,
+            treatment: None,
         };
         let media = self.bring_file(project, &work.file)?;
         let tasks = self.start(media, &how, usual)?;
@@ -208,6 +211,9 @@ impl Library {
     }
 
     fn start(&self, media: MediaId, how: &How, usual: &Usual) -> Result<Vec<TaskId>> {
+        if let Some(treatment) = how.treatment.clone().filter(|one| !one.is_nothing()) {
+            self.choose_sound(media, SoundChoice { treatment, before_text: true })?;
+        }
         let voices = how.speakers.then(|| VoicesAsk {
             people: None,
             name: usual.person.clone(),
@@ -271,6 +277,7 @@ impl Library {
                 translate: plan.translate.clone(),
                 speakers: plan.speakers,
                 names: String::new(),
+                treatment: plan.treatment.clone(),
             };
             if self.bring_file(project, path).and_then(|media| self.start(media, &how, usual)).is_ok() {
                 taken += 1;
@@ -287,6 +294,7 @@ struct How {
     translate: Vec<String>,
     speakers: bool,
     names: String,
+    treatment: Option<Treatment>,
 }
 
 /// The files with sound or picture of a folder, and not of the ones inside it.

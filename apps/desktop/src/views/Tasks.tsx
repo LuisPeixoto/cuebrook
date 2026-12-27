@@ -15,6 +15,7 @@ import {
 import { Reading, Ready, sentenceOf } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Task } from "../lib/library.ts";
+import { fileName, modelOf } from "../lib/plugins.ts";
 import { hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
@@ -44,10 +45,13 @@ export function useEngineName() {
   const text = useText();
   const models = useRead((library) => library.readModels(), "models", "models").value;
   const providers = useRead((library) => library.readProviders(), "providers").value;
+  const plugins = useRead((library) => library.readPlugins(), "plugins", "models").value;
   return (id: string) => {
+    const plugin = plugins?.find((one) => modelOf(one) === id);
+    if (plugin) return plugin.name;
     const service = providers?.find((one) => one.id === id);
     if (service) return service.name || text.providers.compatible;
-    return models?.models.find((model) => model.id === id)?.name ?? id;
+    return models?.models.find((model) => model.id === id)?.name ?? fileName(id);
   };
 }
 

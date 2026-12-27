@@ -176,6 +176,19 @@ export const examples: Example[] = [
     ),
   ),
   e(
+    "CodeBlock",
+    "Base",
+    150,
+    "What is typed in a terminal, or what a program answers.",
+    ["The same in both themes.", "A long line breaks.", "A button to copy goes below, never over the text."],
+    '<CodeBlock label="Example">{"cuebrook transcribe interview.mp4"}</CodeBlock>',
+    () => (
+      <U.CodeBlock label="Exemplo">
+        {"cuebrook transcribe entrevista.mp4 \\\n  --speakers auto --translate pt-BR,es --export srt,docx"}
+      </U.CodeBlock>
+    ),
+  ),
+  e(
     "Progress",
     "Base",
     190,

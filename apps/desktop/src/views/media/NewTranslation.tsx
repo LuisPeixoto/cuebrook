@@ -18,8 +18,10 @@ import { useState } from "react";
 import { Reading, Ready } from "../../App.tsx";
 import { useText } from "../../lib/i18n/index.tsx";
 import type { Choices, Glossary, LayerView, ModelsView, Provider, Tone } from "../../lib/library.ts";
+import { fileName } from "../../lib/plugins.ts";
 import { go, hrefOf } from "../../lib/router.ts";
 import { useDesk, useRead } from "../../lib/use-library.tsx";
+import { usePlugins } from "../../lib/use-plugins.ts";
 import { languageCodes, useWords } from "../../lib/words.ts";
 
 /** The ones shown first. The others are in a list. */
@@ -117,19 +119,26 @@ function Form(props: {
 
   const local = models.models.filter((model) => model.kind !== "speech" && model.state === "installed");
   const own = models.own.filter((model) => model.file.endsWith(".gguf"));
+  const plugins = usePlugins("translation");
   const options = [
     ...local.map((model) => ({
       value: model.id,
       label: model.name,
       hint: fill(t.modelHint, { about: t.about[model.id as keyof typeof t.about] ?? model.licence }),
     })),
-    ...own.map((model) => ({ value: model.file, label: model.file, hint: text.transcribe.own })),
+    ...own.map((model) => ({ value: model.file, label: fileName(model.file), hint: text.transcribe.own })),
+    ...plugins.options,
   ];
   const offer = models.models.find((model) => model.id === models.suggestedTranslator)!;
   const model =
     [picked, models.suggestedTranslator].find((id) => options.some((one) => one.value === id)) ?? options[0]?.value;
   const service = outside ? providers.find((one) => one.id === picker) : undefined;
-  const serviceName = service && (service.name || text.providers.compatible);
+  const plugin = outside ? undefined : plugins.of(model);
+  const serviceName = service
+    ? service.name || text.providers.compatible
+    : plugins.isAway(plugin)
+      ? plugin!.name
+      : undefined;
   const count = languages.length;
   const cost =
     service?.textPrice != null ? words.money((letters * count * service.textPrice) / 1e6) : text.transcribe.noPrice;
@@ -147,7 +156,8 @@ function Form(props: {
       service: service?.id ?? null,
       tone,
       literal,
-      otherwise: service && fall && model ? model : null,
+      // What takes over when a service fails never sends the text to someone else.
+      otherwise: service && fall && model && !plugins.isAway(plugins.of(model)) ? model : null,
       name: name.trim(),
     };
     const done = await run(async () => {
@@ -313,7 +323,7 @@ function Form(props: {
           <KeyValues
             items={[
               { label: t.translations, value: languageList },
-              ...(service
+              ...(serviceName
                 ? [
                     { label: text.transcribe.sends, value: t.sends },
                     { label: text.transcribe.keeps, value: t.keeps },
@@ -325,24 +335,24 @@ function Form(props: {
                   ]),
             ]}
           />
-          <PrivacyBadge connected={service && t.leaves} />
+          <PrivacyBadge connected={serviceName && t.leaves} />
           <Button
             variant="primary"
             full
             busy={busy}
             disabled={!count || (outside ? !service : !model)}
-            onClick={() => (service ? setAsked(true) : void send())}
+            onClick={() => (serviceName ? setAsked(true) : void send())}
           >
             {fill(t.start, { languages: languageList })}
           </Button>
           <p className="quiet text-small">{t.original}</p>
         </Panel>
       </div>
-      {asked && service && (
+      {asked && serviceName && (
         <Dialog
           open
           onClose={() => setAsked(false)}
-          title={fill(text.transcribe.sendTitle, { name: serviceName! })}
+          title={fill(text.transcribe.sendTitle, { name: serviceName })}
           actions={
             <>
               <Button onClick={() => setAsked(false)}>{text.common.cancel}</Button>
@@ -360,7 +370,7 @@ function Form(props: {
               { label: text.transcribe.estimate, value: cost },
             ]}
           />
-          {service.textPrice !== null && <p className="quiet text-small">{text.providers.priceDate}</p>}
+          {service?.textPrice != null && <p className="quiet text-small">{text.providers.priceDate}</p>}
         </Dialog>
       )}
       <Ready />

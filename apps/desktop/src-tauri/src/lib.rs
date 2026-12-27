@@ -106,6 +106,7 @@ pub fn run() {
             commands::read_report,
             commands::save_report,
             commands::open_folder,
+            commands::open_page,
             speech::try_sample,
             speech::measure_model,
             speech::read_acceleration,

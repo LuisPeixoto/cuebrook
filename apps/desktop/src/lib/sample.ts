@@ -16,6 +16,7 @@ import type {
   Provider,
 } from "./library.ts";
 import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning, sampleMedia } from "./sample-ids.ts";
+import { samplePlugins } from "./sample-plugins.ts";
 import { sampleTexts } from "./sample-texts.ts";
 
 /** An example library that lives in memory, for the browser and for the checks. It is the one of the approved screens. */
@@ -674,6 +675,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
       return { task, passages: task.saved ? moved : [] };
     },
     ...texts,
+    ...samplePlugins(empty, start, tell),
     listen(hear) {
       ears.add(hear);
       return () => ears.delete(hear);

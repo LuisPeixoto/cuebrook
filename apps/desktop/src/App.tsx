@@ -21,6 +21,7 @@ import {
   type Media,
   type Problem as LibraryProblem,
 } from "./lib/library.ts";
+import { modelOf } from "./lib/plugins.ts";
 import { go, hrefOf, parseRoute, useAddress, type Route, type Step } from "./lib/router.ts";
 import { useShortcuts } from "./lib/shortcuts.ts";
 import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
@@ -65,6 +66,7 @@ import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
 import { Project } from "./views/Project.tsx";
 import { Notices, useNotices } from "./views/Notices.tsx";
+import { Plugins } from "./views/Plugins.tsx";
 import { Providers } from "./views/Providers.tsx";
 import { Projects } from "./views/Projects.tsx";
 import { ProjectSettings } from "./views/ProjectSettings.tsx";
@@ -164,6 +166,9 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
         <ModelDetails key={route.model} id={route.model} settings={settings} onChange={onChange} />
       )}
       {route.page === "providers" && <Providers />}
+      {route.page === "plugins" && (
+        <Plugins key={route.query.get("tab")} discover={route.query.get("tab") === "discover"} />
+      )}
       {route.page === "record" && <Record settings={settings} />}
       {route.page === "live" && <Live settings={settings} />}
       {route.page === "live-end" && <LiveEnd key={route.media} media={route.media} />}
@@ -311,7 +316,12 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
   // Which service has the sound now. It is always on screen while it happens.
   const services = useRead((library) => library.readProviders(), "providers").value;
   const outside = tasks?.find((task) => task.state === "running" && task.service)?.service;
-  const sending = outside && (services?.find((one) => one.id === outside)?.name || text.providers.compatible);
+  const plugins = useRead((library) => library.readPlugins(), "plugins", "models").value;
+  const away = plugins?.find(
+    (one) =>
+      one.needs.includes("internet") && tasks?.some((task) => task.state === "running" && task.model === modelOf(one)),
+  );
+  const sending = outside ? services?.find((one) => one.id === outside)?.name || text.providers.compatible : away?.name;
   const fresh = useNotices(tasks, settings);
   const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
   const recording = useRecording();
@@ -325,6 +335,7 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     model: "models",
     benchmark: "models",
     providers: "providers",
+    plugins: "plugins",
     record: "home",
     live: "live",
     "live-end": "live",
@@ -358,6 +369,7 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     model: () => text.nav.models,
     benchmark: () => `${text.nav.models} / ${text.sections.performance}`,
     providers: () => text.nav.providers,
+    plugins: () => text.nav.plugins,
     record: () => text.record.title,
     live: () => text.nav.live,
     "live-end": () => (file ? `${text.nav.live} / ${file.name}` : text.nav.live),
@@ -396,6 +408,7 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
         { id: "providers", label: text.nav.providers, icon: "key", href: hrefOf({ page: "providers" }) },
         { id: "tasks", label: text.nav.tasks, icon: "list", href: hrefOf({ page: "tasks" }), badge: busy },
         { id: "history", label: text.nav.history, icon: "clock", href: hrefOf({ page: "history" }) },
+        { id: "plugins", label: text.nav.plugins, icon: "plug", href: hrefOf({ page: "plugins" }) },
         {
           id: "settings",
           label: text.nav.settings,

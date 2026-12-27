@@ -41,7 +41,9 @@ import {
   type Ready as Preset,
 } from "../../lib/treatment.ts";
 import { useDesk, useRead } from "../../lib/use-library.tsx";
+import { usePlugins } from "../../lib/use-plugins.ts";
 import { useWords } from "../../lib/words.ts";
+import { useSending } from "../Mind.tsx";
 
 const BARS = 240;
 /** The lowest place of a volume slider is no sound at all. */
@@ -169,13 +171,22 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
 
   const empty = JSON.stringify(treatment) === JSON.stringify(nothing);
   const current = !!treated && JSON.stringify(treated.treatment) === JSON.stringify(treatment);
-  const apply = async () => {
+  const plugins = usePlugins("audio");
+  const sending = useSending();
+  const treat = async () => {
     setWhich("original");
     setAsked("treat");
     await run(async () => {
       await choices.keep();
       await library.treatSound(media);
     });
+  };
+  /** A plugin that uses the internet can send the sound, so it is asked before. */
+  const apply = () => {
+    const plugin = plugins.ready.find((one) => one.id === treatment.plugin);
+    const what = fill(text.transcribe.sendsAudio, { duration: words.duration(duration) });
+    const away = plugins.isAway(plugin) ? { ...plugin!, textPrice: null } : undefined;
+    sending.ask([away], 0, () => void treat(), what);
   };
   const listen = () => {
     setAsked("listen");
@@ -219,7 +230,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
             />
             <IconButton icon="undo" label={t.undo} disabled={!choices.undo} onClick={() => choices.undo?.()} />
             <IconButton icon="redo" label={t.redo} disabled={!choices.redo} onClick={() => choices.redo?.()} />
-            <Button variant="primary" disabled={empty || current || !!task} onClick={() => void apply()}>
+            <Button variant="primary" disabled={empty || current || !!task} onClick={apply}>
               {t.apply}
             </Button>
           </>
@@ -464,6 +475,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
         <Tools view={view} treatment={treatment} change={change} onSave={() => setNaming(true)} />
       </div>
       {naming && <SaveTreatment treatment={treatment} onClose={() => setNaming(false)} />}
+      {sending.dialog}
       <Ready />
     </>
   );
@@ -545,6 +557,7 @@ function Tools(props: {
   const words = useWords();
   const { library, run } = useDesk();
   const strength = treatment.noise ?? 55;
+  const plugins = usePlugins("audio");
   const own = view.saved.find((one) => sameAs(one.treatment, treatment));
   const ready = (Object.keys(presets) as Preset[]).find((one) => sameAs(presets[one], treatment));
   const targets = [
@@ -580,6 +593,21 @@ function Tools(props: {
             {t.removePreset}
           </Button>
         </span>
+      )}
+      {(plugins.ready.length > 0 || treatment.plugin) && (
+        <Select
+          label={text.plugins.useSound}
+          value={treatment.plugin ?? ""}
+          onChange={(event) => change({ plugin: event.target.value || null })}
+          options={[
+            { value: "", label: text.plugins.noSound },
+            ...plugins.ready.map((one) => ({ value: one.id, label: one.name })),
+            // The one that was chosen can be off now. It is still what is written here.
+            ...(treatment.plugin && !plugins.ready.some((one) => one.id === treatment.plugin)
+              ? [{ value: treatment.plugin, label: treatment.plugin }]
+              : []),
+          ]}
+        />
       )}
       <div className="treatments">
         <div>

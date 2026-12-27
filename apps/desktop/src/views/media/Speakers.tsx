@@ -24,7 +24,9 @@ import type { Role, Segment, Speaker, VoicesView } from "../../lib/library.ts";
 import { hrefOf } from "../../lib/router.ts";
 import { useSound, type Sound } from "../../lib/sound.ts";
 import { useDesk, useRead } from "../../lib/use-library.tsx";
+import { usePlugins } from "../../lib/use-plugins.ts";
 import { useWords } from "../../lib/words.ts";
+import { useSending } from "../Mind.tsx";
 import { VoicesModel } from "../VoicesModel.tsx";
 
 const [SHORT, SHOWN] = [900, 60];
@@ -82,6 +84,10 @@ export function Speakers({ media }: { media: string }) {
   const [roles, setRoles] = useState(true);
   const [remembers, setRemembers] = useState<boolean | null>(null);
   const sound = useSound(media);
+  const plugins = usePlugins("speakers");
+  const sending = useSending();
+  const [heard, setHeard] = useState("");
+  const plugin = plugins.ready.find((one) => one.id === heard);
   const segments = useMemo(() => view?.lines.flatMap((line) => line.segment ?? []) ?? [], [view]);
   if (!people.value || !file || main === undefined || view === undefined) return <Reading problem={people.problem} />;
   const said = new Set(segments.map((one) => one.speaker));
@@ -113,8 +119,12 @@ export function Speakers({ media }: { media: string }) {
   );
   const going = task && live.tasks[task.id];
   const remember = remembers ?? (voices?.remembered ?? 0) > 0;
-  const find = () =>
-    run(() => library.findSpeakers(main, { people: count ? Number(count) : null, name: t.unnamed, roles, remember }));
+  const find = () => {
+    const ask = { people: count ? Number(count) : null, name: t.unnamed, roles, remember, plugin: plugin?.id ?? null };
+    const what = fill(text.transcribe.sendsAudio, { duration: words.duration(file.probe.duration) });
+    const away = plugins.isAway(plugin) ? { ...plugin!, textPrice: null } : undefined;
+    sending.ask([away], 0, () => void run(() => library.findSpeakers(main, ask)), what);
+  };
   const search = (
     <>
       <Select
@@ -130,11 +140,23 @@ export function Speakers({ media }: { media: string }) {
           })),
         ]}
       />
+      {plugins.ready.length > 0 && (
+        <Select
+          label={text.plugins.useVoices}
+          hideLabel
+          value={plugin?.id ?? ""}
+          onChange={(event) => setHeard(event.target.value)}
+          options={[
+            { value: "", label: text.plugins.ownVoices },
+            ...plugins.ready.map((one) => ({ value: one.id, label: one.name })),
+          ]}
+        />
+      )}
       <Button
         icon="spark"
         variant={speakers.length ? "secondary" : "primary"}
-        disabled={!voices?.ready || !!task}
-        onClick={() => void find()}
+        disabled={!(voices?.ready || plugin) || !!task}
+        onClick={find}
       >
         {voices?.turns.length ? t.again : t.find}
       </Button>
@@ -147,6 +169,7 @@ export function Speakers({ media }: { media: string }) {
   );
   const dialogs = (
     <>
+      {sending.dialog}
       {dialog === "forget" && (
         <ForgetVoices
           project={file.project}
