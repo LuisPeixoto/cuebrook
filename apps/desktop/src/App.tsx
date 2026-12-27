@@ -42,6 +42,9 @@ import { LiveEnd } from "./views/LiveEnd.tsx";
 import { Record } from "./views/Record.tsx";
 import { Audio } from "./views/media/Audio.tsx";
 import { Dubbing } from "./views/media/Dubbing.tsx";
+import { Analysis } from "./views/media/Analysis.tsx";
+import { Context } from "./views/media/Context.tsx";
+import { Review } from "./views/media/Review.tsx";
 import { Results } from "./views/media/Results.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
@@ -201,6 +204,13 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "media" && route.step === "dubbing" && (
         <Dubbing key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "analysis" && (
+        <Analysis key={route.media} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "review" && (
+        <Review key={route.media} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "context" && <Context key={route.media} media={route.media} />}
       {route.page === "library" && <LibraryPage query={route.query} />}
       {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -451,6 +461,8 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
           changes: "transcript",
           style: "captions",
           check: "captions",
+          review: "analysis",
+          context: "analysis",
         }[step as string] ?? step
       }
       tabs={[
@@ -467,6 +479,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
         tab("captions"),
         ...(media.probe.video ? [tab("video")] : []),
         ...(media.chosen ? [tab("dubbing")] : []),
+        tab("analysis"),
         tab("export"),
       ]}
     >

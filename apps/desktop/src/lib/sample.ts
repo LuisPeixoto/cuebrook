@@ -238,7 +238,11 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     }),
     model("hy-mt3-7b", "Hy-MT3 7B", 5.15, 6, { kind: "translation", licence: "Apache-2.0" }),
     model("madlad400-3b", "MADLAD-400 3B", 1.86, 2, { kind: "translation", licence: "Apache-2.0" }),
-    model("gemma-4-e4b", "Gemma 4 E4B", 4.59, 5, { kind: "language", licence: "Apache-2.0" }),
+    model("gemma-4-e4b", "Gemma 4 E4B", 4.59, 5, {
+      kind: "language",
+      state: empty ? "absent" : "installed",
+      licence: "Apache-2.0",
+    }),
     model("titanet-small", "TitaNet small", 0.04, 4, {
       kind: "voices",
       licence: "Apache-2.0",
@@ -246,6 +250,11 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     }),
     model("spleeter-2", "Spleeter, two stems", 0.039, 3, { kind: "sound" }),
     model("supertonic-3", "Supertonic 3", 0.401, 5, { kind: "speaking", licence: "OpenRAIL-M" }),
+    model("embeddinggemma-2", "EmbeddingGemma 2", 0.31, 4, {
+      kind: "meaning",
+      state: empty ? "absent" : "installed",
+      licence: "Apache-2.0",
+    }),
   ];
   const provider = (id: string, name: string, model: string, price: number | null, more: Partial<Provider> = {}) => ({
     id,
@@ -255,6 +264,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     textModel: id === "openai" ? "gpt-6.1-terra" : "",
     transcribes: id !== "deepl",
     translates: id !== "deepgram" && id !== "assemblyai",
+    writes: id === "openai" || id === "compatible",
     textPrice: { openai: 3e6, google: 20e6, deepl: 25e6 }[id] ?? null,
     address: "",
     limit: 10e6,

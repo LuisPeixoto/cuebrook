@@ -34,8 +34,8 @@ export function Find({ media, query }: { media: string; query: URLSearchParams }
   const file = useRead((library) => library.readMedia(media), `file ${media}`, "library").value;
   const layer = query.get("layer") ?? main.value;
   const [asked, setAsked] = useState<Query>({ text: query.get("q") ?? "", case: false, whole: true, similar: false });
-  const [other, setOther] = useState("");
-  const [where, setWhere] = useState<"layer" | "project">("layer");
+  const [other, setOther] = useState(query.get("with") ?? "");
+  const [where, setWhere] = useState<"layer" | "project">(query.get("in") === "project" ? "project" : "layer");
   const [only, setOnly] = useState(nothing);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");

@@ -20,8 +20,9 @@ import type { Change, LayerView, Speaker, TextLine, TextView } from "../../lib/l
 import { hrefOf } from "../../lib/router.ts";
 import { useSpot, type Sound, type Spot } from "../../lib/sound.ts";
 import { parseTime } from "../../lib/time.ts";
-import { useDesk } from "../../lib/use-library.tsx";
+import { useDesk, useRead } from "../../lib/use-library.tsx";
 import { useWords } from "../../lib/words.ts";
+import { MindSelect, useMinds, useSending } from "../Mind.tsx";
 import { baseOf, stateOf } from "./TextEditor.tsx";
 
 /** What is known about the chosen passage, and what can be done with it. */
@@ -169,6 +170,7 @@ export function Side(props: {
           </div>
         </Panel>
       )}
+      {isTranslation && source && <Idioms layer={layer} source={source.id} language={view.layer.language} />}
       {segment && (
         <Panel title={t.note}>
           <TextArea
@@ -206,6 +208,54 @@ export function Side(props: {
         />
       )}
     </div>
+  );
+}
+
+/** Groups of words of the original that cannot be translated word by word. */
+function Idioms({ layer, source, language }: { layer: LayerView; source: string; language: string }) {
+  const text = useText();
+  const t = text.translation;
+  const { library, run } = useDesk();
+  const minds = useMinds();
+  const sending = useSending();
+  const idioms = useRead((library) => library.readIdioms(layer.id), `idioms ${layer.id}`, "text", "library").value;
+  const task = useRead((library) => library.readTasks(), "tasks", "tasks").value?.find(
+    (one) => one.kind === "study" && one.layer === layer.id && ["waiting", "running"].includes(one.state),
+  );
+  const here = idioms?.filter((one) => one.segment === source) ?? [];
+  if (idioms === undefined || (idioms && !here.length)) return null;
+  const letters = layer.segments * 80;
+  return (
+    <Panel title={t.idioms}>
+      {here.map((one) => (
+        <div key={one.said} className="stack-tight">
+          <strong>“{one.said}”</strong>
+          <KeyValues
+            items={[
+              { label: t.literal, value: one.literal },
+              { label: t.meaning, value: one.meaning },
+            ]}
+          />
+        </div>
+      ))}
+      {!idioms && (
+        <>
+          <MindSelect minds={minds} />
+          <Button
+            icon="spark"
+            disabled={!minds.mind || !!task}
+            onClick={() =>
+              sending.ask([minds.service], letters, () => {
+                void run(() => library.studyText(layer.id, { parts: ["idioms"], mind: minds.mind!, language }));
+              })
+            }
+          >
+            {task ? text.task.reading : t.findIdioms}
+          </Button>
+          {sending.dialog}
+        </>
+      )}
+    </Panel>
   );
 }
 

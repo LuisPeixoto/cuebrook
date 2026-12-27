@@ -136,7 +136,7 @@ export interface Model {
   arriving: number | null;
   problem: Problem | null;
   fits: boolean;
-  kind: "speech" | "translation" | "language" | "voices" | "sound" | "speaking";
+  kind: "speech" | "translation" | "language" | "voices" | "sound" | "speaking" | "meaning";
   family: string;
 }
 export interface ModelsView {
@@ -152,7 +152,18 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear" | "render" | "voices" | "sound" | "dub";
+  kind:
+    | "transcribe"
+    | "translate"
+    | "rehear"
+    | "render"
+    | "voices"
+    | "sound"
+    | "dub"
+    | "review"
+    | "study"
+    | "index"
+    | "cross";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -229,6 +240,7 @@ export interface Provider {
   textModel: string;
   transcribes: boolean;
   translates: boolean;
+  /** It answers about a text, and does not only translate. */ writes: boolean;
   address: string;
   /** Money is in millionths of a dollar. */ limit: number;
   /** For a minute, when the service publishes it. */ price: number | null;
@@ -245,6 +257,7 @@ export interface Connection {
 }
 /** A stretch of text that people change. What was heard stays apart. */
 export interface Segment {
+  /** A new paragraph starts here. */ paragraph?: boolean;
   id: string;
   from: number;
   to: number;
@@ -319,6 +332,25 @@ export interface TranslateAsk {
   name: string;
 }
 export type Rule = "translate" | "keep" | "prefer";
+export type Category =
+  | "place"
+  | "official"
+  | "organisation"
+  | "party"
+  | "institution"
+  | "military"
+  | "diplomacy"
+  | "acronym"
+  | "economy"
+  | "name"
+  | "other";
+/** Offices change, so each one says since when, when it was checked and where. Days are `2026-12-27`. */
+export interface Office {
+  title: Record<string, string>;
+  since: string;
+  checked: string;
+  source: string;
+}
 export interface Term {
   id: string;
   text: string;
@@ -326,6 +358,8 @@ export interface Term {
   translations: Record<string, string>;
   wrong: string[];
   note: string;
+  category?: Category | null;
+  office?: Office | null;
 }
 export interface Glossary {
   id: string;
@@ -402,6 +436,104 @@ export interface SoundView {
   channels: number;
   saved: { id: string; name: string; treatment: Treatment }[];
   /** The model that separates a voice is here. */ separates: boolean;
+}
+/** Which model reads a text: one of this computer, or a service. */
+export interface Mind {
+  model: string;
+  service: string | null;
+}
+export type Fix = "grammar" | "punctuation" | "word" | "name" | "incomplete" | "paragraph" | "filler" | "repetition";
+export type Verdict = "open" | "accepted" | "rejected";
+export interface Suggestion {
+  id: string;
+  segment: string;
+  fix: Fix;
+  before: string;
+  /** The glossary that knows a name, or the milliseconds of a pause. */ detail: string;
+  verdict: Verdict;
+  from: number;
+  to: number;
+  parts: { text: string; after: string | null }[];
+}
+export interface ReviewView {
+  suggestions: Suggestion[];
+  asked: { fixes: Fix[]; mind: Mind | null } | null;
+  /** By passage, for the ones that changed. */ before: Record<string, string>;
+}
+export type StudyPart = "summary" | "context" | "minutes" | "idioms";
+export interface Linked {
+  text: string;
+  segment: string;
+  from: number;
+}
+interface Made {
+  engine: string;
+  language: string;
+  /** The text changed after it. */ old: boolean;
+}
+export interface AnalysisView {
+  layer: string;
+  language: string;
+  summary:
+    | (Made & {
+        facts: Linked[];
+        short: number[];
+        medium: number[];
+        titles: string[];
+        chapters: { title: string; about: string; segment: string; from: number; to: number }[];
+        quotes: string[];
+        topics: [string, number][];
+      })
+    | null;
+  minutes: (Made & { decisions: Linked[]; next: Linked[] }) | null;
+  pairs: { question: string; answer: string }[];
+  lines: { segment: string; from: number; to: number; speaker: string | null; text: string; note: string }[];
+}
+export type Speech = "narration" | "direct" | "quote" | "question" | "answer" | "comment";
+export interface ContextView {
+  layer: string;
+  language: string;
+  names: { name: string; category: Category; times: number; glossary: string | null; office: Office | null }[];
+  lines: {
+    segment: string;
+    from: number;
+    speech: Speech | null;
+    bits: { text: string; category: Category | null }[];
+  }[];
+  doubts: { heard: string; name: string; glossary: string; segments: string[]; from: number; to: number }[];
+  /** Null when no model was asked yet. */ engine: string | null;
+  old: boolean;
+}
+export type Grade = "low" | "middle" | "high";
+export interface CrossView {
+  second: string;
+  third: string;
+  lines: Record<
+    string,
+    {
+      text: string;
+      better: string | null;
+      writing: number;
+      grade: Grade | null;
+      note: string;
+      betterGrade: Grade | null;
+    }
+  >;
+}
+export interface NearView {
+  layer: string;
+  segment: string;
+  from: number;
+  to: number;
+  text: string;
+  speaker: string | null;
+  language: string;
+  reviewed: boolean;
+  media: string;
+  mediaName: string;
+  project: string;
+  projectName: string;
+  near: "very" | "near" | "related";
 }
 /** Which sound of a file. The treated one has a time of its own, and a dubbing has the one of the original. */
 export type SoundCopy = { of: "original" } | { of: "treated" } | { of: "dub"; layer: string };
@@ -719,6 +851,7 @@ export interface ExportHow {
   /** Start, end, speaker, text and the text beside, for a table. */ columns?: string[];
 }
 export interface Batch extends ExportHow {
+  verbatim?: boolean;
   layers: string[];
   formats: FileFormat[];
   name: string;
@@ -745,9 +878,11 @@ export interface ExportAsk {
   speakers?: boolean;
   only?: string[];
   columns?: string[];
+  /** What was heard, with nothing that was changed. */ verbatim?: boolean;
 }
 /** What a project chose for each step. */
 export interface Choices {
+  /** Names and terms to expect in every recording of the project. */ expected?: string;
   languages?: string[];
   translator?: { model: string; service: string | null };
   tone?: Tone;
@@ -932,6 +1067,34 @@ export interface Library {
   nudgeCaptions(x: number, y: number): Promise<void>;
   fitCaptions(height: number): Promise<void>;
   showMain(): Promise<void>;
+  reviewText(layer: string, ask: { fixes: Fix[]; mind: Mind | null }): Promise<string>;
+  readReview(layer: string): Promise<ReviewView>;
+  /** Says how many were about a text that is not there any more. */ judgeSuggestions(
+    layer: string,
+    ids: string[],
+    verdict: Verdict,
+  ): Promise<number>;
+  studyText(layer: string, ask: { parts: StudyPart[]; mind: Mind; language: string }): Promise<string>;
+  /** Null when the file has no text. */ readAnalysis(media: string): Promise<AnalysisView | null>;
+  /** The name in the project. The file keeps its own. */ renameMedia(media: string, name: string): Promise<void>;
+  readContext(media: string): Promise<ContextView | null>;
+  useName(layer: string, heard: string, name: string): Promise<number>;
+  keepName(layer: string, heard: string): Promise<void>;
+  /** Null when nobody looked for them. */ readIdioms(
+    layer: string,
+  ): Promise<{ segment: string; said: string; literal: string; meaning: string }[] | null>;
+  crossReview(layer: string, ask: { second: Mind; third: Mind; language: string }): Promise<string>;
+  readCross(layer: string): Promise<CrossView | null>;
+  readUneven(project: string, language: string): Promise<{ word: string; ways: [string, number][] }[]>;
+  readReadyGlossary(): Promise<{ terms: number; made: string; there: string | null }>;
+  addReadyGlossary(name: string): Promise<string>;
+  findMeaning(text: string): Promise<NearView[]>;
+  readIndex(): Promise<{ texts: number; ready: number; bytes: number }>;
+  updateIndex(): Promise<string[]>;
+  /** A subject, and the milliseconds of the files that speak of it. */ readThemes(): Promise<[string, number][]>;
+  readSearches(): Promise<string[]>;
+  saveSearch(text: string): Promise<void>;
+  removeSearch(text: string): Promise<void>;
   readDub(media: string, layer: string): Promise<DubView>;
   setDub(layer: string, choice: DubChoice): Promise<void>;
   /** Says the lines that are missing, or these again, and mixes everything. */ makeDub(
@@ -1166,6 +1329,28 @@ const core: Omit<Library, "listen"> = {
   nudgeCaptions: (x, y) => invoke("nudge_captions", { x, y }),
   fitCaptions: (height) => invoke("fit_captions", { height }),
   showMain: () => invoke("show_main"),
+  reviewText: (layer, ask) => invoke("review_text", { layer, ask }),
+  readReview: (layer) => invoke("read_review", { layer }),
+  judgeSuggestions: (layer, ids, verdict) => invoke("judge_suggestions", { layer, ids, verdict }),
+  studyText: (layer, ask) => invoke("study_text", { layer, ask }),
+  readAnalysis: (media) => invoke("read_analysis", { media }),
+  renameMedia: (media, name) => invoke("rename_media", { media, name }),
+  readContext: (media) => invoke("read_context", { media }),
+  useName: (layer, heard, name) => invoke("use_name", { layer, heard, name }),
+  keepName: (layer, heard) => invoke("keep_name", { layer, heard }),
+  readIdioms: (layer) => invoke("read_idioms", { layer }),
+  crossReview: (layer, ask) => invoke("cross_review", { layer, ask }),
+  readCross: (layer) => invoke("read_cross", { layer }),
+  readUneven: (project, language) => invoke("read_uneven", { project, language }),
+  readReadyGlossary: () => invoke("read_ready_glossary"),
+  addReadyGlossary: (name) => invoke("add_ready_glossary", { name }),
+  findMeaning: (text) => invoke("find_meaning", { text }),
+  readIndex: () => invoke("read_index"),
+  updateIndex: () => invoke("update_index"),
+  readThemes: () => invoke("read_themes"),
+  readSearches: () => invoke("read_searches"),
+  saveSearch: (text) => invoke("save_search", { text }),
+  removeSearch: (text) => invoke("remove_search", { text }),
   readDub: (media, layer) => invoke("read_dub", { media, layer }),
   setDub: (layer, choice) => invoke("set_dub", { layer, choice }),
   makeDub: (layer, only) => invoke("make_dub", { layer, only }),

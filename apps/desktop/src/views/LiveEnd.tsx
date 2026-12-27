@@ -14,11 +14,12 @@ import {
 import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
-import type { ExportAsk, Speaker } from "../lib/library.ts";
+import type { ExportAsk, Linked, Speaker } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
 import { useSound, useSpot } from "../lib/sound.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
+import { Ask } from "./media/Analysis.tsx";
 import { useModelNames } from "./Tasks.tsx";
 
 /** What is left of a live session: the text can be used at once, and a better one may be on its way. */
@@ -42,6 +43,8 @@ export function LiveEnd({ media }: { media: string }) {
   const sound = useSound(media);
   const at = useSpot(sound, (spot) => spot.at);
   const playing = useSpot(sound, (spot) => spot.playing);
+  const analysis = useRead((library) => library.readAnalysis(media), `analysis ${media}`, "text", "tasks").value;
+  const [asking, setAsking] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [copied, setCopied] = useState(false);
   if (!file.value) return <Reading problem={file.problem} />;
@@ -90,6 +93,37 @@ export function LiveEnd({ media }: { media: string }) {
                 />
               ) : (
                 <p>{task.state === "done" ? t.betterThere : text.task.states[task.state]}</p>
+              )}
+            </Panel>
+          )}
+          {analysis && (
+            <Panel title={text.analysis.minutes}>
+              {analysis.minutes ? (
+                <>
+                  <h3 className="text-strong">{text.analysis.decisions}</h3>
+                  <Sentences media={media} list={analysis.minutes.decisions} none={text.analysis.noDecisions} />
+                  <h3 className="text-strong">{text.analysis.next}</h3>
+                  <Sentences media={media} list={analysis.minutes.next} none={text.analysis.noNext} />
+                  <a href={hrefOf({ page: "media", media, step: "analysis" }, { tab: "minutes" })}>
+                    {text.analysis.title}
+                  </a>
+                </>
+              ) : (
+                <div className="line">
+                  <span className="quiet">{text.analysis.minutesHint}</span>
+                  <Button
+                    icon="spark"
+                    disabled={tasks?.some(
+                      (one) =>
+                        one.kind === "study" &&
+                        one.media === media &&
+                        !["done", "failed", "cancelled"].includes(one.state),
+                    )}
+                    onClick={() => setAsking(true)}
+                  >
+                    {text.analysis.makeMinutes}
+                  </Button>
+                </div>
               )}
             </Panel>
           )}
@@ -146,6 +180,7 @@ export function LiveEnd({ media }: { media: string }) {
           )}
         </div>
       </div>
+      {asking && analysis && <Ask view={analysis} parts={["minutes"]} onClose={() => setAsking(false)} />}
       {erasing && (
         <Dialog
           open
@@ -173,6 +208,22 @@ export function LiveEnd({ media }: { media: string }) {
       )}
       <Ready />
     </>
+  );
+}
+
+function Sentences({ media, list, none }: { media: string; list: Linked[]; none: string }) {
+  if (!list.length) return <p className="quiet">{none}</p>;
+  return (
+    <ul className="plain-list">
+      {list.map((one) => (
+        <li key={`${one.segment} ${one.text}`}>
+          {one.text}{" "}
+          <a href={hrefOf({ page: "media", media, step: "transcript" }, { at: String(one.from) })}>
+            {formatTime(one.from)}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

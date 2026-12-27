@@ -1,3 +1,4 @@
+import { sampleContext } from "./sample-context.ts";
 import type {
   DubChoice,
   DubState,
@@ -323,6 +324,22 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
           ],
         },
       ];
+  if (glossaries[1]) {
+    const [nato, council, kyiv] = glossaries[1].terms;
+    Object.assign(nato, { category: "acronym" });
+    Object.assign(council, { category: "organisation" });
+    Object.assign(kyiv, { category: "place" });
+    glossaries[1].terms.push({
+      ...term("Elena Varga", "keep"),
+      category: "official",
+      office: {
+        title: { "pt-BR": "Ministra das Águas", en: "Minister of Water" },
+        since: "2025-03-14",
+        checked: "2026-08-20",
+        source: "Diário oficial, edição 212",
+      },
+    });
+  }
   const choices = new Map<string, Choices>();
   if (!empty) choices.set(sampleProject, { notes: "Pedir à Lúcia a lista dos moradores de 1987." });
   const plainStyle: Style = {
@@ -793,6 +810,27 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     nudgeCaptions: async () => {},
     fitCaptions: async () => {},
     showMain: async () => {},
+    async renameMedia(key, name) {
+      const one = media(key);
+      if (one) one.name = name;
+      return changed(undefined);
+    },
+    ...sampleContext({
+      empty,
+      id,
+      changed,
+      segments: (key) => texts.get(key) ?? [],
+      write: (key, segment, text) => {
+        texts.set(
+          key,
+          (texts.get(key) ?? []).map((one) => (one.id === segment ? { ...one, text } : one)),
+        );
+        tell({ kind: "text", layer: key });
+      },
+      speakers: () => speakers,
+      layers: () => layers,
+      add: (glossary) => (glossaries = [...glossaries, glossary]),
+    }),
     async readDub() {
       const list = (texts.get(layers.find((one) => one.kind === "translation")?.id ?? "") ?? []).slice(0, 7);
       const states: DubState[] = ["fits", "fits", "fits", "faster", "long", "fits", "waiting"];

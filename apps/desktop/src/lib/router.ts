@@ -27,6 +27,9 @@ export const steps = [
   "check",
   "video",
   "dubbing",
+  "analysis",
+  "review",
+  "context",
 ] as const;
 export type Step = (typeof steps)[number];
 

@@ -60,19 +60,27 @@ export function useModelNames() {
 
 /** Where a task shows what it made. */
 export const taskHref = (task: Task) =>
-  task.kind === "render"
-    ? hrefOf({ page: "media", media: task.media, step: "video" })
-    : task.kind === "dub"
-      ? hrefOf({ page: "media", media: task.media, step: "dubbing" })
-      : task.kind === "sound"
-        ? hrefOf({ page: "media", media: task.media, step: "audio" })
-        : task.kind === "voices"
-          ? hrefOf({ page: "media", media: task.media, step: "speakers" })
-          : task.kind === "rehear"
-            ? hrefOf({ page: "media", media: task.media, step: "transcript" })
-            : task.kind === "translate" && task.layer
-              ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
-              : hrefOf({ page: "task", task: task.id });
+  task.kind === "review"
+    ? hrefOf({ page: "media", media: task.media, step: "review" }, task.layer ? { layer: task.layer } : {})
+    : task.kind === "study"
+      ? hrefOf({ page: "media", media: task.media, step: "analysis" })
+      : task.kind === "index"
+        ? hrefOf({ page: "library" })
+        : task.kind === "cross"
+          ? hrefOf({ page: "media", media: task.media, step: "compare" })
+          : task.kind === "render"
+            ? hrefOf({ page: "media", media: task.media, step: "video" })
+            : task.kind === "dub"
+              ? hrefOf({ page: "media", media: task.media, step: "dubbing" })
+              : task.kind === "sound"
+                ? hrefOf({ page: "media", media: task.media, step: "audio" })
+                : task.kind === "voices"
+                  ? hrefOf({ page: "media", media: task.media, step: "speakers" })
+                  : task.kind === "rehear"
+                    ? hrefOf({ page: "media", media: task.media, step: "transcript" })
+                    : task.kind === "translate" && task.layer
+                      ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
+                      : hrefOf({ page: "task", task: task.id });
 
 /** What a task does, in words. A transcription is what most of them are, and says nothing more. */
 export function useTaskKind() {
@@ -82,6 +90,8 @@ export function useTaskKind() {
     const language = task.language ? words.language(task.language) : "";
     if (task.kind === "translate") return fill(text.task.translationTo, { language });
     if (task.kind === "render") return language ? fill(text.task.renderIn, { language }) : text.task.render;
+    if (task.kind === "review" || task.kind === "study" || task.kind === "index" || task.kind === "cross")
+      return text.task[task.kind];
     if (task.kind === "voices") return text.task.voices;
     if (task.kind === "sound") return text.task.sound;
     if (task.kind === "dub") return text.task.dub;
@@ -101,17 +111,19 @@ export function Tasks() {
   const stateName = (task: Task) =>
     task.state !== "running"
       ? text.task.states[task.state]
-      : task.kind === "translate"
-        ? text.task.translating
-        : task.kind === "render"
-          ? text.task.rendering
-          : task.kind === "dub"
-            ? text.task.dubbing
-            : task.kind === "sound"
-              ? text.task.treating
-              : task.kind === "voices"
-                ? text.task.listening
-                : text.task.states.running;
+      : ["review", "study", "index", "cross"].includes(task.kind)
+        ? text.task.reading
+        : task.kind === "translate"
+          ? text.task.translating
+          : task.kind === "render"
+            ? text.task.rendering
+            : task.kind === "dub"
+              ? text.task.dubbing
+              : task.kind === "sound"
+                ? text.task.treating
+                : task.kind === "voices"
+                  ? text.task.listening
+                  : text.task.states.running;
   if (!value) return <Reading problem={problem} />;
 
   const shown = value.filter((task) => !task.hidden);
