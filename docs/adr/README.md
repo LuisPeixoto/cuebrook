@@ -12,6 +12,7 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0006](0006-engine-process.md) | Each engine is a program of its own, and proves itself before it is used | 3 |
 | [0007](0007-local-translation.md) | Local translation with a model made for it, in numbered lines | 4 |
 | [0008](0008-editor.md) | Changes are recorded as what left and what entered, and the core plays the sound | 5 |
+| [0009](0009-subtitles.md) | Subtitles are a layer that follows its text, and one drawing serves the preview and the video | 6 |
 
 ## Still open
 
