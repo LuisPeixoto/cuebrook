@@ -51,6 +51,8 @@ recording takes longer than on Apple silicon. The checks of each push run on App
   [measures its own screens](adr/0003-the-app-measures-itself.md) inside the real webview.
 - **Every push, too**: the built app imports a folder with the seventeen formats, by its own buttons, is killed in the middle and opened again. Everything must be
   there, and every original must have the same checksum.
+- **In the servers there is no sound card.** There, a check plays to one that nobody hears, with the same clock, and records a file in the place of a microphone.
+  Real cards, microphones and the sound of the computer are tried by a person.
 - **Before each release**: the pipeline installs the `.exe`, `.msi`, `.deb`, `.AppImage` and the `.dmg` for Apple silicon, opens the installed app, lets it measure
   itself, checks that it remembers its settings and imports the same folder. The `.dmg` for Intel is opened by hand. What was not tried is said in the notes.
 
