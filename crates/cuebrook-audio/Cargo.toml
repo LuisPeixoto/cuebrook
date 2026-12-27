@@ -1,6 +1,6 @@
 [package]
 name = "cuebrook-audio"
-description = "Plays the light copy of a sound, from any moment and at any speed"
+description = "Plays the light copy of a sound, and records microphones and the computer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,8 +11,12 @@ publish.workspace = true
 
 [dependencies]
 cpal.workspace = true
+serde.workspace = true
 symphonia.workspace = true
 
+# Without it, Linux only sees the cards, and not what they play.
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { workspace = true, features = ["pulseaudio"] }
 
 [lints]
 workspace = true

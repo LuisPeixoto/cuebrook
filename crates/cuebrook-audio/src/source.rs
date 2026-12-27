@@ -19,6 +19,8 @@ pub enum SoundError {
     Missing,
     /// The computer has no place to play a sound.
     NoDevice,
+    /// The system did not let the app hear.
+    NotAllowed,
 }
 
 impl fmt::Display for SoundError {
