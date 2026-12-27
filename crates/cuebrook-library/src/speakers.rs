@@ -81,6 +81,13 @@ impl Runner {
         told: &mut dyn FnMut(u8),
     ) -> Result<()> {
         let start = Instant::now();
+        // Turned on once, it is for every file of the project, until its voices are forgotten.
+        let kept = {
+            let store = lock(&self.store);
+            let project = store.one_media(store.layer(layer)?.media)?.media.project;
+            !store.signatures(project)?.is_empty()
+        };
+        let ask = &VoicesAsk { remember: ask.remember || kept, ..ask.clone() };
         let search = Search {
             audio,
             voices: &ears.model,
