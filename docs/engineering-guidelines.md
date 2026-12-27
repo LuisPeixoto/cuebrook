@@ -378,4 +378,5 @@ Each one has an issue.
 | `glib` 0.18, brought by the GTK layer of Tauri on Linux, is old and has an advisory; Tauri has to move first | 6, 14 | [#12](https://github.com/LuisPeixoto/cuebrook/issues/12) |
 | Installers are not signed; it is the last piece of work before 1.0 | 6 | [#13](https://github.com/LuisPeixoto/cuebrook/issues/13) |
 | Nobody who uses a screen reader every day has tried the interface | 11 | [#14](https://github.com/LuisPeixoto/cuebrook/issues/14) |
+| Microphone, sound of the computer and captions over other apps were tried only with a file in the place of the microphone, on one Mac; a recording of eight hours was made on the disk, and not waited for | 2 | [#8](https://github.com/LuisPeixoto/cuebrook/issues/8) |
 | The name Cuebrook was not searched in trademark registers | 3 | [#17](https://github.com/LuisPeixoto/cuebrook/issues/17) |

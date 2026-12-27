@@ -19,8 +19,10 @@ crates/cuebrook-network   the only door to the internet, that offline mode close
 crates/cuebrook-providers external services, and the keys in the keychain of the system   exists
 crates/cuebrook-subtitles formats, cutting by meaning, rules of reading and styles      exists
 crates/cuebrook-draw      draws a subtitle at a moment, for the preview and the video   exists
-crates/cuebrook-audio     plays the light copy, from any moment and at any speed        exists
+crates/cuebrook-audio     plays the light copy, and records the microphone and the computer  exists
 crates/cuebrook-documents DOCX, PDF and XLSX, with the letters of any writing             exists
+crates/cuebrook-voice     who speaks, clean sound, separation, noises, and the voice of the dubbing   exists
+voice                     the program that runs those models, over sherpa-onnx           exists
 crates/cuebrook-cli       the command line                                             phase 10
 ```
 
@@ -35,7 +37,9 @@ crates/cuebrook-cli       the command line                                      
 6. **Media stays out of the database**, and originals are opened only to be read.
 7. **Tracks from the start.** A media has any number of audio and subtitle tracks, so dubbing needs no rework.
 8. **Everything is bounded**: sizes, times, memory, retries. Limits are written in the guides.
-9. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
+9. **A treated sound has a map of its times.** What is heard in it is written in the time of the original.
+10. **What is recorded is on the disk within a second**, and the file is made from there, so a crash and a normal end follow the same path.
+11. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
 
 ## Between the core and the window
 

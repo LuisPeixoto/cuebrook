@@ -7,8 +7,8 @@
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-17120F" alt="Windows, macOS and Linux" />
 </p>
 
-Cuebrook is a desktop studio for transcription, translation and, in the next phases, subtitles and video. It works offline with free models, asks for no account and
-no key, and will take a recording from import to the finished video without another program.
+Cuebrook is a desktop studio for transcription, translation, subtitles, video, live text and dubbing. It works offline with free models, asks for no account and
+no key, and takes a recording from import to the finished video without another program.
 
 > **It is being built.** What is below is in the source code and goes out in version 1.0, with [the next phases](docs/roadmap.md). The last release, 0.2, keeps
 > projects and imports files, and does not transcribe.
@@ -27,6 +27,11 @@ no key, and will take a recording from import to the finished video without anot
 - **What a person approved is never replaced**, and a change in the original marks what is outdated.
 - **Eight formats of subtitles**, to open and to save, alone or in two languages.
 - **Outside services are optional.** The key stays in the keychain of the system, and a question with the price comes before anything is sent.
+- **An editor** where a click on a word plays it, with a whole review possible from the keyboard, history and search over everything that was said.
+- **Subtitles and finished videos**, with styles, a quality check, and one file for each language.
+- **Who speaks**, found with no account, and a sound treatment that keeps every time right.
+- **Live**: a meeting written and translated as it happens, with captions over any other app. A crash loses at most a second.
+- **Dubbing** with ready voices, in the time of the original, always marked as synthetic. Nobody's voice is imitated.
 - **Projects** for seventeen formats of audio and video. The originals are never touched.
 
 [Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version),
@@ -43,10 +48,6 @@ These are pictures of the approved design, not of the running app.
 
 ## What it will do
 
-- **Edit** by clicking words and hearing them, with the whole review possible from the keyboard.
-- **Subtitle** with reading rules, styles, word highlights, and export to every common format.
-- **Render** the finished videos, one for each language.
-- **Listen live**, tell speakers apart, clean audio and dub.
 - **Understand** names, offices and terms of politics and journalism, and never change what was said.
 
 The [roadmap](docs/roadmap.md) says when each of the 59 screens and 534 requirements arrives, in ten phases.
@@ -69,6 +70,7 @@ cd cuebrook
 npm ci
 tools/build-worker.sh   # once, a minute
 tools/build-writer.sh   # once, a minute
+tools/build-voice.sh    # once, a minute
 tools/build-ffmpeg.sh   # once, some minutes
 npm run tauri dev
 ```
@@ -81,6 +83,10 @@ npm run tauri dev
 | [Editor](docs/guides/editor.md) | Reviewing with the keyboard, speakers, history, export, backups and sharing |
 | [Subtitles](docs/guides/subtitles.md) | How they are cut, styles, the quality check and files of other programs |
 | [Video](docs/guides/video.md) | Finished videos: subtitles in the picture or in tracks, audio tracks, formats and batches |
+| [Speakers](docs/guides/speakers.md) | Finding who speaks, checking it, and voice signatures |
+| [Sound treatment](docs/guides/sound.md) | Noise, silence, volume, separation of voice and music, and times that stay right |
+| [Recording and live](docs/guides/live.md) | Recording, live text and translation, captions over other apps, permissions |
+| [Dubbing](docs/guides/dubbing.md) | Synthetic voices in the time of the original |
 | [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
