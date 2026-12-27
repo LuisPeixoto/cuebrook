@@ -126,7 +126,8 @@ case "$target" in
   x86_64-apple-darwin) options+=(--arch=x86_64 --enable-cross-compile --target-os=darwin "--cc=clang -arch x86_64" --extra-cflags=-mmacosx-version-min=13.0 --extra-ldflags=-mmacosx-version-min=13.0 --enable-videotoolbox) ;;
   aarch64-apple-darwin) options+=(--arch=arm64 --enable-cross-compile --target-os=darwin "--cc=clang -arch arm64" --extra-cflags=-mmacosx-version-min=13.0 --extra-ldflags=-mmacosx-version-min=13.0 --enable-videotoolbox) ;;
   # w32threads, so the programs need no DLL of MinGW beside them.
-  x86_64-pc-windows-msvc) options+=(--arch=x86_64 --target-os=mingw32 --disable-pthreads --enable-w32threads --extra-ldflags=-static --enable-mediafoundation --enable-ffnvcodec --enable-nvenc) ;;
+  # The encoder of Media Foundation does not compile without Direct3D 11, that is loaded only when it is used.
+  x86_64-pc-windows-msvc) options+=(--arch=x86_64 --target-os=mingw32 --disable-pthreads --enable-w32threads --extra-ldflags=-static --enable-mediafoundation --enable-d3d11va --enable-ffnvcodec --enable-nvenc) ;;
   x86_64-unknown-linux-gnu) options+=(--extra-ldflags=-static-libgcc --enable-ffnvcodec --enable-nvenc) ;;
   *) echo "There is no recipe for $target" >&2; exit 1 ;;
 esac
