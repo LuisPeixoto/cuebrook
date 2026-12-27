@@ -23,7 +23,13 @@ crates/cuebrook-audio     plays the light copy, and records the microphone and t
 crates/cuebrook-documents DOCX, PDF and XLSX, with the letters of any writing             exists
 crates/cuebrook-voice     who speaks, clean sound, separation, noises, and the voice of the dubbing   exists
 voice                     the program that runs those models, over sherpa-onnx           exists
-crates/cuebrook-cli       the command line                                             phase 10
+crates/cuebrook-plugins   plugins: their packages, permissions, and the box where they run   exists
+crates/cuebrook-api       the server of the local API                                    exists
+crates/cuebrook-seal      files that only open with a password, in the format of age     exists
+crates/cuebrook-cli       the command of the terminal, and the program of that box       exists
+plugins                   three complete plugins, and the list to discover them          exists
+releases                  the signed list of versions                                    exists
+site                      the page of the project                                        exists
 ```
 
 ## Rules
@@ -40,7 +46,9 @@ crates/cuebrook-cli       the command line                                      
 9. **A model never writes in a text.** It proposes, rules drop what is not about the writing, and a person accepts. What it says about a text has the number of a passage.
 10. **A treated sound has a map of its times.** What is heard in it is written in the time of the original.
 11. **What is recorded is on the disk within a second**, and the file is made from there, so a crash and a normal end follow the same path.
-12. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
+12. **A plugin only reads and writes lines.** It has no file, no network and no window. What it wants, it asks the app for.
+13. **What arrives is checked against a promise** that came by a safer way: a pinned checksum, or a list with a signature.
+14. **One function answers for the data folder**, and `CUEBROOK_HOME` replaces it in tests and demonstrations.
 
 ## Between the core and the window
 

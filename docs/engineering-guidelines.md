@@ -380,4 +380,6 @@ Each one has an issue.
 | Nobody who uses a screen reader every day has tried the interface | 11 | [#14](https://github.com/LuisPeixoto/cuebrook/issues/14) |
 | Microphone, sound of the computer and captions over other apps were tried only with a file in the place of the microphone, on one Mac; a recording of eight hours was made on the disk, and not waited for | 2 | [#8](https://github.com/LuisPeixoto/cuebrook/issues/8) |
 | The review, the analysis and the search by meaning were measured with short made texts. The errors in names have no reference set of real recordings | 13 | [#44](https://github.com/LuisPeixoto/cuebrook/issues/44) |
+| Plugins, the local API, updates and projects with a password were reviewed only by who wrote them ([review](security-review.md)) | 6 | [#10](https://github.com/LuisPeixoto/cuebrook/issues/10) |
+| The key that signs the updates does not exist yet, so no copy updates itself ([how to make it](releasing.md)) | 6 | [#13](https://github.com/LuisPeixoto/cuebrook/issues/13) |
 | The name Cuebrook was not searched in trademark registers | 3 | [#17](https://github.com/LuisPeixoto/cuebrook/issues/17) |
