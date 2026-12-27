@@ -431,7 +431,9 @@ impl Drawer {
         let (width, height) = (image.placement.width, image.placement.height);
         let points: Vec<u8> = image
             .data
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|point| {
                 let over = u16::from(point[3]);
                 #[allow(clippy::cast_possible_truncation, reason = "a part of 255")]
@@ -503,7 +505,7 @@ mod tests {
     }
 
     fn has(picture: &Picture, wanted: [u8; 3]) -> usize {
-        picture.pixels.chunks_exact(4).filter(|point| point[3] == 255 && point[..3] == wanted).count()
+        picture.pixels.as_chunks::<4>().0.iter().filter(|point| point[3] == 255 && point[..3] == wanted).count()
     }
 
     #[test]
@@ -530,7 +532,8 @@ mod tests {
         let cue = cue("Então a água decidiu.");
         let place = |picture: &Picture| {
             let wide = picture.width as usize;
-            let found = picture.pixels.chunks_exact(4).position(|point| point[..3] == [0xF4, 0x43, 0x2C]).unwrap();
+            let found =
+                picture.pixels.as_chunks::<4>().0.iter().position(|point| point[..3] == [0xF4, 0x43, 0x2C]).unwrap();
             found % wide
         };
         let first = place(&drawer.draw(&cue, &style, 1_100, 1920, 1080).unwrap());
@@ -576,8 +579,13 @@ mod tests {
         let mut drawer = Drawer::new("en", false);
         let plain = Style { background: None, ..Style::default() };
         let one = drawer.draw(&cue("Hi 🙂"), &plain, 1_500, 1920, 1080).unwrap();
-        let yellow =
-            one.pixels.chunks_exact(4).filter(|point| point[0] > 220 && point[1] > 170 && point[2] < 120).count();
+        let yellow = one
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|point| point[0] > 220 && point[1] > 170 && point[2] < 120)
+            .count();
         assert!(yellow > 200, "{yellow}");
     }
 

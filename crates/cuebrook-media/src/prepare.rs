@@ -42,12 +42,12 @@ pub struct Prepared {
     pub duration: Millis,
 }
 
-/// Whether both working files are there and whole.
 /// The light copy of the sound of a media.
 pub fn light_copy(dir: &Path) -> PathBuf {
     dir.join(AUDIO)
 }
 
+/// Whether both working files are there and whole.
 pub fn prepared(dir: &Path) -> bool {
     dir.join(AUDIO).is_file() && Peaks::open(dir).is_ok()
 }

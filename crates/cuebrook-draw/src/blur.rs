@@ -8,7 +8,7 @@ pub fn soften(picture: &mut Pixmap, radius: f32) {
         return;
     }
     let (width, height) = (picture.width() as usize, picture.height() as usize);
-    let mut points: Vec<u8> = picture.data().chunks_exact(4).map(|point| point[3]).collect();
+    let mut points: Vec<u8> = picture.data().as_chunks::<4>().0.iter().map(|point| point[3]).collect();
     let mut line = vec![0_u8; width.max(height)];
     for _ in 0..3 {
         for row in 0..height {
@@ -19,8 +19,8 @@ pub fn soften(picture: &mut Pixmap, radius: f32) {
         }
     }
     // It is black, so the opacity is all that there is.
-    for (point, opacity) in picture.data_mut().chunks_exact_mut(4).zip(points) {
-        point.copy_from_slice(&[0, 0, 0, opacity]);
+    for (point, opacity) in picture.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(points) {
+        *point = [0, 0, 0, opacity];
     }
 }
 

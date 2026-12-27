@@ -7,6 +7,7 @@ mod acceleration;
 mod captions;
 mod editor;
 mod export;
+mod film;
 mod hardware;
 mod health;
 mod import;
@@ -102,6 +103,7 @@ pub struct Library {
     tray: subtitles::Tray,
     /// The letters of the computer, found the first time a document needs them.
     pages: std::sync::LazyLock<Mutex<cuebrook_documents::Pages>>,
+    reel: film::Reel,
     /// What the preview of the subtitles draws, and the one of the styles.
     stage: Mutex<Option<captions::Stage>>,
     samples: Mutex<Option<(String, cuebrook_draw::Drawer)>>,
@@ -154,6 +156,7 @@ impl Library {
             import: Arc::default(),
             tray: subtitles::Tray::default(),
             pages: std::sync::LazyLock::new(Mutex::default),
+            reel: film::Reel::default(),
             stage: Mutex::default(),
             samples: Mutex::default(),
             moves,

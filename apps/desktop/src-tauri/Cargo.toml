@@ -23,6 +23,8 @@ tauri-build = { version = "2", features = [] }
 base64.workspace = true
 cuebrook-audio.workspace = true
 cuebrook-core.workspace = true
+cuebrook-draw.workspace = true
+cuebrook-subtitles.workspace = true
 cuebrook-library.workspace = true
 cuebrook-media.workspace = true
 cuebrook-storage.workspace = true

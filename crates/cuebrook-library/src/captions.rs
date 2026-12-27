@@ -21,6 +21,8 @@ struct Options {
     /// What a person looked at and accepted as it is.
     /// With how much it was wrong: when that changes, the warning is back.
     accepted: Vec<(SegmentId, Fault, u64)>,
+    /// They came from a file of subtitles, so each passage is one already, with the lines and the times that its author gave.
+    as_is: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -127,6 +129,20 @@ fn segment(made: &Made, passages: &[Segment]) -> Segment {
     }
 }
 
+/// The subtitles of a text, as nobody touched them.
+fn fresh(passages: &[Segment], options: &Options, language: &str) -> Vec<Segment> {
+    if options.as_is {
+        let same = |one: &Segment| Segment {
+            words: one.words.clone(),
+            source: Some(one.id),
+            speaker: one.speaker,
+            ..Segment::new(one.from, one.to, &one.text, Origin::Machine)
+        };
+        return passages.iter().map(same).collect();
+    }
+    cut(passages, &options.rules, language).iter().map(|one| segment(one, passages)).collect()
+}
+
 fn lines(cues: &[Segment]) -> Vec<Line> {
     cues.iter().map(|one| Line { from: one.from, to: one.to, text: one.text.clone() }).collect()
 }
@@ -182,7 +198,7 @@ impl Library {
     }
 
     /// Makes the subtitles of a text, or says which ones it already has.
-    pub fn make_captions(&self, text: LayerId) -> Result<LayerId> {
+    pub fn make_captions(&self, text: LayerId, style: Option<&Style>) -> Result<LayerId> {
         let mut store = self.store();
         let of = store.layer(text)?;
         if of.kind == LayerKind::Subtitles {
@@ -198,7 +214,13 @@ impl Library {
         if passages.is_empty() {
             return Err(Problem::NoText);
         }
-        let options = Options { rules: Rules::of(&of.language), made: marks(&passages), ..Options::default() };
+        let options = Options {
+            rules: Rules::of(&of.language),
+            style: style.map(Style::safe).unwrap_or_default(),
+            made: marks(&passages),
+            as_is: of.engine.is_empty() && passages.iter().all(|one| one.origin == Origin::Imported),
+            ..Options::default()
+        };
         let new = NewLayer {
             media: of.media,
             kind: LayerKind::Subtitles,
@@ -209,8 +231,7 @@ impl Library {
         };
         // Cutting a long text takes a moment, and the library is not held meanwhile.
         drop(store);
-        let cues: Vec<_> =
-            cut(&passages, &options.rules, &of.language).iter().map(|one| segment(one, &passages)).collect();
+        let cues = fresh(&passages, &options, &of.language);
         let mut store = self.store();
         let layer = store.add_layer(&new, now())?;
         store.add_segments(layer, &cues)?;
@@ -300,8 +321,7 @@ impl Library {
             one.source.is_some_and(|id| changed.contains(&id))
                 || spans.iter().any(|(from, to)| one.from < *to && one.to > *from)
         };
-        let fresh: Vec<_> =
-            cut(&passages, &options.rules, &layer.language).iter().map(|one| segment(one, &passages)).collect();
+        let fresh = fresh(&passages, &options, &layer.language);
         let (out, into, left) = follow(&old, &fresh, &touched, force);
         let mut store = self.store();
         if !out.is_empty() || !into.is_empty() {
@@ -337,13 +357,13 @@ impl Library {
             (layer, options)
         };
         options.rules = rules.safe();
+        options.as_is &= !again;
         if again {
             let (old, passages) = {
                 let store = self.store();
                 (store.segments(id)?, store.segments(layer.source.ok_or(Problem::NotFound)?)?)
             };
-            let fresh: Vec<_> =
-                cut(&passages, &options.rules, &layer.language).iter().map(|one| segment(one, &passages)).collect();
+            let fresh = fresh(&passages, &options, &layer.language);
             let (out, into, left) = follow(&old, &fresh, &|_| true, false);
             if left == 0 {
                 options.made = marks(&passages);
