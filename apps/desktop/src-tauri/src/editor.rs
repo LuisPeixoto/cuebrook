@@ -22,11 +22,12 @@ type Result<T> = std::result::Result<T, Problem>;
 
 /// The one sound that plays. Another file takes the place of the one that was open.
 #[derive(Default)]
-pub struct Sound(Mutex<Option<(MediaId, Player)>>);
+pub struct Sound(Mutex<Option<((MediaId, bool), Player)>>);
 
 #[derive(Clone, Serialize)]
 struct Heard {
     media: MediaId,
+    treated: bool,
     at: u64,
     playing: bool,
 }
@@ -37,29 +38,37 @@ fn volume() -> f32 {
     if quiet { 0.0 } else { 1.0 }
 }
 
-/// Plays a file from a moment, until another one or the end. The place is told by the event `cuebrook-sound`.
-#[tauri::command(async)]
-pub fn play_sound<R: Runtime>(
-    app: AppHandle<R>,
-    shelf: Desk,
-    sound: State<Sound>,
+/// What to play: a file or its treated copy, that is another sound in its own time.
+#[derive(serde::Deserialize)]
+pub struct Play {
     media: MediaId,
+    treated: bool,
     from: u64,
     until: Option<u64>,
     speed: f32,
-) -> Result<()> {
+}
+
+/// Plays from a moment, until another one or the end. The place is told by the event `cuebrook-sound`.
+#[tauri::command(async)]
+pub fn play_sound<R: Runtime>(app: AppHandle<R>, shelf: Desk, sound: State<Sound>, play: Play) -> Result<()> {
+    let Play { media, treated, from, until, speed } = play;
     if !speed.is_finite() || until.is_some_and(|until| until <= from) {
         return Err(Problem::Unexpected("sound: not accepted".into()));
     }
     let mut open = sound.0.lock().unwrap_or_else(PoisonError::into_inner);
-    if open.as_ref().is_none_or(|(id, _)| *id != media) {
-        let path = shelf.get()?.light_sound(media)?;
+    if open.as_ref().is_none_or(|(id, _)| *id != (media, treated)) {
+        let library = shelf.get()?;
+        let path = if treated {
+            cuebrook_media::light_copy(&library.treated_dir(media)?)
+        } else {
+            library.light_sound(media)?
+        };
         let app = app.clone();
         let tell = move |spot: Spot| {
-            drop(app.emit("cuebrook-sound", Heard { media, at: spot.at, playing: spot.playing }));
+            drop(app.emit("cuebrook-sound", Heard { media, treated, at: spot.at, playing: spot.playing }));
         };
         let player = Player::open(&path, volume(), tell).map_err(|_| Problem::SoundNotReady)?;
-        *open = Some((media, player));
+        *open = Some(((media, treated), player));
     }
     if let Some((_, player)) = open.as_ref() {
         player.play(from, until, speed.clamp(0.5, 2.0));

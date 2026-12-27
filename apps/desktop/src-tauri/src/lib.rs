@@ -6,6 +6,7 @@ mod commands;
 mod editor;
 mod self_check;
 mod settings;
+mod sound;
 mod speech;
 mod text;
 mod video;
@@ -143,6 +144,15 @@ pub fn run() {
             editor::new_speaker,
             editor::save_speaker,
             editor::merge_speakers,
+            sound::read_sound,
+            sound::set_sound,
+            sound::listen_to_sound,
+            sound::treat_sound,
+            sound::drop_treated,
+            sound::save_sound,
+            sound::save_treatment,
+            sound::remove_treatment,
+            sound::read_treated_waveform,
             voices::read_voices,
             voices::find_speakers,
             voices::forget_voices,

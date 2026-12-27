@@ -112,10 +112,14 @@ pub(crate) fn one_file<R: Runtime>(
     }
 }
 
+/// These characters are not allowed in a name on Windows, and a slash is a folder everywhere.
+pub(crate) fn file_name(name: &str) -> String {
+    name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ")
+}
+
 /// Asks where to save. In a check, it is beside the files of the check.
 pub(crate) fn place<R: Runtime>(app: &AppHandle<R>, title: &str, name: &str, extension: &str) -> Option<PathBuf> {
-    // These characters are not allowed in a name on Windows, and a slash is a folder everywhere.
-    let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ");
+    let name = file_name(name);
     match crate::self_check::chosen_files() {
         Some(files) => files.first().map(|file| file.with_file_name(format!("exported.{extension}"))),
         None => {
