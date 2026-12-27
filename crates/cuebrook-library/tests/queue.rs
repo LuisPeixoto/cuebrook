@@ -663,16 +663,21 @@ fn no_more_tasks_run_at_once_than_the_user_allows() {
     let allowed = Arc::new(Allowed(Counting(Arc::clone(&counter)), AtomicUsize::new(1)));
     let library = open(home.path(), Arc::clone(&allowed) as Arc<dyn Engines>, 4);
     let one = media(&library, &sound(files.path(), &vec![0; 4 * 32_000]));
-    let run = |count: usize| {
+    let run = |count: usize, together: usize| {
+        // Each one waits in the middle, until as many as can run are there, however busy the computer is.
+        *counter.hold.lock().unwrap() = Some(2);
         let ids = library.transcribe(&vec![one; count], &options(), 0).unwrap();
+        wait("the ones that run", 60, || (counter.at_once.load(Ordering::SeqCst) == together).then_some(()));
+        std::thread::sleep(Duration::from_millis(200));
+        *counter.hold.lock().unwrap() = None;
         for id in ids {
             until(&library, id, TaskState::Done);
         }
         counter.most_at_once.swap(0, Ordering::SeqCst)
     };
-    assert_eq!(run(4), 1);
+    assert_eq!(run(4, 1), 1);
     allowed.1.store(3, Ordering::SeqCst);
-    assert_eq!(run(9), 3);
+    assert_eq!(run(9, 3), 3);
 }
 
 /// It uses the keychain of the computer, with a name of its own.
