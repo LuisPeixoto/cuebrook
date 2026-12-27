@@ -2492,6 +2492,8 @@ export const ptBR = {
     isReady: "Trecho do arquivo final",
     unplayable: "O trecho ficou pronto, mas este sistema não toca o formato dele aqui.",
     unplayableBody: "O vídeo final não muda. Para assistir nesta tela, instale os codecs de vídeo do sistema.",
+    unplayablePackage:
+      "O vídeo final não muda. O AppImage mostra só a prévia leve; os pacotes .deb e .rpm tocam o vídeo.",
     same: "Prévia idêntica ao arquivo final",
     tracks: "Faixas do arquivo",
     addTrack: "Adicionar faixa de áudio",

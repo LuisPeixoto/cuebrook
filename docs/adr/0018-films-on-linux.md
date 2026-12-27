@@ -18,6 +18,8 @@ watched at all. It was measured in WebKitGTK 2.50: the address of the app fails,
 - **It gives, and never takes**: `GET` alone, of a film of the library by its number or of the piece that was just made. A path has no way in.
 - **The policy of the window lets it play from there, and nothing else**: pictures, code and commands still come only from the app.
 - **When it does not start, the light preview is there**, as before.
+- **An AppImage has only the light preview**, and says so. It carries the window of the system it was built on, and not GStreamer: the part that reads H.264 there is under the GPL,
+  and this project does not ship what it cannot license. Asking such a window for a film stopped it for ever.
 
 ## Not chosen
 

@@ -29,7 +29,7 @@ export function Film(props: { media: Media; sound: Sound; overlay?: Overlay; rat
   const text = useText().captions;
   const { library } = useDesk();
   const video = useRef<HTMLVideoElement>(null);
-  const [light, setLight] = useState(false);
+  const [light, setLight] = useState(() => !library.playsFilms());
   const address = media.probe.video ? library.filmAddress(media.id) : null;
   const playing = useSpot(sound, (spot) => spot.playing);
 

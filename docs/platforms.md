@@ -30,7 +30,7 @@ recording takes longer than on Apple silicon. The checks of each push run on App
 | Difference | Rule |
 |---|---|
 | Three webviews draw the interface | Only web features present in all three; native controls restyled by the kit; the app measures itself in each one |
-| Codecs of video | Never assumed. The file is tried at import, and a light preview is made when the system cannot play it |
+| Codecs of video | Never assumed. The file is tried at import, and a light preview is made when the system cannot play it. An `.AppImage` always uses the light preview |
 | Audio, in and out | Played and recorded in Rust: WASAPI, CoreAudio, and PipeWire, PulseAudio or ALSA. The window only shows the position |
 | Sound of the system | WASAPI loopback, taps of CoreAudio from macOS 14.2, monitors of PipeWire or PulseAudio. Where it is missing, the screen says so |
 | Captions above other windows | Asked of the system. On Wayland the desktop decides |

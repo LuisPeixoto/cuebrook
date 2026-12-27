@@ -85,7 +85,7 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
   const [name, setName] = useState(`{${marks.media}}_{${marks.language}}`);
   const [sample, setSample] = useState<(VideoSample & { turn: number }) | null>(null);
   /** The system does not play what was made. The file is right, and only cannot be watched here. */
-  const [unplayable, setUnplayable] = useState(false);
+  const [unplayable, setUnplayable] = useState(() => !library.playsFilms());
   const [busy, setBusy] = useState<"sample" | "all" | null>(null);
   const [said, setSaid] = useState("");
   const burned = how === "burned" || how === "bilingual";
@@ -186,7 +186,7 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
     setBusy("sample");
     const made = await run(() => library.renderSample(ask, at));
     if (made) {
-      setUnplayable(false);
+      setUnplayable(!library.playsFilms());
       setSample({ ...made, turn: Date.now() });
     }
     setBusy(null);
@@ -234,7 +234,7 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
         <div className="stack">
           {sample && unplayable && (
             <Notice tone="warning" title={t.unplayable}>
-              {t.unplayableBody}
+              {library.playsFilms() ? t.unplayableBody : t.unplayablePackage}
             </Notice>
           )}
           {address ? (
