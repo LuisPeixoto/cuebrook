@@ -95,6 +95,7 @@ export const pages = [
   "/plugins?tab=discover",
   "/plugins?empty=1&tab=discover",
   "/settings/automation?empty=1",
+  "/settings/updates?empty=1",
   "/settings/performance?empty=1",
   "/tasks",
   "/tasks?empty=1",

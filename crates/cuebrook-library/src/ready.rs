@@ -41,6 +41,27 @@ fn data() -> Result<Data> {
     serde_json::from_str(DATA).map_err(|_| Problem::Unexpected("glossary: the ready one".into()))
 }
 
+/// The day of the one that comes with the app.
+pub(crate) fn made() -> String {
+    data().map(|data| data.made).unwrap_or_default()
+}
+
+/// Whether a text is a glossary as this one.
+pub(crate) fn check(text: &str) -> Result<()> {
+    let data: Data = serde_json::from_str(text).map_err(|_| Problem::NotAGlossary)?;
+    if data.terms.is_empty() || data.made.len() != 10 { Err(Problem::NotAGlossary) } else { Ok(()) }
+}
+
+impl Library {
+    /// The one that arrived after the app, when there is one, or the one that came with it.
+    fn ready_data(&self) -> Result<Data> {
+        let text = std::fs::read_to_string(self.dir.join("components").join("geopolitics.json")).ok();
+        let arrived: Option<Data> = text.and_then(|text| serde_json::from_str(&text).ok());
+        let own = data()?;
+        Ok(arrived.filter(|one| one.made > own.made).unwrap_or(own))
+    }
+}
+
 /// Letters that fit in what an engine is told to expect.
 const EXPECTED: usize = 600;
 
@@ -67,7 +88,7 @@ pub(crate) fn expected(glossaries: &[Glossary], project: ProjectId, language: Op
 
 impl Library {
     pub fn ready_glossary(&self) -> Result<ReadyView> {
-        let data = data()?;
+        let data = self.ready_data()?;
         let marks: HashSet<_> =
             data.terms.iter().filter(|one| one.office.is_some()).take(40).map(|one| &one.text).collect();
         // It is known by its people, because its name and its terms can change.
@@ -81,7 +102,8 @@ impl Library {
     /// Brings the ready glossary in, for every project. Its name comes from the interface, in the language of the person.
     pub fn add_ready_glossary(&self, name: &str) -> Result<GlossaryId> {
         let id = GlossaryId::new();
-        let terms = data()?
+        let terms = self
+            .ready_data()?
             .terms
             .into_iter()
             .map(|one| Term {

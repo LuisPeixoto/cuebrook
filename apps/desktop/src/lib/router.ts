@@ -5,6 +5,7 @@ export const sections = [
   "shortcuts",
   "performance",
   "privacy",
+  "updates",
   "automation",
   "diagnostics",
   "components",

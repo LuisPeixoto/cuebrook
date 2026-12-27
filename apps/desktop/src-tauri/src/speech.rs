@@ -41,8 +41,9 @@ fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
 
 /// The programs and the files that ship with the app.
 pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>, journal: &Arc<Journal>) -> Arc<Local> {
-    let beside = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.to_owned())).unwrap_or_default();
-    let program = beside.join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
+    let program = crate::updates::updates_of(app, &models)
+        .programs()
+        .join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
     let voice = shipped(app, "voice.bin");
     let acceleration = acceleration_of(app, &program, &voice, journal);
     Arc::new(Local { models, program, voice, acceleration })

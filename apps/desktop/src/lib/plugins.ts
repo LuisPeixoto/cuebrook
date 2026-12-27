@@ -70,6 +70,31 @@ export interface Automation extends AutomationPlan {
   /** The command of the terminal. Without a path, this copy of the app cannot have one. */
   command: { path: string | null; installed: boolean; found: boolean };
 }
+export interface UpdatePlan {
+  /** Asks for the list once a day. */ look: boolean;
+  /** Brings the components without asking. */ components: boolean;
+  channel: "stable" | "preview";
+}
+export interface UpdatesView {
+  /** This copy knows who publishes, so it can check what arrives. */ signed: boolean;
+  plan: UpdatePlan;
+  looked: number | null;
+  app: {
+    version: string;
+    notes: Record<string, string>;
+    /** Null when this copy cannot install it by itself. */ size: number | null;
+    /** It is here, whole. */ ready: boolean;
+    /** It goes in when the app closes. */ waiting: boolean;
+  } | null;
+  components: {
+    id: string;
+    name: string;
+    installed: string;
+    available: string | null;
+    size: number;
+    /** It arrived, and is used the next time. */ ready: boolean;
+  }[];
+}
 export type Page = "source" | "releases" | "plugins" | "command-line" | "local-api";
 
 export interface PluginLibrary {
@@ -93,6 +118,13 @@ export interface PluginLibrary {
   readPassword(): Promise<string>;
   setCommand(on: boolean): Promise<void>;
   openPage(page: Page): Promise<void>;
+  readUpdates(): Promise<UpdatesView>;
+  lookForUpdates(): Promise<void>;
+  setUpdatePlan(plan: UpdatePlan): Promise<void>;
+  bringUpdate(): Promise<void>;
+  bringComponent(id: string): Promise<void>;
+  /** Now closes the app and opens the new one. */
+  installUpdate(now: boolean, on: boolean): Promise<void>;
 }
 
 export const pluginCore: PluginLibrary = {
@@ -112,6 +144,12 @@ export const pluginCore: PluginLibrary = {
   readPassword: () => invoke("read_password"),
   setCommand: (on) => invoke("set_command", { on }),
   openPage: (page) => invoke("open_page", { page }),
+  readUpdates: () => invoke("read_updates"),
+  lookForUpdates: () => invoke("look_for_updates"),
+  setUpdatePlan: (plan) => invoke("set_update_plan", { plan }),
+  bringUpdate: () => invoke("bring_update"),
+  bringComponent: (id) => invoke("bring_component", { id }),
+  installUpdate: (now, on) => invoke("install_update", { now, on }),
 };
 
 /** It is on, and has everything that it asks for. */

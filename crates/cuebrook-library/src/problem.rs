@@ -84,6 +84,8 @@ pub enum Problem {
     PluginNotAllowed(cuebrook_plugins::Need),
     /// It ended, or its answer is not one.
     PluginFailed(String),
+    /// This copy of the app does not know who publishes, so it cannot check an update.
+    NotSigned,
     /// A file that arrived and is not the one that was promised.
     FileChanged,
     /// A file or a project that opens with a password, and none was given.

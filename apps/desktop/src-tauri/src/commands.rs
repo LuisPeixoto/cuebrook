@@ -76,10 +76,12 @@ fn open<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Result<Arc<Li
     let handle = app.clone();
     let tell = move |event: Event| drop(handle.emit("cuebrook", event));
     let models = crate::speech::models_of(app, journal);
-    let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(|mut library| {
-        crate::speech::start_queue(app, &mut library, models, journal);
-        Arc::new(library)
-    });
+    let programs = crate::updates::updates_of(app, &models).programs();
+    let library =
+        Library::open(&dir, Tools::inside(&programs, "").ok(), Arc::clone(journal), tell).map(|mut library| {
+            crate::speech::start_queue(app, &mut library, models, journal);
+            Arc::new(library)
+        });
     if let Err(problem) = &library {
         journal.write(Note::LibraryProblem { code: problem.code() });
     }

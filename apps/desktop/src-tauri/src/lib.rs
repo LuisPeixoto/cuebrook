@@ -14,6 +14,7 @@ mod settings;
 mod sound;
 mod speech;
 mod text;
+mod updates;
 mod video;
 mod voices;
 
@@ -56,6 +57,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(automation::Automation::default())
+        .manage(updates::Restart::default())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
         .manage(editor::Asked::default())
@@ -293,6 +295,12 @@ pub fn run() {
             automation::renew_password,
             automation::read_password,
             automation::set_command,
+            updates::read_updates,
+            updates::look_for_updates,
+            updates::set_update_plan,
+            updates::bring_update,
+            updates::bring_component,
+            updates::install_update,
         ])
         .on_window_event(|window, event| {
             // Closing the window would end the recording without a word. The interface asks what to do.
@@ -320,6 +328,7 @@ pub fn run() {
             commands::open_library(app.handle());
             editor::watch_backups(app.handle());
             automation::start(app.handle());
+            updates::start(app.handle());
             self_check::watch(app.handle());
             Ok(())
         })
@@ -330,6 +339,7 @@ pub fn run() {
                 editor::close_sound(app);
                 automation::stop(app);
                 commands::close_library(app);
+                updates::finish(app);
             }
         }),
         Err(error) => {

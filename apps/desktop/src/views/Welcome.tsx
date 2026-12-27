@@ -1,4 +1,16 @@
-import { Button, fill, Icon, Loading, Logo, Notice, PageHeader, Panel, Progress, RadioCards } from "@cuebrook/ui";
+import {
+  Button,
+  fill,
+  Icon,
+  Loading,
+  Logo,
+  Notice,
+  PageHeader,
+  Panel,
+  Progress,
+  RadioCards,
+  Toggle,
+} from "@cuebrook/ui";
 import { useState, type ReactNode } from "react";
 import { Failure, Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
@@ -6,6 +18,7 @@ import type { Model, ModelsView, Trial } from "../lib/library.ts";
 import { go, parseRoute, useAddress } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
+import { useUpdates } from "./Updates.tsx";
 import { useWords } from "../lib/words.ts";
 
 type Change = (part: Partial<Settings>) => void;
@@ -169,7 +182,10 @@ function Arriving({ model }: { model: Model }) {
 }
 
 function Privacy({ model, onBack, onNext }: { model: Model; onBack: () => void; onNext: () => void }) {
-  const t = useText().welcome;
+  const text = useText();
+  const t = text.welcome;
+  const { library, run } = useDesk();
+  const { value: updates, again } = useUpdates();
   return (
     <>
       <PageHeader title={t.privacyTitle} description={t.privacyDescription} />
@@ -183,6 +199,14 @@ function Privacy({ model, onBack, onNext }: { model: Model; onBack: () => void; 
             </li>
           ))}
         </ul>
+        {updates?.signed && (
+          <Toggle
+            label={text.updates.daily}
+            hint={text.updates.dailyHint}
+            checked={updates.plan.look}
+            onChange={(look) => void run(() => library.setUpdatePlan({ ...updates.plan, look })).then(again)}
+          />
+        )}
       </Panel>
       <footer className="welcome-actions">
         <Button onClick={onBack}>{t.back}</Button>

@@ -927,6 +927,7 @@ export interface Problem {
 }
 export type LibraryEvent =
   | { kind: "library" }
+  | { kind: "updates" }
   | { kind: "import" }
   | { kind: "preparing"; media: string; done: number }
   | { kind: "recording" }

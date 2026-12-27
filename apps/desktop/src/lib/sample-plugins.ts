@@ -1,5 +1,5 @@
 import type { LibraryEvent } from "./library.ts";
-import type { Automation, Offer, Plugin, PluginLibrary } from "./plugins.ts";
+import type { Automation, Offer, Plugin, PluginLibrary, UpdatesView } from "./plugins.ts";
 import { presets } from "./treatment.ts";
 
 const nothing = { texts: false, output: false, internet: false, sound: false };
@@ -122,6 +122,39 @@ export function samplePlugins(empty: boolean, start: number, tell: (event: Libra
     },
     command: { path: "/usr/local/bin/cuebrook", installed: !empty, found: true },
   };
+  const component = (id: string, name: string, installed: string, available: string | null = null) => ({
+    id,
+    name,
+    installed,
+    available,
+    size: available ? 4_200_000 : 0,
+    ready: false,
+  });
+  let updates: UpdatesView = {
+    signed: !empty,
+    plan: { look: true, components: false, channel: "stable" },
+    looked: empty ? null : start - 3_600_000,
+    app: empty
+      ? null
+      : {
+          version: "1.1.0",
+          notes: {
+            "pt-BR":
+              "Novidades: exportação em lote mais rápida, novas vozes para dublagem e correções no alinhamento de palavras.",
+            en: "New: faster batch export, more voices for dubbing, and fixes in the times of words.",
+          },
+          size: 86_000_000,
+          ready: true,
+          waiting: false,
+        },
+    components: [
+      component("whisper", "whisper.cpp", "1.9.6", empty ? null : "1.9.7"),
+      component("llama", "llama.cpp", "1.2.0"),
+      component("sherpa", "sherpa-onnx", "2.0.4"),
+      component("ffmpeg", "FFmpeg", "9.0.3"),
+      component("geopolitics", "geopolitics", "2026-12-27", empty ? null : "2027-01-15"),
+    ],
+  };
   const set = async (id: string, part: Partial<Plugin>) => {
     plugins = plugins.map((one) => (one.id === id ? { ...one, ...part } : one));
     tell({ kind: "models" });
@@ -162,5 +195,27 @@ export function samplePlugins(empty: boolean, start: number, tell: (event: Libra
       automation = { ...automation, command: { ...automation.command, installed } };
     },
     openPage: async () => {},
+    readUpdates: async () => updates,
+    async lookForUpdates() {
+      updates = { ...updates, looked: Date.now() };
+      tell({ kind: "updates" });
+    },
+    async setUpdatePlan(plan) {
+      updates = { ...updates, plan };
+    },
+    async bringUpdate() {
+      updates = { ...updates, app: updates.app && { ...updates.app, ready: true } };
+    },
+    async bringComponent(id) {
+      updates = {
+        ...updates,
+        components: updates.components.map((one) =>
+          one.id === id ? { ...one, installed: one.available!, available: null, ready: true } : one,
+        ),
+      };
+    },
+    async installUpdate(_, on) {
+      updates = { ...updates, app: updates.app && { ...updates.app, waiting: on } };
+    },
   };
 }
