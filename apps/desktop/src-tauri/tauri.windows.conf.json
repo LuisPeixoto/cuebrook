@@ -8,7 +8,8 @@
       "binaries/cuebrook-worker-vulkan",
       "binaries/cuebrook-writer",
       "binaries/cuebrook-writer-vulkan",
-      "binaries/cuebrook-voice"
+      "binaries/cuebrook-voice",
+      "binaries/cuebrook-cli"
     ]
   }
 }
