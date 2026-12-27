@@ -1025,6 +1025,7 @@ dependencies = [
  "cuebrook-audio",
  "cuebrook-core",
  "cuebrook-documents",
+ "cuebrook-draw",
  "cuebrook-engine",
  "cuebrook-language",
  "cuebrook-media",

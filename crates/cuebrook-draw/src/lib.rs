@@ -11,7 +11,7 @@ use cosmic_text::{
     Align, Attrs, Buffer, CacheKeyFlags, Command, Fallback, Family, FontSystem, Metrics, PlatformFallback, Shaping,
     Style as Slant, SwashCache, SwashContent, Weight, Wrap,
 };
-use cuebrook_subtitles::{Animation, Color, Mode, Side, Spot, Style};
+use cuebrook_subtitles::{Animation, Color, Mode, Shown, Side, Spot, Style};
 use tiny_skia::{FillRule, LineJoin, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform};
 use unicode_script::Script;
 
@@ -24,20 +24,6 @@ const OWN: [&[u8]; 3] = [
 ];
 const EXTENDED: &str = "Archivo Ext";
 const PICTURES: &str = "Twemoji Mozilla";
-
-/// A subtitle with what is needed to draw it.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Cue {
-    pub from: u64,
-    pub to: u64,
-    pub text: String,
-    /// Each word and when it is said.
-    pub words: Vec<(String, u64, u64)>,
-    /// The number of the colour of who speaks.
-    pub tone: Option<u8>,
-    /// The other language, under this one.
-    pub beside: Option<String>,
-}
 
 /// A drawing, and where it goes in the picture. The colours are multiplied by the opacity already.
 #[derive(Debug, Clone, PartialEq)]
@@ -166,7 +152,7 @@ struct Now {
 }
 
 /// The place of each word in the text.
-fn places(cue: &Cue) -> Vec<Option<Range<usize>>> {
+fn places(cue: &Shown) -> Vec<Option<Range<usize>>> {
     let mut from = 0;
     cue.words
         .iter()
@@ -179,7 +165,7 @@ fn places(cue: &Cue) -> Vec<Option<Range<usize>>> {
         .collect()
 }
 
-fn now(cue: &Cue, style: &Style, at: u64) -> Option<Now> {
+fn now(cue: &Shown, style: &Style, at: u64) -> Option<Now> {
     if at < cue.from || at >= cue.to || cue.text.trim().is_empty() {
         return None;
     }
@@ -245,7 +231,7 @@ impl Drawer {
     }
 
     /// The subtitle at this moment, in a picture of this size. None when there is nothing on screen.
-    pub fn draw(&mut self, cue: &Cue, style: &Style, at: u64, width: u32, height: u32) -> Option<Picture> {
+    pub fn draw(&mut self, cue: &Shown, style: &Style, at: u64, width: u32, height: u32) -> Option<Picture> {
         let style = style.safe();
         let now = now(cue, &style, at)?;
         if !(16..=8_192).contains(&width) || !(16..=8_192).contains(&height) {
@@ -501,13 +487,19 @@ fn shape(commands: &[Command]) -> Option<Path> {
 mod tests {
     use super::*;
 
-    fn cue(text: &str) -> Cue {
+    fn cue(text: &str) -> Shown {
         let count = text.split_whitespace().count() as u64;
         let words = text
             .split_whitespace()
             .zip(0..)
             .map(|(word, at): (&str, u64)| (word.into(), 1_000 + at * 400, 1_400 + at * 400));
-        Cue { from: 1_000, to: 1_000 + count * 400 + 600, text: text.into(), words: words.collect(), ..Cue::default() }
+        Shown {
+            from: 1_000,
+            to: 1_000 + count * 400 + 600,
+            text: text.into(),
+            words: words.collect(),
+            ..Shown::default()
+        }
     }
 
     fn has(picture: &Picture, wanted: [u8; 3]) -> usize {
@@ -554,7 +546,7 @@ mod tests {
     fn every_choice_changes_the_drawing() {
         let mut drawer = Drawer::new("pt-BR", false);
         let plain = Style { background: None, ..Style::default() };
-        let cue = Cue { tone: Some(2), ..cue("A água.") };
+        let cue = Shown { tone: Some(2), ..cue("A água.") };
         let mut draw = |style: &Style, at| drawer.draw(&cue, style, at, 1920, 1080).unwrap();
         let base = draw(&plain, 1_500);
         assert!(has(&base, [255, 255, 255]) > 500);
@@ -621,7 +613,7 @@ mod tests {
         ];
         for (row, (_, style)) in Style::ready().into_iter().enumerate() {
             for (column, text) in texts.iter().enumerate() {
-                let cue = Cue {
+                let cue = Shown {
                     tone: Some(column as u8 + 1),
                     beside: (row == 0 && column == 0).then(|| "So the water decided.".into()),
                     ..cue(text)

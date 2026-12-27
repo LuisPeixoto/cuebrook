@@ -383,7 +383,12 @@ impl Library {
                     segments: segments.len(),
                     reviewed: segments.iter().filter(|one| one.reviewed).count(),
                     outdated: segments.iter().filter(old).count(),
-                    missing: source.keys().filter(|id| !have.contains(id)).count(),
+                    // Subtitles are cut in other places, so a passage has not always one of its own.
+                    missing: if layer.kind == LayerKind::Subtitles {
+                        0
+                    } else {
+                        source.keys().filter(|id| !have.contains(id)).count()
+                    },
                     task: task.map(|task| task.id),
                     state: task.map(|task| task.state),
                 }
