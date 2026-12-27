@@ -1,6 +1,7 @@
 //! Recordings with the real FFmpeg and a file in the place of the microphone, so no test ever records anyone.
 
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Once};
@@ -189,31 +190,36 @@ fn the_one_that_is_killed() {
     let Some(home) = std::env::var_os("CUEBROOK_TEST_HOME") else { return };
     let library = open(Path::new(&home), Arc::new(Simple));
     let project = project(&library);
-    library.start_recording(ask(project, &BOTH, Some(live("any")))).unwrap();
+    let ask = match std::env::var_os("CUEBROOK_TEST_STEREO") {
+        Some(_) => RecordAsk { stereo: true, ..ask(project, &BOTH[..1], Some(live("any"))) },
+        None => ask(project, &BOTH, Some(live("any"))),
+    };
+    library.start_recording(ask).unwrap();
     std::thread::sleep(Duration::from_secs(120));
+}
+
+/// Records in another program, and kills it after a sentence was said and ended. Answers with how long it lived.
+fn killed(home: &Path, stereo: bool) -> u64 {
+    let mut app = std::process::Command::new(std::env::current_exe().unwrap());
+    app.args(["--exact", "the_one_that_is_killed", "--ignored"]).env("CUEBROOK_TEST_HOME", home);
+    if stereo {
+        app.env("CUEBROOK_TEST_STEREO", "1");
+    }
+    let mut app = app.spawn().unwrap();
+    let dir = || Some(fs::read_dir(home.join("recordings")).ok()?.flatten().next()?.path());
+    let started = wait("the recording", 30, || (fs::metadata(dir()?.join("0.raw")).ok()?.len() > 0).then(Instant::now));
+    wait("a sentence", 40, || fs::read_to_string(dir()?.join("text.jsonl")).ok().filter(|text| text.contains("line")));
+    let lived = u64::try_from(started.elapsed().as_millis()).unwrap();
+    app.kill().unwrap();
+    app.wait().unwrap();
+    lived
 }
 
 #[test]
 fn killed_while_it_records_it_keeps_everything_but_the_last_second() {
     let (home, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let mut app = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "the_one_that_is_killed", "--ignored"])
-        .env("CUEBROOK_TEST_HOME", home.path())
-        .spawn()
-        .unwrap();
     let recordings = home.path().join("recordings");
-    let started = wait("the recording", 30, || {
-        let dir = fs::read_dir(&recordings).ok()?.flatten().next()?.path();
-        (fs::metadata(dir.join("0.raw")).ok()?.len() > 0).then(Instant::now)
-    });
-    // Until a sentence was said and ended.
-    wait("a sentence", 40, || {
-        let dir = fs::read_dir(&recordings).ok()?.flatten().next()?.path();
-        fs::read_to_string(dir.join("text.jsonl")).ok().filter(|text| text.contains("line"))
-    });
-    let lived = u64::try_from(started.elapsed().as_millis()).unwrap();
-    app.kill().unwrap();
-    app.wait().unwrap();
+    let lived = killed(home.path(), false);
 
     let library = open(home.path(), Arc::new(Simple));
     let left = library.left_recordings();
@@ -225,6 +231,45 @@ fn killed_while_it_records_it_keeps_everything_but_the_last_second() {
     assert!(length + 1_000 > lived, "{length} of {lived}");
     assert_eq!(library.store().layers(media).unwrap().len(), 1);
     assert!(library.left_recordings().is_empty() && fs::read_dir(recordings).unwrap().count() == 0);
+}
+
+/// The sound of a whole day of meetings is on the disk when the app falls. It is written there, and not waited for.
+#[test]
+#[ignore = "it writes some 25 GB"]
+fn eight_hours_are_there_after_a_fall() {
+    const LONG: u64 = 8 * 3_600_000;
+    // Stereo goes over the four gigabytes that a common WAV can have.
+    for stereo in [true, false] {
+        let (home, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        killed(home.path(), stereo);
+        let dir = fs::read_dir(home.path().join("recordings")).unwrap().flatten().next().unwrap().path();
+        let frame = if stereo { 4 } else { 2 };
+        for name in ["0.raw", "1.raw"].into_iter().filter(|name| dir.join(name).is_file()) {
+            let piece = fs::read(dir.join(name)).unwrap();
+            let piece = &piece[..piece.len() / frame * frame];
+            let mut file = fs::File::create(dir.join(name)).unwrap();
+            let mut left = usize::try_from(LONG).unwrap() * 48 * frame;
+            while left > 0 {
+                let part = left.min(piece.len());
+                file.write_all(&piece[..part]).unwrap();
+                left -= part;
+            }
+        }
+        let library = open(home.path(), Arc::new(Simple));
+        let left = library.left_recordings();
+        assert_eq!((left.len(), left[0].length), (1, LONG));
+        let start = Instant::now();
+        let media =
+            library.recover_recording(left[0].id.parse().unwrap(), left[0].project.unwrap(), out.path()).unwrap();
+        println!("stereo {stereo}: recovered in {:?}", start.elapsed());
+        let probe = library.store().one_media(media).unwrap().media.probe;
+        assert!(probe.duration.unwrap().0.abs_diff(LONG) < 100, "{:?}", probe.duration);
+        assert_eq!(library.store().layers(media).unwrap().len(), 1);
+        wait("the light copy and the waveform", 900, || {
+            (library.store().one_media(media).unwrap().media.preparation == Preparation::Done).then_some(())
+        });
+        println!("stereo {stereo}: ready after {:?}", start.elapsed());
+    }
 }
 
 /// Whisper and the translator, open while the recording is made. The models are the ones of the computer of who develops.
