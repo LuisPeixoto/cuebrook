@@ -353,6 +353,39 @@ fn a_video_leaves_with_subtitles_drawn_in_tracks_and_without_its_sound() {
     assert!(!pack.contains(out.path().to_str().unwrap()));
 }
 
+/// Two hours, in one go, with a subtitle for each second. The file comes from outside: it is too large to be kept.
+#[test]
+#[ignore = "needs a long video in CUEBROOK_TEST_VIDEO"]
+fn a_long_video_ends_with_its_subtitles_in_their_place() {
+    let (home, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, Path::new(&std::env::var("CUEBROOK_TEST_VIDEO").unwrap()));
+    wait("the preparation", 600, || {
+        (library.store().one_media(one).unwrap().media.preparation == Preparation::Done).then_some(())
+    });
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let text = wait("the text", 600, || {
+        let task = library.store().tasks().unwrap().into_iter().find(|one| one.id == task).unwrap();
+        (task.state == TaskState::Done).then_some(task.layer.unwrap())
+    });
+    library.set_video_folder(out.path().to_owned());
+    let ask = serde_json::from_value(serde_json::json!({
+        "media": one, "container": "mp4", "how": "burned", "hardware": true, "codec": "hevc", "quality": "low", "name": "long",
+        "languages": [{ "text": text, "title": "English" }], "sound": [],
+    }));
+    let start = Instant::now();
+    let id = library.render(&ask.unwrap()).unwrap()[0];
+    let task = wait("the video", 3_000, || {
+        let task = library.store().tasks().unwrap().into_iter().find(|task| task.id == id).unwrap();
+        matches!(task.state, TaskState::Done | TaskState::Failed).then_some(task)
+    });
+    assert_eq!((task.state, task.problem), (TaskState::Done, None));
+    let made = out.path().join("long.mp4");
+    println!("{} s of work, {} MB", start.elapsed().as_secs(), fs::metadata(&made).unwrap().len() >> 20);
+    let copy = std::env::var("CUEBROOK_TEST_VIDEO").unwrap() + ".out.mp4";
+    fs::rename(&made, copy).unwrap();
+}
+
 #[test]
 fn a_stretch_is_heard_again_and_only_it_changes() {
     let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

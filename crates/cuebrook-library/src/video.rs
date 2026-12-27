@@ -318,8 +318,18 @@ impl Runner {
         let start = Instant::now();
         let done = (|| {
             let out = free_name(&work.folder.join(format!("{}.{}", work.name, work.container.extension())));
-            let scene =
-                scene(&self.store, &self.tools, &self.studio, task.media, &work, &out, &temporary, None, cancel)?;
+            let scene = scene(
+                &self.store,
+                &self.tools,
+                &self.studio,
+                task.media,
+                &work,
+                &out,
+                &temporary,
+                None,
+                self.threads(),
+                cancel,
+            )?;
             let total = scene.render.duration.0;
             scene.play(&self.tools, cancel, |at| {
                 (self.tell)(Event::Transcribing { task: task.id, done: at.0.min(total), total });
@@ -344,6 +354,7 @@ fn scene(
     out: &Path,
     temporary: &Path,
     range: Option<(u64, u64)>,
+    threads: usize,
     cancel: &AtomicBool,
 ) -> Result<Scene> {
     let entry = lock(store).one_media(media)?;
@@ -458,8 +469,17 @@ fn scene(
         return Err(Problem::DiskFull);
     }
     let range = range.map(|(from, to)| (Millis(from), Millis(to)));
-    let render =
-        Render { source, out: out.to_owned(), container: work.container, image, sound, texts, range, duration };
+    let render = Render {
+        source,
+        out: out.to_owned(),
+        container: work.container,
+        image,
+        sound,
+        texts,
+        range,
+        duration,
+        threads,
+    };
     Ok(Scene { look, render, encoders, burned })
 }
 
@@ -634,7 +654,18 @@ impl Library {
         fs::create_dir_all(&dir)?;
         let never = AtomicBool::new(false);
         let tools = self.renders()?;
-        let scene = scene(&self.store, tools, &self.studio, ask.media, &work, &out, &texts, Some((from, to)), &never)?;
+        let scene = scene(
+            &self.store,
+            tools,
+            &self.studio,
+            ask.media,
+            &work,
+            &out,
+            &texts,
+            Some((from, to)),
+            self.studio_threads(),
+            &never,
+        )?;
         let start = Instant::now();
         let done = scene.play(tools, &never, |_| {});
         let _ = fs::remove_dir_all(&texts);
@@ -642,6 +673,11 @@ impl Library {
         let length = (to - from).max(1);
         let took = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
         Ok(Sample { pace: took * 1_000 / length, bit_rate: fs::metadata(&out)?.len() * 8_000 / length })
+    }
+
+    /// The threads that a person allowed, or half of the processor.
+    fn studio_threads(&self) -> usize {
+        self.queue.as_ref().map_or(4, crate::queue::Queue::threads)
     }
 
     /// The piece that was made to be watched.

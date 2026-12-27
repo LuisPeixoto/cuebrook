@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { Reading, Ready } from "../../App.tsx";
 import { useText } from "../../lib/i18n/index.tsx";
-import type { Batch, FileFormat, LayerView } from "../../lib/library.ts";
+import type { Batch, FileFormat, LayerView, RenderAsk } from "../../lib/library.ts";
 import { readPicked } from "../../lib/picked.ts";
 import { hrefOf } from "../../lib/router.ts";
 import { parseTime } from "../../lib/time.ts";
@@ -42,10 +42,18 @@ export function Export({ media }: { media: string }) {
   const ready = layers.filter(
     (one) => one.kind !== "subtitles" && one.segments > 0 && (one.source ? one.chosen : one.id === main),
   );
-  return <Form media={media} name={file.name} duration={file.probe.duration ?? 0} layers={ready} />;
+  return (
+    <Form
+      media={media}
+      name={file.name}
+      duration={file.probe.duration ?? 0}
+      layers={ready}
+      stream={(file.tracks.find((one) => one.id === file.chosen) ?? file.tracks[0])?.stream}
+    />
+  );
 }
 
-function Form(props: { media: string; name: string; duration: number; layers: LayerView[] }) {
+function Form(props: { media: string; name: string; duration: number; layers: LayerView[]; stream?: number }) {
   const { media, name: fileName, duration, layers } = props;
   const text = useText();
   const t = text.exporting;
@@ -53,6 +61,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
   const { library, run } = useDesk();
   const picked = readPicked();
   const mine = picked && layers.some((one) => one.id === picked.layer || one.source === picked.layer) ? picked : null;
+  const [sounds, setSounds] = useState<ReadonlySet<"mp3" | "wav">>(new Set());
   const [formats, setFormats] = useState<ReadonlySet<FileFormat>>(new Set(["srt", "docx"]));
   const [on, setOn] = useState<ReadonlySet<string>>(
     () => new Set(mine ? [mine.layer] : layers.filter((one) => !one.source).map((one) => one.id)),
@@ -115,17 +124,38 @@ function Form(props: { media: string; name: string; duration: number; layers: La
       </div>
     );
   }
-  const count = batch.layers.length * batch.formats.length;
+  const count = batch.layers.length * batch.formats.length + sounds.size;
   const toggle = <T,>(set: ReadonlySet<T>, one: T, value: boolean) => {
     const next = new Set(set);
     if (value) next.add(one);
     else next.delete(one);
     return next;
   };
+  const track = props.stream;
+  const soundAsk = (container: "mp3" | "wav"): RenderAsk => ({
+    media,
+    container,
+    how: "none",
+    languages: [],
+    beside: null,
+    codec: null,
+    height: null,
+    rate: null,
+    quality: "high",
+    bitRate: null,
+    hardware: false,
+    sound: track === undefined ? [] : [{ stream: track, language: "und", title: "" }],
+    name: "{media}",
+  });
   const save = async () => {
     setBusy(true);
     const made = await run(() => library.exportBatch(batch, t.choose, show));
     if (made) setSaid(words.count(made, t.done));
+    // The sound takes longer, so it goes to the queue, and to the same folder.
+    if (made !== null && made !== undefined) {
+      for (const container of sounds) await run(() => library.renderVideo(soundAsk(container)));
+      if (sounds.size) setSaid([made ? words.count(made, t.done) : "", t.audioQueued].join(" ").trim());
+    }
     setBusy(false);
   };
   const copy = () =>
@@ -182,6 +212,19 @@ function Form(props: { media: string; name: string; duration: number; layers: La
                 ))}
               </Panel>
             ))}
+            {track !== undefined && (
+              <Panel title={t.audio}>
+                {(["mp3", "wav"] as const).map((one) => (
+                  <Checkbox
+                    key={one}
+                    label={one.toUpperCase()}
+                    hint={t.audioHints[one]}
+                    checked={sounds.has(one)}
+                    onChange={(value) => (setSounds(toggle(sounds, one, value)), setSaid(""))}
+                  />
+                ))}
+              </Panel>
+            )}
           </div>
           <Panel
             title={t.languages}

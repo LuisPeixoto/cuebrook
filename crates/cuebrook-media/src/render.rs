@@ -180,6 +180,8 @@ pub struct Render {
     /// Only this stretch.
     pub range: Option<(Millis, Millis)>,
     pub duration: Millis,
+    /// Threads of the processor, so the computer goes on being useful. The card is not counted.
+    pub threads: usize,
 }
 
 /// What is drawn over the picture: a part of it, always of the same size, for each moment.
@@ -445,7 +447,10 @@ fn orders(ask: &Render, look: Option<&Look>, over: Option<&Over<'_>>, out: &Path
             files.push(track.file.clone());
         }
     }
+    let threads = ask.threads.clamp(1, 64).to_string();
+    list.extend(arguments([&"-filter_complex_threads", &threads]));
     for file in &files {
+        list.extend(arguments([&"-threads", &threads]));
         if let Some((from, length)) = &stretch {
             list.extend(arguments([&"-ss", from, &"-t", length]));
         }
@@ -495,6 +500,9 @@ fn orders(ask: &Render, look: Option<&Look>, over: Option<&Over<'_>>, out: &Path
             add(encoder.more);
             let (bits, most) = (bit_rate.to_string(), (bit_rate * 3 / 2).to_string());
             add(&["-b:v", &bits]);
+            if encoder.name == "libsvtav1" {
+                add(&["-svtav1-params", &format!("lp={threads}")]);
+            }
             if encoder.codec != Codec::Av1 {
                 add(&["-maxrate", &most, "-bufsize", &(bit_rate * 2).to_string()]);
             }
@@ -552,7 +560,7 @@ mod tests {
     use super::*;
     use crate::tools::built;
 
-    const NEVER: AtomicBool = AtomicBool::new(false);
+    static NEVER: AtomicBool = AtomicBool::new(false);
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
@@ -569,6 +577,7 @@ mod tests {
             texts: Vec::new(),
             range: None,
             duration: Millis(2_000),
+            threads: 4,
         }
     }
 

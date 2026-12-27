@@ -60,16 +60,24 @@ export function useModelNames() {
 
 /** Where a task shows what it made. */
 export const taskHref = (task: Task) =>
-  task.kind === "translate" && task.layer
-    ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
-    : hrefOf({ page: "task", task: task.id });
+  task.kind === "render"
+    ? hrefOf({ page: "media", media: task.media, step: "video" })
+    : task.kind === "rehear"
+      ? hrefOf({ page: "media", media: task.media, step: "transcript" })
+      : task.kind === "translate" && task.layer
+        ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
+        : hrefOf({ page: "task", task: task.id });
 
 /** What a task does, in words. A transcription is what most of them are, and says nothing more. */
 export function useTaskKind() {
   const text = useText();
   const words = useWords();
-  return (task: Task) =>
-    task.kind === "translate" ? fill(text.task.translationTo, { language: words.language(task.language ?? "") }) : "";
+  return (task: Task) => {
+    const language = task.language ? words.language(task.language) : "";
+    if (task.kind === "translate") return fill(text.task.translationTo, { language });
+    if (task.kind === "render") return language ? fill(text.task.renderIn, { language }) : text.task.render;
+    return task.kind === "rehear" ? text.task.rehear : "";
+  };
 }
 
 export function Tasks() {
@@ -82,7 +90,13 @@ export function Tasks() {
   const kindOf = useTaskKind();
   const { value, problem } = useRead((library) => library.readTasks(), "tasks", "tasks", "library");
   const stateName = (task: Task) =>
-    task.kind === "translate" && task.state === "running" ? text.task.translating : text.task.states[task.state];
+    task.state !== "running"
+      ? text.task.states[task.state]
+      : task.kind === "translate"
+        ? text.task.translating
+        : task.kind === "render"
+          ? text.task.rendering
+          : text.task.states.running;
   if (!value) return <Reading problem={problem} />;
 
   const shown = value.filter((task) => !task.hidden);

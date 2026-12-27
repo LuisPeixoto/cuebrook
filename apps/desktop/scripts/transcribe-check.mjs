@@ -148,6 +148,14 @@ say(
   captioned.good && /drift=\d{1,3}ms/.test(captioned.text),
   `subtitles over the video, in step with the sound: ${captioned.text}`,
 );
+const rendered = open("render", films);
+const video = existsSync(join(base, "chosen"))
+  ? readdirSync(join(base, "chosen")).filter((name) => name.endsWith(".mp4"))
+  : [];
+say(
+  rendered.good && video.length === 1,
+  `a finished video, and a piece of it watched before: ${rendered.text} ${video.join(", ")}`,
+);
 home = first;
 
 // The same recording by an outside service, that here is a server of this computer.

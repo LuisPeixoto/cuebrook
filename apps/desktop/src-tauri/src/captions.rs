@@ -168,6 +168,11 @@ pub fn film<R: Runtime>(app: &AppHandle<R>, ask: &Request<Vec<u8>>) -> Response<
             let range = ask.headers().get(header::RANGE).and_then(|range| range.to_str().ok());
             part_of(&path, kind, range).unwrap_or_else(|_| nothing(StatusCode::NOT_FOUND))
         }
+        // The number after it only makes the address new, so the window does not show the piece of before.
+        ["sample", _] => {
+            let range = ask.headers().get(header::RANGE).and_then(|range| range.to_str().ok());
+            part_of(&library.sample_file(), "video/mp4", range).unwrap_or_else(|_| nothing(StatusCode::NOT_FOUND))
+        }
         _ => nothing(StatusCode::NOT_FOUND),
     }
 }

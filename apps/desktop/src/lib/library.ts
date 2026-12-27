@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear";
+  kind: "transcribe" | "translate" | "rehear" | "render";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -389,6 +389,43 @@ export interface Difference {
   after: string | null;
 }
 export type FileFormat = SubtitleFormat | "docx" | "pdf" | "xlsx";
+export type VideoCodec = "h264" | "hevc" | "av1";
+export type Container = "mp4" | "mkv" | "mp3" | "wav";
+export type How = "none" | "soft" | "burned" | "bilingual";
+/** What the picture of a file is, and what writes video in this computer. */
+export interface VideoView {
+  codec: string;
+  width: number;
+  height: number;
+  rate: [number, number];
+  bitRate: number | null;
+  hdr: boolean;
+  copiesMp4: boolean;
+  encoders: { codec: VideoCodec; name: string; hardware: boolean }[];
+  folder: string | null;
+  free: number | null;
+  /** Files of sound that the person added. */ extras: { name: string; duration: number | null }[];
+}
+export interface RenderAsk {
+  media: string;
+  container: Container;
+  how: How;
+  languages: { text: string; title: string }[];
+  beside: string | null;
+  /** Null keeps the picture as it is, when nothing is drawn over it. */ codec: VideoCodec | null;
+  height: number | null;
+  rate: [number, number] | null;
+  quality: "low" | "medium" | "high";
+  bitRate: number | null;
+  hardware: boolean;
+  sound: { stream?: number; extra?: number; language: string; title: string }[];
+  name: string;
+}
+/** Milliseconds of work for each second of video, and bits in a second of the file. */
+export interface VideoSample {
+  pace: number;
+  bitRate: number;
+}
 /** What makes a subtitle easy to read. */
 export interface Rules {
   line: number;
@@ -721,6 +758,15 @@ export interface Library {
     width: number,
     height: number,
   ): Promise<Drawn | null>;
+  readVideo(media: string): Promise<VideoView>;
+  chooseVideoFolder(title: string): Promise<boolean>;
+  openVideoFolder(): Promise<void>;
+  chooseSound(media: string, title: string): Promise<boolean>;
+  /** One task for each file. */
+  renderVideo(ask: RenderAsk): Promise<string[]>;
+  renderSample(ask: RenderAsk, at: number): Promise<VideoSample>;
+  /** The address of the last piece that was made to be watched. */
+  sampleAddress(turn: number): string | null;
   /** The address of the video, for the window to play. Null where there is no core. */
   filmAddress(media: string): string | null;
   /** The address of a picture of the light preview. */
@@ -872,6 +918,13 @@ const core: Omit<Library, "listen"> = {
     invoke("draw_caption", { id, beside, style, at: Math.round(at), width, height }),
   drawSample: (text, language, style, at, width, height) =>
     invoke("draw_sample", { text, language, style, at: Math.round(at), width, height }),
+  readVideo: (media) => invoke("read_video", { media }),
+  chooseVideoFolder: (title) => invoke("choose_video_folder", { title }),
+  openVideoFolder: () => invoke("open_video_folder"),
+  chooseSound: (media, title) => invoke("choose_sound", { media, title }),
+  renderVideo: (ask) => invoke("render_video", { ask }),
+  renderSample: (ask, at) => invoke("render_sample", { ask, at: Math.round(at) }),
+  sampleAddress: (turn) => `${films}/sample/${turn}`,
   filmAddress: (media) => `${films}/film/${media}`,
   frameAddress: (media, at) => `${films}/frame/${media}/${Math.max(0, Math.round(at))}`,
 };
