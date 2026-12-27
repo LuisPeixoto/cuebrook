@@ -136,7 +136,7 @@ fn put_people(store: &mut Store, layer: LayerId, found: &People, ask: &VoicesAsk
             near.max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, one)| &one.speaker)
         });
         let free = |tone: &u8| !tones.contains(tone);
-        let tone = friend.map(|one| one.tone).filter(&free).or_else(|| (1..=TONES).find(&free));
+        let tone = friend.map(|one| one.tone).filter(free).or_else(|| (1..=TONES).find(free));
         let name = friend.map_or_else(
             || {
                 let mut numbers = (1..).map(|number| format!("{} {number}", ask.name.trim()));
@@ -346,7 +346,7 @@ mod tests {
         }
     }
 
-    fn pairs<'a>(list: &'a [(String, String)]) -> Vec<(&'a str, &'a str)> {
+    fn pairs(list: &[(String, String)]) -> Vec<(&str, &str)> {
         list.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect()
     }
 
