@@ -33,7 +33,8 @@ fn request() -> Request {
         language: None,
         many: None,
         prompt: String::new(),
-        threads: 4,
+        // More than the computer has would make them wait for each other, and take minutes instead of seconds.
+        threads: std::thread::available_parallelism().map_or(1, usize::from).min(4),
         beam: 5,
         offset: 0,
     }
