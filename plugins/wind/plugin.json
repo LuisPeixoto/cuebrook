@@ -7,10 +7,6 @@
   "id": "com.cuebrook.wind",
   "name": "Wind filter",
   "description": "Takes away the rumble of the wind and of the hands on a microphone",
-  "kinds": [
-    "audio"
-  ],
-  "needs": [
-    "sound"
-  ]
+  "kinds": ["audio"],
+  "needs": ["sound"]
 }

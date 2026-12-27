@@ -5,71 +5,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+/** The same pages that the app measures in itself. */
+export { pages } from "../src/lib/checked-views.ts";
 
 export const here = dirname(fileURLToPath(import.meta.url));
 export const root = resolve(here, "../../..");
 const sample = readFileSync(resolve(here, "../src/lib/sample-ids.ts"), "utf8").match(/[0-9a-f]{8}-[0-9a-f-]{27}/g);
 export const [project, emptyProject, running, done] = sample;
-/** The same pages the app measures in itself (src/lib/checked-views.ts). */
-export const pages = [
-  "/welcome",
-  "/welcome?step=2",
-  "/welcome?step=3",
-  "/home",
-  "/home?empty=1",
-  "/home?trouble=library-damaged",
-  "/projects",
-  "/projects?shelf=bin",
-  `/project/${project}`,
-  `/project/${emptyProject}`,
-  `/project/${project}/settings`,
-  `/project/${project}/import`,
-  "/import",
-  "/import?empty=1",
-  "/models",
-  "/models?empty=1",
-  "/models/benchmark",
-  "/models/benchmark?empty=1",
-  "/models/whisper-base",
-  "/models/whisper-large-v3-turbo-q5",
-  "/history",
-  "/history?empty=1",
-  "/notices",
-  "/notices?empty=1",
-  "/glossaries",
-  "/glossaries?empty=1",
-  "/subtitles",
-  "/subtitles?empty=1",
-  `/media/00000000-0000-7000-8000-00000000aced/transcript`,
-  `/media/00000000-0000-7000-8000-00000000aced/translation`,
-  `/media/00000000-0000-7000-8000-00000000aced/speakers`,
-  `/media/00000000-0000-7000-8000-00000000aced/find?q=the`,
-  `/media/00000000-0000-7000-8000-00000000aced/changes`,
-  `/media/00000000-0000-7000-8000-00000000aced/export`,
-  `/media/00000000-0000-7000-8000-00000000aced/captions`,
-  `/media/00000000-0000-7000-8000-00000000aced/style`,
-  `/media/00000000-0000-7000-8000-00000000aced/check`,
-  `/media/00000000-0000-7000-8000-00000000aced/video`,
-  "/library",
-  "/library?q=river",
-  "/backup",
-  "/backup?empty=1",
-  `/media/00000000-0000-7000-8000-00000000aced/languages`,
-  `/media/00000000-0000-7000-8000-00000000aced/compare`,
-  `/media/00000000-0000-7000-8000-00000000aced/translate`,
-  "/providers",
-  "/providers?empty=1",
-  "/settings/performance?empty=1",
-  "/tasks",
-  "/tasks?empty=1",
-  `/transcribe?project=${project}`,
-  "/transcribe?empty=1",
-  `/task/${running}`,
-  `/task/${done}`,
-  ...["general", "shortcuts", "performance", "privacy", "diagnostics", "components", "about"].map(
-    (section) => `/settings/${section}`,
-  ),
-];
 /** The light browser of Playwright, that has no window, when it is installed. Otherwise the Chrome of the computer. */
 function lightBrowser() {
   const cache =

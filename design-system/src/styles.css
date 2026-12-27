@@ -751,12 +751,12 @@ a.cb-button--primary:hover {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.cb-tabs nav {
+.cb-tabs__list {
   display: flex;
   min-width: 0;
   overflow-x: auto;
 }
-.cb-tabs nav a {
+.cb-tabs__list a {
   display: flex;
   align-items: center;
   height: 44px;
@@ -766,14 +766,14 @@ a.cb-button--primary:hover {
   text-decoration: none;
   white-space: nowrap;
 }
-.cb-tabs nav a:hover {
+.cb-tabs__list a:hover {
   background: var(--surface-selected);
 }
-.cb-tabs nav a[aria-current] {
+.cb-tabs__list a[aria-current] {
   font-weight: 700;
   box-shadow: inset 0 -3px 0 var(--accent);
 }
-.cb-tabs nav a:focus-visible {
+.cb-tabs__list a:focus-visible {
   outline-offset: -3px;
 }
 .cb-page-header {

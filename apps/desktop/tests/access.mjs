@@ -15,9 +15,12 @@ async function rules(route) {
   // The gallery shows the whole frame of a screen inside a screen. Only there, a second set of landmarks is expected.
   const violations = await page.evaluate(async () => {
     for (const details of document.querySelectorAll("details")) details.open = true;
+    // Two exceptions of the rule that axe does not know: a word of a text is as wide as it is, and a line in the track is as wide as its
+    // time, with the same line in the list beside it.
+    const sizes = { "target-size": { enabled: !document.querySelector(".text-transcript button, .cb-track button") } };
     const runOnly = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
     const inner = ".example .cb-frame";
-    if (!document.querySelector(inner)) return (await window.axe.run(document, { runOnly })).violations;
+    if (!document.querySelector(inner)) return (await window.axe.run(document, { runOnly, rules: sizes })).violations;
     // This rule counts what was left out too, so the frame of the app is counted by hand.
     const one = { rules: { "landmark-no-duplicate-main": { enabled: false } } };
     const found = (await window.axe.run({ exclude: [[inner]] }, { runOnly, ...one })).violations;
@@ -195,7 +198,9 @@ const paths = {
     await page.getByRole("button", { name: "Procurar arquivo" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").waitFor({ state: "detached" });
-    return (await page.getByText("Arquivo não encontrado").count()) ? "it is still lost" : null;
+    // The project is read again after the file is found.
+    await page.getByText("Arquivo não encontrado").first().waitFor({ state: "detached", timeout: 3000 });
+    return null;
   },
   async "files are chosen, one is left out, and the rest enters the project"() {
     const page = await open(browser, address, `/project/${project}/import?theme=light`);

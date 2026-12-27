@@ -100,8 +100,8 @@ export interface StepTabsProps {
 }
 export function StepTabs({ label, tabs, active, onChange, children }: StepTabsProps) {
   return (
-    <div className="cb-tabs">
-      <nav aria-label={label}>
+    <nav className="cb-tabs" aria-label={label}>
+      <div className="cb-tabs__list">
         {tabs.map((t) => (
           <a
             key={t.id}
@@ -118,9 +118,9 @@ export function StepTabs({ label, tabs, active, onChange, children }: StepTabsPr
             {t.label}
           </a>
         ))}
-      </nav>
+      </div>
       {children && <div className="cb-tabs__side">{children}</div>}
-    </div>
+    </nav>
   );
 }
 
