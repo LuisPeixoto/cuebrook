@@ -589,12 +589,16 @@ fn another_program_reads_and_starts_work_and_a_watched_folder_takes_what_is_new(
     assert_eq!(look(&WatchPlan { on: false, ..plan }), 0);
 }
 
-/// The files of a folder that have these letters in them.
+/// The files of a folder that have these letters in them. Windows does not let anyone read two that are locked while the library is open: the
+/// `-shm` of SQLite, that has only numbers of pages, and the lock itself, that is empty.
 fn with(dir: &std::path::Path, letters: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
         if entry.path().is_dir() {
             found.extend(with(&entry.path(), letters));
+        } else if entry.file_name() == "library.lock" {
+            assert_eq!(entry.metadata().unwrap().len(), 0);
+        } else if entry.file_name().to_string_lossy().ends_with("-shm") {
         } else if std::fs::read(entry.path()).unwrap().windows(letters.len()).any(|part| part == letters.as_bytes()) {
             found.push(entry.path());
         }
@@ -650,6 +654,11 @@ fn a_closed_project_leaves_nothing_to_read_and_comes_back_as_it_was() {
             .unwrap()
             .iter_mut()
             .for_each(|row| drop(row.as_object_mut().unwrap().remove("id")));
+        // An open project prepares its files again at once, and this one is nowhere, so how far that went is of the moment.
+        for row in all["tables"]["media"].as_array_mut().unwrap() {
+            assert!(["waiting", "failed"].contains(&row["preparation"].as_str().unwrap()), "{row}");
+            row["preparation"] = serde_json::Value::Null;
+        }
     }
     assert_eq!(before, after);
     let query = serde_json::from_value(serde_json::json!({ "text": "drawbridge" })).unwrap();

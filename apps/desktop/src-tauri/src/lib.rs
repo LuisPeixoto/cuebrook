@@ -54,7 +54,11 @@ fn finish_self_check(app: AppHandle, passed: bool, report: String) -> Result<(),
 
 /// Opens the app and returns when its window closes.
 pub fn run() {
-    let app = tauri::Builder::default()
+    let mut app = tauri::Builder::default();
+    if cfg!(target_os = "linux") {
+        app = app.plugin(captions::films_by_the_web());
+    }
+    let app = app
         .plugin(tauri_plugin_dialog::init())
         .manage(automation::Automation::default())
         .manage(updates::Restart::default())

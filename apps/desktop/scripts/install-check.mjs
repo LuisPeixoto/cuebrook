@@ -34,6 +34,21 @@ function check(name, program, env = {}) {
   }
 }
 
+/** The programs that come beside the app are only proved here: in the folder where the app is built, all of them are there anyway. */
+function extended(name, program) {
+  const folder = join(scripts, "../../../plugins/dist");
+  const plugin = existsSync(folder) && readdirSync(folder).find((file) => file.startsWith("final-cut-"));
+  if (!plugin) {
+    failed += 1;
+    return console.log(`FAIL ${name}: there is no plugin to try. Run tools/build-plugins.sh`);
+  }
+  const list = [join(scripts, "extend-check.mjs"), program, join(folder, plugin)];
+  const { status, stdout } = spawnSync(process.execPath, list, { encoding: "utf8" });
+  if (status !== 0) failed += 1;
+  console.log(`${status === 0 ? "ok  " : "FAIL"} ${name}, a plugin, the command, the local API and the watched folder`);
+  if (status !== 0) console.log(stdout);
+}
+
 /** It finds a new version, puts it in its place, and leaves. On Windows the installer does the two things. */
 function updates(name, app) {
   const { status, stdout } = spawnSync(process.execPath, [join(scripts, "update-check.mjs"), app], {
@@ -57,12 +72,15 @@ const systems = {
     const app = join(place, "Cuebrook.app");
     run("codesign", "--verify", "--deep", "--strict", app);
     check("dmg", join(app, "Contents/MacOS/cuebrook"));
+    extended("dmg", join(app, "Contents/MacOS/cuebrook"));
     updates("dmg", app);
     rmSync(place, { recursive: true, force: true });
   },
   linux() {
     run("sudo", "apt-get", "install", "-y", find("deb", ".deb"));
     check("deb", "/usr/bin/cuebrook");
+    // An AppImage has no command for the terminal, so it is not asked for one.
+    extended("deb", "/usr/bin/cuebrook");
     updates("AppImage", "/usr/bin/cuebrook");
     run("sudo", "apt-get", "remove", "-y", "cuebrook");
     const image = find("appimage", ".AppImage");
@@ -84,6 +102,7 @@ const systems = {
     const program = where();
     if (!existsSync(program)) console.log(readFileSync(log, "utf16le").split("\n").slice(-80).join("\n"));
     check("msi", program);
+    extended("msi", program);
     run("msiexec", "/x", msi, "/qn", "/norestart");
     if (existsSync(program)) {
       failed += 1;
@@ -91,6 +110,7 @@ const systems = {
     }
     run(find("nsis", ".exe"), "/S");
     check("exe", where());
+    extended("exe", where());
   },
 };
 systems[process.platform]();

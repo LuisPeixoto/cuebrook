@@ -370,7 +370,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
                       {
                         id: "kind",
                         label: t.kind,
-                        width: 50,
+                        width: 43,
                         render: (one) =>
                           one.hertz
                             ? fill(t.hum, { hertz: one.hertz })
@@ -379,7 +379,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
                       {
                         id: "places",
                         label: t.places,
-                        width: 22,
+                        width: 29,
                         align: "end",
                         render: (one) => words.number(one.places.length),
                       },

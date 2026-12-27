@@ -84,6 +84,8 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
   const marks = text.exporting.marks;
   const [name, setName] = useState(`{${marks.media}}_{${marks.language}}`);
   const [sample, setSample] = useState<(VideoSample & { turn: number }) | null>(null);
+  /** The system does not play what was made. The file is right, and only cannot be watched here. */
+  const [unplayable, setUnplayable] = useState(false);
   const [busy, setBusy] = useState<"sample" | "all" | null>(null);
   const [said, setSaid] = useState("");
   const burned = how === "burned" || how === "bilingual";
@@ -183,7 +185,10 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
   const watch = async () => {
     setBusy("sample");
     const made = await run(() => library.renderSample(ask, at));
-    if (made) setSample({ ...made, turn: Date.now() });
+    if (made) {
+      setUnplayable(false);
+      setSample({ ...made, turn: Date.now() });
+    }
     setBusy(null);
   };
   const start = async () => {
@@ -196,7 +201,7 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
     setBusy(null);
     if (tasks) setSaid(words.count(tasks.length, t.queued));
   };
-  const address = sample && library.sampleAddress(sample.turn);
+  const address = sample && !unplayable && library.sampleAddress(sample.turn);
   const [across, down] = [view.width, view.height];
   return (
     <>
@@ -227,8 +232,21 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
       />
       <div className="with-side">
         <div className="stack">
+          {sample && unplayable && (
+            <Notice tone="warning" title={t.unplayable}>
+              {t.unplayableBody}
+            </Notice>
+          )}
           {address ? (
-            <video className="ready-film" src={address} controls autoPlay={false} aria-label={t.sample} />
+            <video
+              className="ready-film"
+              src={address}
+              controls
+              autoPlay={false}
+              aria-label={t.sample}
+              onError={() => setUnplayable(true)}
+              onLoadedMetadata={(event) => event.currentTarget.videoWidth === 0 && setUnplayable(true)}
+            />
           ) : (
             <Film
               media={file}

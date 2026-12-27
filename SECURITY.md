@@ -52,6 +52,8 @@ Only the latest release receives security fixes. The app says when there is a ne
 
 - **A plugin runs in a box** with no files, no network and no processes. It gets what a person gives to it, and the app asks for what it wants from the internet, only to addresses that the person saw.
 - **The local API is off by default**, listens only to this computer, asks for a password, and refuses browsers. It never erases and never sends anything to a service.
+- **On Linux the window plays films from a server of the app**, that listens only to this computer and asks for a secret made at each opening. It only reads films
+  that are in the library ([why](docs/adr/0018-films-on-linux.md)).
 - **An update is only opened when a signed list promised it.** The library is copied before.
 - **A project with a password leaves the library when it closes.** Nobody recovers it without the password.
 

@@ -45,22 +45,30 @@ jobs:
           - { os: macos-latest, target: aarch64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # The first time after a recipe changes, FFmpeg and the engines are built from their source.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Install the packages Tauri needs on Linux
         if: runner.os == 'Linux'
+        # A server of packages that stops answering is left for another try, instead of holding the job.
+        timeout-minutes: 10
         run: |
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-patience
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libasound2-dev patchelf xvfb
+          # What a computer of a person has and a server does not: what plays a video in the window.
+          sudo apt-get install -y gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
       - name: FFmpeg
         uses: ./.github/actions/ffmpeg
         with:
@@ -88,7 +96,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests of the core and of the shell
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - id: model
         name: The smallest model, for the tests of transcription
         uses: actions/cache@v4
@@ -132,18 +140,18 @@ jobs:
         run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
       - name: It remembers what was chosen, on Linux
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
       - name: It imports every format and survives being killed, on Linux
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
       - name: Speech becomes text by the buttons, on Linux
         if: runner.os == 'Linux'
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
-        run: xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/transcribe-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/transcribe-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on macOS
         if: runner.os == 'macOS'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook

@@ -227,11 +227,11 @@ static bool tongues(whisper_context *ctx, const std::vector<float> &samples, con
                     int threads, std::vector<Tongue> &out) {
     // The parts of a sentence go together, until there is enough to know.
     std::vector<Span> parts;
-    const size_t enough = 4 * WHISPER_SAMPLE_RATE, far = 2 * WHISPER_SAMPLE_RATE, most = 28 * WHISPER_SAMPLE_RATE;
+    const size_t enough = 4 * WHISPER_SAMPLE_RATE, apart = 2 * WHISPER_SAMPLE_RATE, most = 28 * WHISPER_SAMPLE_RATE;
     for (const Span &span : spans) {
         for (size_t from = span.from; from < span.to; from += most) {
             const Span one{from, std::min(span.to, from + most)};
-            if (!parts.empty() && parts.back().to - parts.back().from < enough && one.from < parts.back().to + far && one.to - parts.back().from < most)
+            if (!parts.empty() && parts.back().to - parts.back().from < enough && one.from < parts.back().to + apart && one.to - parts.back().from < most)
                 parts.back().to = one.to;
             else parts.push_back(one);
         }

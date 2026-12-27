@@ -1,10 +1,10 @@
 use std::collections::VecDeque;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
@@ -17,6 +17,8 @@ use crate::stretch::Stretch;
 pub struct Spot {
     pub at: u64,
     pub playing: bool,
+    /// It was asked to play, and no sound card answered.
+    pub silent: bool,
 }
 
 enum Order {
@@ -89,7 +91,7 @@ struct Turn {
 fn work(path: &Path, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) {
     let belt = Arc::new(Belt::default());
     let mut turn: Option<Turn> = None;
-    let mut stream: Option<Stream> = None;
+    let mut stream: Option<Way> = None;
     let mut last = 0;
     loop {
         let order = if turn.is_some() {
@@ -106,7 +108,7 @@ fn work(path: &Path, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) 
                     last = place(&turn, &belt);
                     belt.samples.lock().unwrap_or_else(PoisonError::into_inner).clear();
                 }
-                tell(Spot { at: last, playing: false });
+                tell(Spot { at: last, playing: false, silent: false });
             }
             Ok(Order::Play { from, until, speed }) => {
                 turn = None;
@@ -115,14 +117,16 @@ fn work(path: &Path, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) 
                 let started = Source::open(path).and_then(|mut source| {
                     source.seek(from);
                     if stream.is_none() {
-                        stream = Some(listen(&belt, volume)?);
+                        stream = Some(way(&belt, volume)?);
                     }
                     let until = until.unwrap_or(u64::MAX);
                     Ok(Turn { source, stretch: Stretch::new(speed), from, until, speed, over: false })
                 });
                 match started {
                     Ok(new) => turn = Some(new),
-                    Err(_) => tell(Spot { at: from, playing: false }),
+                    Err(error) => {
+                        tell(Spot { at: from, playing: false, silent: error == SoundError::NoDevice });
+                    }
                 }
                 last = from;
             }
@@ -137,10 +141,10 @@ fn work(path: &Path, volume: f32, asked: &Receiver<Order>, tell: &dyn Fn(Spot)) 
             last = at.min(now.until);
             turn = None;
             belt.samples.lock().unwrap_or_else(PoisonError::into_inner).clear();
-            tell(Spot { at: last, playing: false });
+            tell(Spot { at: last, playing: false, silent: false });
         } else {
             last = at;
-            tell(Spot { at, playing: true });
+            tell(Spot { at, playing: true, silent: false });
         }
     }
 }
@@ -169,6 +173,53 @@ fn fill(turn: &mut Turn, belt: &Belt) {
             None => turn.over = true,
         }
     }
+}
+
+static PRETEND: AtomicBool = AtomicBool::new(false);
+
+/// From here on, a computer without a sound card has one that nobody hears, with the same clock. It is for the checks, that also run in servers.
+pub fn pretend_without_a_card() {
+    PRETEND.store(true, Ordering::Relaxed);
+}
+
+/// Something that takes samples from the belt while it lives.
+enum Way {
+    Card(#[allow(dead_code, reason = "it plays while it is not dropped")] Stream),
+    Nobody(Arc<AtomicBool>),
+}
+
+impl Drop for Way {
+    fn drop(&mut self) {
+        if let Self::Nobody(over) = self {
+            over.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+fn way(belt: &Arc<Belt>, volume: f32) -> Result<Way, SoundError> {
+    match listen(belt, volume) {
+        Err(SoundError::NoDevice) if PRETEND.load(Ordering::Relaxed) => Ok(nobody(belt)),
+        card => card.map(Way::Card),
+    }
+}
+
+/// Takes the samples at the pace of a card.
+fn nobody(belt: &Arc<Belt>) -> Way {
+    let over = Arc::new(AtomicBool::new(false));
+    let (stop, belt) = (Arc::clone(&over), Arc::clone(belt));
+    thread::spawn(move || {
+        let (start, mut gone) = (Instant::now(), 0);
+        while !stop.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(10));
+            let due = usize::try_from(start.elapsed().as_millis()).unwrap_or(0) * RATE as usize / 1_000;
+            let mut samples = belt.samples.lock().unwrap_or_else(PoisonError::into_inner);
+            let count = (due - gone).min(samples.len());
+            samples.drain(..count);
+            belt.heard.fetch_add(count as u64, Ordering::Relaxed);
+            gone = due;
+        }
+    });
+    Way::Nobody(over)
 }
 
 /// Opens the card and starts to hear the belt.
@@ -248,6 +299,22 @@ impl Rate {
 #[allow(clippy::cast_precision_loss, reason = "short sounds")]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_that_nobody_hears_keeps_the_time() {
+        let belt = Arc::new(Belt::default());
+        belt.samples.lock().unwrap().extend(vec![0.5; RATE as usize]);
+        let way = nobody(&belt);
+        thread::sleep(Duration::from_millis(400));
+        let heard = || belt.heard.load(Ordering::Relaxed) * 1_000 / u64::from(RATE);
+        let first = heard();
+        assert!((300..900).contains(&first), "{first}");
+        drop(way);
+        thread::sleep(Duration::from_millis(50));
+        let last = heard();
+        thread::sleep(Duration::from_millis(50));
+        assert_eq!(heard(), last, "it stops when it is let go");
+    }
 
     #[test]
     fn another_rate_is_the_same_sound() {

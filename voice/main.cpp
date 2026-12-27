@@ -203,7 +203,7 @@ void turns(const Options &options, int threads) {
     config.min_duration_on = 0.2f;
     config.min_duration_off = 0.4f;
     const int people = int(number(options, "people", 0));
-    const double near = number(options, "near", 0.6);
+    const double likeness = number(options, "near", 0.6);
     const bool signed_ = number(options, "signatures", 0) > 0;
 
     Sound<int16_t> sound(asked(options, "audio"));
@@ -212,7 +212,7 @@ void turns(const Options &options, int threads) {
     const size_t hour = RATE * size_t(std::max(10.0, number(options, "block", 3600)));
     const size_t blocks = std::max<size_t>(1, (sound.count + hour / 2) / hour);
     config.clustering.num_clusters = blocks == 1 ? people : 0;
-    config.clustering.threshold = float(near);
+    config.clustering.threshold = float(likeness);
     const auto engine = voice::OfflineSpeakerDiarization::Create(config);
     if (!engine.Get()) fail("model");
     const auto ear = voice::SpeakerEmbeddingExtractor::Create(config.embedding);
@@ -238,7 +238,7 @@ void turns(const Options &options, int threads) {
         std::vector<int> names(count, -1);
         std::vector<bool> taken(known.size(), false);
         for (int turn = 0; turn < count && !known.empty(); ++turn) {
-            double best = 1 - near;
+            double best = 1 - likeness;
             int mine = -1, theirs = -1;
             for (int who = 0; who < count; ++who) {
                 for (size_t old = 0; names[who] < 0 && old < taken.size(); ++old) {

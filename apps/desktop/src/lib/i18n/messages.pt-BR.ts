@@ -2490,6 +2490,8 @@ export const ptBR = {
     queued: { one: "{count} vídeo na fila.", other: "{count} vídeos na fila." },
     backToPreview: "Voltar à prévia",
     isReady: "Trecho do arquivo final",
+    unplayable: "O trecho ficou pronto, mas este sistema não toca o formato dele aqui.",
+    unplayableBody: "O vídeo final não muda. Para assistir nesta tela, instale os codecs de vídeo do sistema.",
     same: "Prévia idêntica ao arquivo final",
     tracks: "Faixas do arquivo",
     addTrack: "Adicionar faixa de áudio",
