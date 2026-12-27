@@ -79,6 +79,12 @@ async function transcribeAll(outside = false): Promise<string> {
     const send = () => document.querySelector<HTMLButtonElement>("dialog[open] .cb-button--primary:enabled");
     (await until("the question before sending", send)).click();
   }
+  // Many files go to the list of tasks, and one goes to its own page.
+  await until("the way of the task", () => /^#\/tasks?(\/|$)/.test(location.hash));
+  if (location.hash === "#/tasks") {
+    await until("the end of all", () => chips("positive") > 1 && !chips("info") && !chips("neutral"));
+    return `done=${chips("positive")}`;
+  }
   await until("the text", () => {
     const trouble = document.querySelector("main .cb-notice--negative");
     if (trouble) throw new Error(trouble.textContent ?? "");
@@ -242,6 +248,51 @@ async function bringAll(): Promise<string> {
   return `came=${!!project} left=${left}`;
 }
 
+/** The subtitles of every file of the project: over the video, in step with the sound, in a style and with a check. */
+async function captionAll(): Promise<string> {
+  (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
+  await until("the texts", () => document.querySelectorAll('main a[href*="/task/"]').length > 1);
+  document.querySelector<HTMLAnchorElement>('main a[href*="/task/"]')!.click();
+  const way = await until("the media", () => document.querySelector<HTMLAnchorElement>('main a[href$="/translate"]'));
+  location.hash = `#/media/${way.hash.split("/")[2]}/captions`;
+  const files = await until("the files", () => {
+    const options = [...document.querySelectorAll<HTMLOptionElement>(".cb-tabs select option")];
+    return options.length > 1 && options.map((one) => one.value);
+  });
+  const said: string[] = [];
+  for (const media of files) {
+    location.hash = `#/media/${media}/captions`;
+    await until("the subtitles", () => document.querySelector(".cb-cue") && location.hash.includes(media));
+    const film = () => document.querySelector<HTMLVideoElement>(".stage video");
+    const light = () => document.querySelector<HTMLImageElement>('.stage .cb-video > img[src*="/frame/"]');
+    await until("the picture", () => (film()?.videoWidth ?? 0) > 0 || (light()?.naturalWidth ?? 0) > 0);
+    await until("the drawing", () => document.querySelector(".overlay img"));
+    const clock = () => {
+      const text = document.querySelector(".numbers")?.textContent ?? "";
+      const [hours, minutes, seconds] = text.replace(",", ".").split(":").map(Number);
+      return (hours * 60 + minutes) * 60 + seconds;
+    };
+    const from = clock();
+    document.querySelector<HTMLElement>(".cb-timeline .cb-icon-button--filled")!.click();
+    await until("the sound that goes on", () => clock() > from + 1.5);
+    const seen = light()?.src;
+    const drift = film()?.videoWidth ? Math.abs(film()!.currentTime - clock()) : null;
+    await pause(400);
+    if (drift === null && light()?.src === seen) throw new Error("the light preview did not move");
+    document.querySelector<HTMLElement>(".cb-timeline .cb-icon-button--filled")!.click();
+    said.push(drift === null ? "light" : `drift=${Math.round(drift * 1000)}ms`);
+  }
+  location.hash = `#/media/${files[0]}/style`;
+  await until("the styles", () => document.querySelectorAll(".sample img").length >= 5);
+  document.querySelectorAll<HTMLElement>(".sample")[3].click();
+  await until("the new look", () => document.querySelectorAll(".sample")[3].getAttribute("aria-pressed") === "true");
+  document.querySelector<HTMLElement>("main .cb-button--primary")!.click();
+  await until("the word that it was applied", () => document.querySelector("main [role=status]")?.textContent);
+  location.hash = `#/media/${files[0]}/check`;
+  await until("the check", () => document.querySelectorAll(".count").length === 5);
+  return `files=${files.length} ${said.join(" ")} cues=${document.querySelector(".cb-page__description, main p")?.textContent}`;
+}
+
 const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
 
@@ -269,6 +320,7 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "service") extra = await transcribeAll(true);
     if (task === "translate") extra = await translateAll();
     if (task === "edit") extra = await editAll();
+    if (task === "captions") extra = await captionAll();
     if (task === "bring") extra = await bringAll();
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {

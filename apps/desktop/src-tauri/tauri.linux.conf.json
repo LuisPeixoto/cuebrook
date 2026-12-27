@@ -12,12 +12,16 @@
     "linux": {
       "deb": {
         "recommends": [
-          "libvulkan1"
+          "libvulkan1",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav"
         ]
       },
       "rpm": {
         "recommends": [
-          "vulkan-loader"
+          "vulkan-loader",
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugin-libav"
         ]
       }
     }

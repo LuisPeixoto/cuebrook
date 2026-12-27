@@ -19,6 +19,7 @@ use cuebrook_library::{
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewLayer, NewMedia, NewProject, Task};
+use cuebrook_subtitles::Style;
 use tempfile::TempDir;
 
 #[derive(Default)]
@@ -176,6 +177,11 @@ impl Here {
 
     fn texts(&self, layer: LayerId) -> Vec<String> {
         self.library.store().segments(layer).unwrap().into_iter().map(|one| one.text).collect()
+    }
+
+    fn write_time(&self, at: usize, from: u64, to: u64) {
+        let id = self.library.store().segments(self.source).unwrap()[at].id;
+        self.library.change_text(self.source, &Change::Time { id, from, to }).unwrap();
     }
 
     fn write(&self, layer: LayerId, at: usize, change: impl FnOnce(&mut Segment)) {
@@ -618,4 +624,124 @@ fn a_backup_brings_everything_back_and_the_old_ones_leave() {
     let journal = Arc::new(Journal::open(home.path(), "test"));
     let library = Library::open(home.path(), None, journal, |_| {}).unwrap();
     assert_eq!(library.store().segments(source).unwrap()[0].text, "One.");
+}
+
+#[test]
+fn subtitles_are_made_from_a_text_and_follow_it() {
+    let here = here(&[
+        "When did you first notice the water rising in the streets of the old town?",
+        "The spring before the",
+        "bridge closed. Nobody at the city council wanted to sign the order.",
+        "So.",
+    ]);
+    let captions = here.library.make_captions(here.source, None).unwrap();
+    assert_eq!(here.library.make_captions(here.source, None), Ok(captions), "one for each text");
+    let view = here.library.caption_view(captions).unwrap();
+    assert_eq!((view.behind, view.text.id), (0, here.source));
+    let plain = |text: &str| text.replace('\n', " ");
+    let all = |view: &cuebrook_library::CaptionView| {
+        view.cues.iter().map(|one| plain(&one.text)).collect::<Vec<_>>().join(" ")
+    };
+    let said = here.texts(here.source).join(" ");
+    assert_eq!(all(&view), said);
+    assert!(view.cues.iter().all(|one| !one.text.ends_with("the")), "{:?}", view.cues);
+
+    // A correction in the text goes to its subtitles, and the others stay the same ones.
+    let last = view.cues.last().unwrap().id;
+    here.write(here.source, 0, |one| one.text = one.text.replace("streets", "alleys"));
+    assert_eq!(here.library.caption_view(captions).unwrap().behind, 1);
+    assert_eq!(here.library.follow_text(captions, false), Ok(0));
+    let view = here.library.caption_view(captions).unwrap();
+    assert!(view.behind == 0 && all(&view).contains("alleys"));
+    assert_eq!(view.cues.last().unwrap().id, last);
+
+    // Where a person worked, nothing changes until they ask.
+    let first = view.cues[0].id;
+    here.library.change_text(captions, &Change::Write { id: first, text: "Written\nby hand.".into() }).unwrap();
+    here.write(here.source, 0, |one| one.text = one.text.replace("alleys", "roads"));
+    assert_eq!(here.library.follow_text(captions, false), Ok(1));
+    let view = here.library.caption_view(captions).unwrap();
+    assert_eq!((view.behind, view.cues[0].text.as_str()), (1, "Written\nby hand."));
+    assert_eq!(here.library.follow_text(captions, true), Ok(0));
+    let view = here.library.caption_view(captions).unwrap();
+    assert!(view.behind == 0 && all(&view).contains("roads"), "{:?}", all(&view));
+    here.library.undo_text(captions, false).unwrap();
+    assert_eq!(here.library.caption_view(captions).unwrap().cues[0].text, "Written\nby hand.");
+}
+
+#[test]
+fn five_languages_leave_with_no_warning() {
+    let here = here(&[
+        "When did you first notice the water rising in the streets?",
+        "The river does not wait for the city to decide what to do about it.",
+        "Nobody wanted to sign their name under the order of that night.",
+    ]);
+    // Speech with the time that it takes, and not the short passages of the other tests.
+    for (at, from) in [(2, 12_000), (1, 6_000), (0, 0)] {
+        here.write_time(at, from, from + 5_500);
+    }
+    let mut layers = here.translate(&["pt-BR", "es", "de", "fr"]);
+    layers.push(here.source);
+    let folder = tempfile::tempdir().unwrap();
+    for layer in &layers {
+        let captions = here.library.make_captions(*layer, None).unwrap();
+        here.library.fix_captions(captions, &[]).unwrap();
+        let view = here.library.caption_view(captions).unwrap();
+        assert!(view.warnings.is_empty(), "{}: {:?} {:?}", view.layer.language, view.warnings, view.cues);
+    }
+    let media = here.library.caption_states(here.media).unwrap();
+    assert_eq!(media.iter().map(|one| (one.layer.is_some(), one.warnings)).collect::<Vec<_>>(), [(true, 0); 5]);
+    let style = Style { by_speaker: false, size: 60.0, ..Style::ready()[3].1.clone() };
+    let first = here.library.make_captions(layers[0], None).unwrap();
+    here.library.set_style(first, &style, true).unwrap();
+    let batch: Batch = serde_json::from_value(serde_json::json!({
+        "layers": layers, "formats": ["srt", "ass", "vtt"], "name": "{language}", "both": true,
+    }))
+    .unwrap();
+    assert_eq!(here.library.export_batch(&batch, folder.path()), Ok(15));
+    let read = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap();
+    let ass = read("es.ass");
+    assert!(ass.contains("Style: Default,Archivo,71") && ass.contains("\\1c&H002D45F2&"), "{ass}");
+    let srt = read("pt-BR.srt");
+    assert!(srt.contains("pt-BR: ") && srt.contains("river does not wait"), "both languages: {srt}");
+
+    // The preview is a picture at the right moment, and nothing when nobody speaks.
+    let draw = |at| here.library.draw_caption(first, Some(here.source), None, at, (640, 360)).unwrap();
+    assert!(draw(500).unwrap().png().unwrap().starts_with(&[0x89, b'P', b'N', b'G']));
+    assert!(draw(5_990).is_none() && draw(90_000).is_none());
+}
+
+#[test]
+fn warnings_are_solved_accepted_and_come_back() {
+    let here = here(&[
+        "A very long sentence that nobody could ever read in so little time, not even once.",
+        "Another one that is over it and is fast too.",
+    ]);
+    let captions = here.library.make_captions(here.source, None).unwrap();
+    let view = here.library.caption_view(captions).unwrap();
+    let hard = view.warnings.iter().find(|one| !one.simple).expect("there is no room for it");
+    here.library.accept_caption(captions, hard.id, hard.fault).unwrap();
+    let left = here.library.caption_view(captions).unwrap().warnings;
+    assert!(!left.iter().any(|one| (one.id, one.fault) == (hard.id, hard.fault)));
+    here.library.save_style("one", " Rio ", &Style::default()).unwrap();
+    assert_eq!(here.library.styles().unwrap()[0].name, "Rio");
+    assert!(here.library.save_style("../x", "Rio", &Style::default()).is_err());
+}
+
+#[test]
+fn subtitles_that_came_from_a_file_stay_as_their_author_made_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("Trailer.srt");
+    std::fs::write(&file, "1\n00:00:01,000 --> 00:00:01,400\nEvery river keeps\na record of the\n\n2\n00:00:01,410 --> 00:00:04,000\nwater.\n").unwrap();
+    let here = here(&["One."]);
+    let project = here.library.store().one_media(here.media).unwrap().media.project;
+    here.library.open_subtitles(&file).unwrap();
+    let kept = here.library.keep_subtitles(project, None, "en").unwrap();
+    let captions = here.library.make_captions(kept.layer, None).unwrap();
+    let view = here.library.caption_view(captions).unwrap();
+    let seen: Vec<_> = view.cues.iter().map(|one| (one.from, one.to, one.text.as_str())).collect();
+    assert_eq!(seen, [(1_000, 1_400, "Every river keeps\na record of the"), (1_410, 4_000, "water.")]);
+    assert!(!view.warnings.is_empty(), "and what is wrong with them is said");
+    here.library.set_rules(captions, &view.rules, true).unwrap();
+    assert_eq!(here.library.caption_view(captions).unwrap().cues.len(), 1, "until a person asks to make them again");
 }

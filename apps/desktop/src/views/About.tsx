@@ -10,7 +10,11 @@ const parts = [
   { id: "whisper", name: "whisper.cpp 1.9.6", licence: "MIT" },
   { id: "silero", name: "Silero VAD 6.2.0", licence: "MIT" },
   { id: "sqlite", name: "SQLite", licence: "Public domain" },
+  { id: "llama", name: "llama.cpp 1.2.0", licence: "MIT" },
+  { id: "cosmic", name: "cosmic-text, tiny-skia, krilla", licence: "MIT, Apache 2.0, BSD 3-Clause" },
+  { id: "symphonia", name: "Symphonia, cpal", licence: "MPL 2.0, Apache 2.0" },
   { id: "archivo", name: "Archivo", licence: "SIL Open Font License 1.1" },
+  { id: "twemoji", name: "Twemoji, Mozilla", licence: "CC BY 4.0, Apache 2.0" },
 ] as const;
 
 export function About() {

@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 cosmic-text.workspace = true
+cuebrook-draw.workspace = true
 krilla.workspace = true
 rust_xlsxwriter.workspace = true
 zip.workspace = true

@@ -3,9 +3,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use cuebrook_core::{LayerId, Moment, Segment, SegmentId};
+use cuebrook_core::{LayerId, LayerKind, Moment, Segment, SegmentId};
 use cuebrook_documents::{Document, Row, docx, pdf, xlsx};
-use cuebrook_subtitles::{Cue, SubtitleFormat, write};
+use cuebrook_subtitles::{Cue, Shown, SubtitleFormat, styled, write};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -142,6 +142,45 @@ impl Library {
         String::from_utf8(bytes).map_err(|_| Problem::Unexpected("export: not a text".into()))
     }
 
+    /// The subtitles of a text, for the formats that are subtitles, when they were made.
+    fn captions_for(&self, export: &Export) -> Result<Option<Vec<Shown>>> {
+        let store = self.store();
+        let layer = store.layer(export.layer)?;
+        let id = if layer.kind == LayerKind::Subtitles {
+            Some(layer.id)
+        } else {
+            let found = store.layers(layer.media)?.into_iter();
+            found
+                .filter(|one| one.kind == LayerKind::Subtitles && one.source == Some(layer.id))
+                .map(|one| one.id)
+                .next()
+        };
+        let Some(id) = id else { return Ok(None) };
+        let sources: Vec<_> = store.segments(id)?.iter().map(|one| (one.id, one.source)).collect();
+        // A selection made in the original is one of its translations, and of the subtitles of them.
+        let only: HashSet<_> = export.only.iter().copied().collect();
+        let more: HashSet<_> = match layer.source {
+            Some(_) if !only.is_empty() => store
+                .segments(layer.id)?
+                .iter()
+                .filter(|one| one.source.is_some_and(|id| only.contains(&id)))
+                .map(|one| one.id)
+                .collect(),
+            _ => HashSet::new(),
+        };
+        drop(store);
+        let (shown, ..) = self.shown(id, export.beside)?;
+        let picked = |(one, source): (SegmentId, Option<SegmentId>)| {
+            only.is_empty()
+                || only.contains(&one)
+                || source.is_some_and(|source| only.contains(&source) || more.contains(&source))
+        };
+        let inside =
+            |one: &Shown| export.from.is_none_or(|from| one.to > from) && export.to.is_none_or(|to| one.from < to);
+        let list = shown.into_iter().zip(sources).filter(|(one, of)| picked(*of) && inside(one)).map(|(one, _)| one);
+        Ok(Some(list.collect()))
+    }
+
     fn rows(&self, export: &Export) -> Result<Vec<Row>> {
         let layer = self.store().layer(export.layer)?;
         let segments = self.current(export.layer)?;
@@ -187,6 +226,27 @@ impl Library {
     }
 
     pub fn bytes_of(&self, export: &Export) -> Result<Vec<u8>> {
+        if let Some(format) = export
+            .format
+            .subtitles()
+            .filter(|format| !matches!(format, SubtitleFormat::Txt | SubtitleFormat::Json | SubtitleFormat::Csv))
+            && let Some(shown) = self.captions_for(export)?
+        {
+            if matches!(format, SubtitleFormat::Ass | SubtitleFormat::Ssa) {
+                let style = self.style_for(export.layer)?;
+                return Ok(styled(&shown, format, &style).into_bytes());
+            }
+            let cues: Vec<_> = shown
+                .into_iter()
+                .map(|one| Cue {
+                    from: one.from,
+                    to: one.to,
+                    text: one.beside.iter().fold(one.text, |text, beside| text + "\n" + beside),
+                    speaker: if export.speakers { one.speaker } else { String::new() },
+                })
+                .collect();
+            return Ok(write(&cues, format).into_bytes());
+        }
         let rows = self.rows(export)?;
         let Some(format) = export.format.subtitles() else {
             let (layer, media, project, beside) = {

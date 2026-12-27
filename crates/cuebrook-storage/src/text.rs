@@ -341,7 +341,7 @@ impl Store {
             "SELECT s.*, l.id AS layer_id, l.kind, l.language, m.id AS media_id, m.name AS media_name, p.id AS project_id,
                p.name AS project_name
              FROM segments s JOIN layers l ON l.id = s.layer JOIN media m ON m.id = l.media JOIN projects p ON p.id = m.project
-             WHERE {find} AND p.deleted IS NULL AND l.chosen = 1 AND (?2 IS NULL OR p.id = ?2)
+             WHERE {find} AND p.deleted IS NULL AND l.chosen = 1 AND l.kind <> 'subtitles' AND (?2 IS NULL OR p.id = ?2)
              ORDER BY l.kind = 'transcript' DESC, p.changed DESC, m.id, s.start LIMIT ?3"
         );
         let mut statement = self.connection.prepare(&sql)?;
@@ -431,6 +431,36 @@ impl Store {
     }
 
     /// What a project chose for its steps, as who asked wrote it.
+    /// What a text chose for itself, as the ones above wrote it.
+    pub fn layer_options(&self, layer: LayerId) -> Result<String> {
+        let sql = "SELECT options FROM layers WHERE id = ?1";
+        Ok(self.connection.query_row(sql, [layer.to_string()], |row| row.get(0))?)
+    }
+
+    pub fn set_layer_options(&mut self, layer: LayerId, options: &str) -> Result<()> {
+        let sql = "UPDATE layers SET options = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![layer.to_string(), options])?)
+    }
+
+    /// The saved looks: id, name and style.
+    pub fn styles(&self) -> Result<Vec<(String, String, String)>> {
+        let mut statement =
+            self.connection.prepare("SELECT id, name, style FROM styles ORDER BY name COLLATE NOCASE")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_style(&mut self, id: &str, name: &str, style: &str, now: Moment) -> Result<()> {
+        let sql = "INSERT INTO styles (id, name, style, changed) VALUES (?1, ?2, ?3, ?4)
+          ON CONFLICT (id) DO UPDATE SET name = ?2, style = ?3, changed = ?4";
+        self.connection.execute(sql, params![id, name, style, now.0])?;
+        Ok(())
+    }
+
+    pub fn remove_style(&mut self, id: &str) -> Result<()> {
+        one(self.connection.execute("DELETE FROM styles WHERE id = ?1", [id])?)
+    }
+
     pub fn choices(&self, project: ProjectId) -> Result<String> {
         let sql = "SELECT choices FROM projects WHERE id = ?1";
         Ok(self.connection.query_row(sql, [project.to_string()], |row| row.get(0))?)

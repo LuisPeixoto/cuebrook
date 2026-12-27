@@ -4,8 +4,10 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod captions;
 mod editor;
 mod export;
+mod film;
 mod hardware;
 mod health;
 mod import;
@@ -33,6 +35,7 @@ use cuebrook_storage::Store;
 use serde::Serialize;
 
 pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proof, Trial};
+pub use captions::{CaptionState, CaptionView, Solution, StyleView, WarningView};
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
@@ -100,6 +103,12 @@ pub struct Library {
     tray: subtitles::Tray,
     /// The letters of the computer, found the first time a document needs them.
     pages: std::sync::LazyLock<Mutex<cuebrook_documents::Pages>>,
+    reel: film::Reel,
+    /// What the preview of the subtitles draws, and the one of the styles.
+    stage: Mutex<Option<captions::Stage>>,
+    samples: Mutex<Option<(String, cuebrook_draw::Drawer)>>,
+    /// Goes up each time something that the preview shows can have changed.
+    moves: Arc<std::sync::atomic::AtomicU64>,
     worker: worker::Worker,
     /// Before the store and the lock, so it stops while both are still there.
     queue: Option<queue::Queue>,
@@ -128,7 +137,16 @@ impl Library {
             journal.write(Note::NoTools);
         }
         let store = Arc::new(Mutex::new(store));
-        let tell: Tell = Arc::new(tell);
+        let moves = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let tell: Tell = {
+            let moves = Arc::clone(&moves);
+            Arc::new(move |event| {
+                if matches!(event, Event::Library | Event::Text { .. }) {
+                    moves.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                tell(event);
+            })
+        };
         let worker = worker::Worker::start(dir, &store, tools.clone(), &journal, &tell);
         let library = Self {
             dir: dir.to_owned(),
@@ -138,6 +156,10 @@ impl Library {
             import: Arc::default(),
             tray: subtitles::Tray::default(),
             pages: std::sync::LazyLock::new(Mutex::default),
+            reel: film::Reel::default(),
+            stage: Mutex::default(),
+            samples: Mutex::default(),
+            moves,
             worker,
             queue: None,
             journal,

@@ -79,6 +79,7 @@ npm run tauri dev
 |---|---|
 | [Transcription](docs/guides/transcription.md) | Models, video cards, outside services and what to do when something goes wrong |
 | [Editor](docs/guides/editor.md) | Reviewing with the keyboard, speakers, history, export, backups and sharing |
+| [Subtitles](docs/guides/subtitles.md) | How they are cut, styles, the quality check and files of other programs |
 | [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
@@ -95,4 +96,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Report vulne
 
 ## Licence
 
-[MIT](LICENSE). The font Archivo is under the [SIL Open Font License](design/fonts/OFL.txt). Models have licences of their own, and the app shows each one.
+[MIT](LICENSE). The font Archivo is under the [SIL Open Font License](design/fonts/OFL.txt), and the drawings of [Twemoji](https://github.com/twitter/twemoji) are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Models have licences of their own, and the app shows each one.

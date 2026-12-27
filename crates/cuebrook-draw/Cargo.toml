@@ -1,0 +1,19 @@
+[package]
+name = "cuebrook-draw"
+description = "Draws subtitles, the same way in the preview and in the final video"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cosmic-text.workspace = true
+cuebrook-subtitles.workspace = true
+tiny-skia.workspace = true
+unicode-script.workspace = true
+
+[lints]
+workspace = true

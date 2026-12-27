@@ -17,7 +17,8 @@ writer                     the program that runs a language model, over llama.cp
 crates/cuebrook-models    catalogue, downloads, integrity, licences                    exists
 crates/cuebrook-network   the only door to the internet, that offline mode closes          exists
 crates/cuebrook-providers external services, and the keys in the keychain of the system   exists
-crates/cuebrook-subtitles formats, and later segmentation and the rules of reading     exists
+crates/cuebrook-subtitles formats, cutting by meaning, rules of reading and styles      exists
+crates/cuebrook-draw      draws a subtitle at a moment, for the preview and the video   exists
 crates/cuebrook-audio     plays the light copy, from any moment and at any speed        exists
 crates/cuebrook-documents DOCX, PDF and XLSX, with the letters of any writing             exists
 crates/cuebrook-cli       the command line                                             phase 10

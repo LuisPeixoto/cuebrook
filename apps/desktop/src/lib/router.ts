@@ -20,6 +20,9 @@ export const steps = [
   "find",
   "changes",
   "export",
+  "captions",
+  "style",
+  "check",
 ] as const;
 export type Step = (typeof steps)[number];
 

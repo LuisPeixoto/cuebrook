@@ -1,6 +1,7 @@
 //! The shell of the app: it opens the window and answers the few commands the interface may call.
 
 mod awake;
+mod captions;
 mod commands;
 mod editor;
 mod self_check;
@@ -48,6 +49,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
+        .register_asynchronous_uri_scheme_protocol("cuebrook", |context, ask, answer| {
+            let app = context.app_handle().clone();
+            // A picture of the light preview takes a moment to be made, and the window never waits for it.
+            std::thread::spawn(move || answer.respond(captions::film(&app, &ask)));
+        })
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
@@ -154,6 +160,22 @@ pub fn run() {
             editor::choose_backup_folder,
             editor::back_up,
             editor::restore_from_backup,
+            captions::make_captions,
+            captions::caption_states,
+            captions::read_captions,
+            captions::follow_text,
+            captions::keep_captions,
+            captions::set_rules,
+            captions::fix_captions,
+            captions::read_solution,
+            captions::accept_caption,
+            captions::set_style,
+            captions::read_styles,
+            captions::save_style,
+            captions::remove_style,
+            captions::read_fonts,
+            captions::draw_caption,
+            captions::draw_sample,
             speech::read_providers,
             speech::save_key,
             speech::remove_key,

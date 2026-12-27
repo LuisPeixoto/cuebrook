@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, lock, now, work_dir};
 
 /// What a person chooses for a transcription.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     pub model: String,
@@ -31,6 +31,9 @@ pub struct Options {
     pub prompt: String,
     #[serde(default = "careful")]
     pub beam: usize,
+    /// Makes the subtitles too, in this look, when the text is ready.
+    #[serde(default)]
+    pub captions: Option<cuebrook_subtitles::Style>,
 }
 
 fn careful() -> usize {
@@ -315,6 +318,13 @@ impl Runner {
         }
         // From here on people can change the text. What was heard stays as it is.
         lock(&self.store).begin_text(layer)?;
+        if let Some(style) = &options.captions {
+            match crate::captions::make(&self.store, layer, Some(style)) {
+                // A recording where nobody speaks has no subtitles, and that is not a failure.
+                Ok(_) | Err(Problem::NoText) => {}
+                Err(problem) => return Err(problem),
+            }
+        }
         self.journal
             .write(Note::Transcribed { seconds: (total - request.offset) / 1000, took: start.elapsed().as_secs() });
         Ok(())

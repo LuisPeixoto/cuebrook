@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: cuebrook: http://cuebrook.localhost; media-src cuebrook: http://cuebrook.localhost; frame-src 'self'; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {
@@ -34,7 +34,9 @@
     "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker", "binaries/cuebrook-writer"],
     "resources": { "binaries/FFMPEG-LICENCE.txt": "FFMPEG-LICENCE.txt", "binaries/WHISPER-LICENCE.txt": "WHISPER-LICENCE.txt",
       "binaries/voice.bin": "voice.bin", "binaries/LLAMA-LICENCE.txt": "LLAMA-LICENCE.txt",
-      "resources/address.wav": "address.wav" },
+      "resources/address.wav": "address.wav",
+      "../../../crates/cuebrook-draw/fonts/OFL.txt": "ARCHIVO-LICENCE.txt",
+      "../../../crates/cuebrook-draw/fonts/TWEMOJI-LICENCE.txt": "TWEMOJI-LICENCE.txt" },
     "category": "Video",
     "shortDescription": "Speech into text, text into any language",
     "longDescription": "Transcribe, translate and subtitle audio and video on your own computer, with no account and no key.",

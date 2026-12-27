@@ -64,7 +64,14 @@ fn media(library: &Library, file: &Path) -> MediaId {
 }
 
 fn options() -> Options {
-    Options { model: "tiny".into(), service: None, language: Some("en".into()), prompt: String::new(), beam: 1 }
+    Options {
+        model: "tiny".into(),
+        service: None,
+        language: Some("en".into()),
+        prompt: String::new(),
+        beam: 1,
+        captions: None,
+    }
 }
 
 /// Sound with this many seconds, as a WAV file.
@@ -294,8 +301,10 @@ fn a_stretch_is_heard_again_and_only_it_changes() {
     let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (_, library) = counting(&home, 1);
     let one = media(&library, &sound(files.path(), &vec![0; 9 * 32_000]));
-    let first = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let asked = Options { captions: Some(cuebrook_subtitles::Style::default()), ..options() };
+    let first = library.transcribe(&[one], &asked, 0).unwrap()[0];
     let layer = until(&library, first, TaskState::Done).layer.unwrap();
+    assert!(library.caption_states(one).unwrap()[0].layer.is_some(), "the subtitles came with the text");
     let said = library.store().segments(layer).unwrap();
     let ids: Vec<_> = said[3..5].iter().map(|one| one.id).collect();
     let again = library.hear_again(layer, &ids, &options()).unwrap();

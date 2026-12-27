@@ -9,6 +9,7 @@ export function General({ settings, onChange }: { settings: Settings; onChange: 
   const text = useText();
   const t = text.general;
   const { library, run } = useDesk();
+  const styles = useRead((library) => library.readStyles(), "styles", "library").value;
   const health = useRead((library) => library.readHealth(), "health").value;
   return (
     <>
@@ -46,6 +47,20 @@ export function General({ settings, onChange }: { settings: Settings; onChange: 
           />
         </Panel>
       </div>
+      <Panel title={text.style.defaultTitle}>
+        <Select
+          label={text.style.default}
+          value={settings.captionStyle ?? "documentary"}
+          onChange={(event) => onChange({ captionStyle: event.target.value })}
+          options={[
+            ...(styles?.ready ?? []).map((one) => ({
+              value: one.id,
+              label: text.style.ready[one.id as keyof typeof text.style.ready],
+            })),
+            ...(styles?.own ?? []).map((one) => ({ value: one.id, label: one.name })),
+          ]}
+        />
+      </Panel>
       <NoticeChoice settings={settings} onChange={onChange} />
       <Panel title={t.workspace}>
         <div className="settings-pair">

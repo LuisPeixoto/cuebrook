@@ -9,6 +9,10 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- Subtitles made from any text, cut by meaning, by pauses and by reading speed, that follow the text when it changes.
+- A subtitle editor with the video, a check of quality with a fix for each problem, and styles with outline, shadow, background, word highlight and entrances.
+- The preview of a subtitle is drawn by the same code as the final video, in Arabic, Chinese, Hindi or any other writing.
+- Video inside the app, in step with the sound, and a light preview for the formats that the system does not play.
 - The editor: click a word to hear it, follow the word that is said, split, join, times by hand, states, notes, and a waveform with zoom. A whole transcript is
   reviewed with the keyboard alone, and every shortcut can be changed.
 - Speakers with names, roles and colours, merged and split by hand.

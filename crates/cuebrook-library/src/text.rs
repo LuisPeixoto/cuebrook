@@ -92,7 +92,7 @@ impl Library {
             after.iter_mut().for_each(work);
             Ok((before, after))
         };
-        let (what, before, after) = match change {
+        let (what, before, mut after) = match change {
             Change::Write { id, text } => {
                 let old = one(id)?.clone();
                 let new = edit::write(&old, clean(text)?);
@@ -165,6 +165,16 @@ impl Library {
                 ("keep", before, after)
             }
         };
+        // A subtitle that was cut or joined has other lines. When a person wrote it, the lines are theirs.
+        if matches!(change, Change::Split { .. } | Change::Join { .. } | Change::WriteAll { .. }) {
+            let of = store.layer(layer)?;
+            if of.kind == LayerKind::Subtitles {
+                let rules = crate::captions::rules_of(&store, &of)?;
+                for one in &mut after {
+                    one.text = cuebrook_subtitles::wrap(&one.text, &rules, &of.language);
+                }
+            }
+        }
         // Nothing to undo when nothing changed.
         if before != after {
             let ids: Vec<_> = before.iter().map(|one| one.id).collect();

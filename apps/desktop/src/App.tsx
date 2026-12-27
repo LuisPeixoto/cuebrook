@@ -18,6 +18,9 @@ import { Glossaries } from "./views/Glossaries.tsx";
 import { Backup } from "./views/Backup.tsx";
 import { LibraryPage } from "./views/Library.tsx";
 import { SearchAll } from "./views/SearchAll.tsx";
+import { CaptionCheck } from "./views/media/CaptionCheck.tsx";
+import { Captions } from "./views/media/Captions.tsx";
+import { CaptionStyle } from "./views/media/CaptionStyle.tsx";
 import { Changes } from "./views/media/Changes.tsx";
 import { Export } from "./views/media/Export.tsx";
 import { Find } from "./views/media/Find.tsx";
@@ -158,6 +161,15 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
         <Changes key={route.media} media={route.media} query={route.query} />
       )}
       {route.page === "media" && route.step === "export" && <Export key={route.media} media={route.media} />}
+      {route.page === "media" && route.step === "captions" && (
+        <Captions key={`${route.media} ${route.query.get("at")}`} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "style" && (
+        <CaptionStyle key={route.media} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "check" && (
+        <CaptionCheck key={route.media} media={route.media} query={route.query} />
+      )}
       {route.page === "library" && <LibraryPage query={route.query} />}
       {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -378,7 +390,11 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
   return (
     <StepTabs
       label={text.steps.label}
-      active={{ compare: "translation", find: "transcript", changes: "transcript" }[step as string] ?? step}
+      active={
+        { compare: "translation", find: "transcript", changes: "transcript", style: "captions", check: "captions" }[
+          step as string
+        ] ?? step
+      }
       tabs={[
         {
           id: "media",
@@ -389,6 +405,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
         tab("speakers"),
         tab("translation"),
         tab("languages"),
+        tab("captions"),
         tab("export"),
       ]}
     >

@@ -14,12 +14,19 @@ use crate::{Document, DocumentError, clock};
 /// The letters of the computer. Finding them takes a moment, so who makes many files keeps this.
 pub struct Pages {
     fonts: FontSystem,
+    language: String,
     ready: HashMap<(fontdb::ID, u16), Option<Font>>,
 }
 
 impl Default for Pages {
     fn default() -> Self {
-        Self { fonts: FontSystem::new(), ready: HashMap::new() }
+        Self::of("en")
+    }
+}
+
+impl Pages {
+    fn of(language: &str) -> Self {
+        Self { fonts: cuebrook_draw::fonts(language, true), language: language.to_owned(), ready: HashMap::new() }
     }
 }
 
@@ -60,7 +67,7 @@ impl Pages {
         buffer.set_wrap(Wrap::WordOrGlyph);
         buffer.set_size(Some(style.width), None);
         let weight = if style.bold { Weight::BOLD } else { Weight::NORMAL };
-        let attributes = Attrs::new().family(Family::SansSerif).weight(weight);
+        let attributes = Attrs::new().family(Family::Name("Archivo")).weight(weight);
         buffer.set_text(text, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
         buffer
@@ -115,6 +122,9 @@ impl Pages {
 
 /// A document to print or to send. The letters go inside, so it is the same in every computer.
 pub fn pdf(document: &Document, pages: &mut Pages) -> Result<Vec<u8>, DocumentError> {
+    if pages.language != document.language {
+        *pages = Pages::of(&document.language);
+    }
     if pages.fonts.db().is_empty() {
         return Err(DocumentError::NoFonts);
     }

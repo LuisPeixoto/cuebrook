@@ -389,6 +389,90 @@ export interface Difference {
   after: string | null;
 }
 export type FileFormat = SubtitleFormat | "docx" | "pdf" | "xlsx";
+/** What makes a subtitle easy to read. */
+export interface Rules {
+  line: number;
+  lines: number;
+  speed: number;
+  shortest: number;
+  longest: number;
+  gap: number;
+  split: boolean;
+  meaning: boolean;
+  pauses: boolean;
+  overlaps: boolean;
+}
+/** How a subtitle looks. Sizes are in pixels of a picture with 1080 lines. */
+export interface Style {
+  font: string;
+  size: number;
+  bold: boolean;
+  italic: boolean;
+  side: "left" | "center" | "right";
+  color: string;
+  opacity: number;
+  outline: number;
+  outlineColor: string;
+  shadow: number;
+  background: string | null;
+  backgroundOpacity: number;
+  spacing: number;
+  lineHeight: number;
+  spot: "top" | "middle" | "bottom";
+  margin: number;
+  sides: number;
+  mode: "sentence" | "word" | "highlight";
+  highlight: string;
+  animation: "none" | "fade" | "rise" | "pop";
+  entrance: number;
+  bySpeaker: boolean;
+}
+export interface StyleView {
+  id: string;
+  name: string;
+  style: Style;
+}
+export type Fault = "fast" | "line" | "lines" | "short" | "long" | "gap" | "overlap";
+export interface Warning {
+  id: string;
+  fault: Fault;
+  value: number;
+  /** It can be solved without changing the words. */ simple: boolean;
+}
+export interface CaptionView {
+  layer: Layer;
+  /** The text they were made from. */ text: Layer;
+  rules: Rules;
+  style: Style;
+  cues: Segment[];
+  warnings: Warning[];
+  /** Passages of the text that changed after. */ behind: number;
+  mediaName: string;
+  duration: number;
+  undo: number;
+  redo: number;
+}
+export interface CaptionState {
+  text: string;
+  layer: string | null;
+  language: string;
+  cues: number;
+  warnings: number;
+}
+export interface Solution {
+  from: number;
+  to: number;
+  text: string;
+  speed: number;
+}
+/** A drawing of the core, and where it goes in the picture. */
+export interface Drawn {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  image: string;
+}
 /** What goes in the files of an export, and how. */
 export interface ExportHow {
   times: boolean;
@@ -441,6 +525,7 @@ export interface TranscribeOptions {
   language: string | null;
   prompt: string;
   beam: number;
+  /** Makes the subtitles too, in this look. */ captions?: Style | null;
 }
 export interface ProjectEdit {
   name: string;
@@ -603,8 +688,50 @@ export interface Library {
   chooseBackupFolder(title: string): Promise<boolean>;
   backUp(): Promise<string>;
   restoreFromBackup(name: string): Promise<void>;
+  /** One for each text. Says the ones that are there when there are some. */
+  makeCaptions(text: string, style: Style | null): Promise<string>;
+  captionStates(media: string): Promise<CaptionState[]>;
+  readCaptions(id: string): Promise<CaptionView>;
+  /** Says how many stretches were left alone, because a person had worked there. */
+  followText(id: string, force: boolean): Promise<number>;
+  keepCaptions(id: string): Promise<void>;
+  setRules(id: string, rules: Rules, again: boolean): Promise<void>;
+  /** An empty list is every warning. Says how many were solved. */
+  fixCaptions(id: string, only: [string, Fault][]): Promise<number>;
+  readSolution(id: string, cue: string, fault: Fault): Promise<Solution | null>;
+  acceptCaption(id: string, cue: string, fault: Fault): Promise<void>;
+  setStyle(id: string, style: Style, every: boolean): Promise<void>;
+  readStyles(): Promise<{ ready: StyleView[]; own: StyleView[] }>;
+  saveStyle(id: string, name: string, style: Style): Promise<void>;
+  removeStyle(id: string): Promise<void>;
+  readFonts(): Promise<string[]>;
+  drawCaption(
+    id: string,
+    beside: string | null,
+    style: Style | null,
+    at: number,
+    width: number,
+    height: number,
+  ): Promise<Drawn | null>;
+  drawSample(
+    text: string,
+    language: string,
+    style: Style,
+    at: number,
+    width: number,
+    height: number,
+  ): Promise<Drawn | null>;
+  /** The address of the video, for the window to play. Null where there is no core. */
+  filmAddress(media: string): string | null;
+  /** The address of a picture of the light preview. */
+  frameAddress(media: string, at: number): string | null;
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
+
+/** The webview of Windows has no addresses of its own, so there it is a name that never leaves the computer. */
+const films = /Windows/.test(typeof navigator === "undefined" ? "" : navigator.userAgent)
+  ? "http://cuebrook.localhost"
+  : "cuebrook://localhost";
 
 const core: Omit<Library, "listen"> = {
   state: () => invoke("library_state"),
@@ -727,6 +854,26 @@ const core: Omit<Library, "listen"> = {
   chooseBackupFolder: (title) => invoke("choose_backup_folder", { title }),
   backUp: () => invoke("back_up"),
   restoreFromBackup: (name) => invoke("restore_from_backup", { name }),
+  makeCaptions: (text, style) => invoke("make_captions", { text, style }),
+  captionStates: (media) => invoke("caption_states", { media }),
+  readCaptions: (id) => invoke("read_captions", { id }),
+  followText: (id, force) => invoke("follow_text", { id, force }),
+  keepCaptions: (id) => invoke("keep_captions", { id }),
+  setRules: (id, rules, again) => invoke("set_rules", { id, rules, again }),
+  fixCaptions: (id, only) => invoke("fix_captions", { id, only }),
+  readSolution: (id, cue, fault) => invoke("read_solution", { id, cue, fault }),
+  acceptCaption: (id, cue, fault) => invoke("accept_caption", { id, cue, fault }),
+  setStyle: (id, style, every) => invoke("set_style", { id, style, every }),
+  readStyles: () => invoke("read_styles"),
+  saveStyle: (id, name, style) => invoke("save_style", { id, name, style }),
+  removeStyle: (id) => invoke("remove_style", { id }),
+  readFonts: () => invoke("read_fonts"),
+  drawCaption: (id, beside, style, at, width, height) =>
+    invoke("draw_caption", { id, beside, style, at: Math.round(at), width, height }),
+  drawSample: (text, language, style, at, width, height) =>
+    invoke("draw_sample", { text, language, style, at: Math.round(at), width, height }),
+  filmAddress: (media) => `${films}/film/${media}`,
+  frameAddress: (media, at) => `${films}/frame/${media}/${Math.max(0, Math.round(at))}`,
 };
 
 type Subscribe = <T>(name: string, hear: (event: { payload: T }) => void) => Promise<unknown>;

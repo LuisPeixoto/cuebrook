@@ -1,0 +1,20 @@
+{
+  "colors": [
+    { "value": "#FFFFFF", "name": "white" },
+    { "value": "#FFE04A", "name": "yellow" },
+    { "value": "#17120F", "name": "ink" },
+    { "value": "#86BDF5", "name": "blue" }
+  ],
+  "grounds": [
+    { "value": "#000000", "name": "black" },
+    { "value": "#17120F", "name": "ink" },
+    { "value": "#FFFFFF", "name": "white" },
+    { "value": "#F2452D", "name": "red" }
+  ],
+  "lights": [
+    { "value": "#F2452D", "name": "red" },
+    { "value": "#FFE04A", "name": "yellow" },
+    { "value": "#7FE0AA", "name": "green" },
+    { "value": "#86BDF5", "name": "blue" }
+  ]
+}
