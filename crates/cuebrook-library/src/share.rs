@@ -99,10 +99,18 @@ impl Library {
 
     /// Writes a project as one file. It only gets its name when it is whole.
     pub fn share(&self, project: ProjectId, contents: Contents, path: &Path) -> Result<()> {
-        let (pack, media) = {
+        let (mut pack, media) = {
             let store = self.store();
             (store.pack(project)?, store.media(project)?)
         };
+        // Where the files are says who the person is and how the computer is arranged. Only their names go.
+        for row in pack.tables.get_mut("media").into_iter().flatten() {
+            if let Some(path) = row.get_mut("path") {
+                let name =
+                    path.as_str().and_then(|path| path.rsplit(['/', '\\']).next()).unwrap_or_default().to_owned();
+                *path = name.into();
+            }
+        }
         let fresh = path.with_extension("new");
         let written = (|| -> Result<()> {
             let mut out = ZipWriter::new(BufWriter::new(File::create(&fresh)?));

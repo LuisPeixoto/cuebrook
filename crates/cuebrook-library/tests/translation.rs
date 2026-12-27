@@ -562,6 +562,13 @@ fn a_project_goes_to_another_computer_and_comes_whole() {
     let file = out.path().join("Rio.cuebrook");
     there.library.share(project, Contents::Texts, &file).unwrap();
 
+    let inside = std::fs::File::open(&file).unwrap();
+    let mut inside = zip::ZipArchive::new(inside).unwrap();
+    let text = std::io::read_to_string(inside.by_name("project.json").unwrap()).unwrap();
+    let place = there.library.store().one_media(there.media).unwrap().media.path;
+    let folder = std::path::Path::new(&place).parent().unwrap().to_str().unwrap().to_owned();
+    assert!(!folder.is_empty() && !text.contains(&folder), "the folders of a person stay with the person");
+
     let other = here(&["Another."]);
     let arrived = other.library.bring(&file, None).unwrap();
     assert_eq!((arrived.name.as_str(), arrived.media, arrived.converted), ("Rio", 1, false));
