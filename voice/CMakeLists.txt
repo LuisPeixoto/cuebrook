@@ -18,6 +18,8 @@ if(APPLE)
 elseif(WIN32)
   target_link_libraries(cuebrook-voice PRIVATE ${libraries} Threads::Threads)
 else()
+  # They were built with the older shape of the texts of C++. With the newer one everything links, and then the names of the models arrive broken.
+  target_compile_definitions(cuebrook-voice PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
   # They need each other, so the linker looks at all of them until nothing is missing.
   target_link_options(cuebrook-voice PRIVATE -s -Wl,--gc-sections)
   target_link_libraries(cuebrook-voice PRIVATE -static-libstdc++ -static-libgcc -Wl,--start-group ${libraries} -Wl,--end-group ${CMAKE_DL_LIBS} Threads::Threads)
