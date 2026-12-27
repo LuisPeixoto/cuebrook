@@ -84,6 +84,10 @@ pub enum Problem {
     PluginNotAllowed(cuebrook_plugins::Need),
     /// It ended, or its answer is not one.
     PluginFailed(String),
+    /// A file that arrived and is not the one that was promised.
+    FileChanged,
+    /// Another program has the port of the local API.
+    PortBusy,
     /// There is no microphone, or the one that was chosen left.
     NoDevice,
     /// The system did not let the app hear.

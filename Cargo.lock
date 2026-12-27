@@ -1040,7 +1040,6 @@ version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
- "serde",
  "serde_json",
 ]
 
@@ -1085,11 +1084,15 @@ name = "cuebrook-desktop"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "cuebrook-api",
  "cuebrook-audio",
  "cuebrook-core",
  "cuebrook-draw",
  "cuebrook-library",
  "cuebrook-media",
+ "cuebrook-models",
+ "cuebrook-plugins",
+ "cuebrook-providers",
  "cuebrook-storage",
  "cuebrook-subtitles",
  "dirs 6.0.0",

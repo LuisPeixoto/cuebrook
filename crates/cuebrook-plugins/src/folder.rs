@@ -60,6 +60,11 @@ impl Plugins {
         Self { dir: dir.to_owned(), app, state: Mutex::new(state.unwrap_or_default()) }
     }
 
+    /// Where they are, for what is kept about them.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     fn state(&self) -> MutexGuard<'_, BTreeMap<String, State>> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }

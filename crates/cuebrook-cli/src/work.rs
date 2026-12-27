@@ -58,6 +58,8 @@ impl Drop for Bench {
         // The library first: its files are open.
         self.library = None;
         let _ = fs::remove_dir_all(&self.dir);
+        // Only when no other command is working.
+        let _ = self.dir.parent().map(fs::remove_dir);
     }
 }
 
@@ -91,6 +93,7 @@ impl Bench {
         let app: Version = env!("CARGO_PKG_VERSION").parse().map_err(|_| "a version".to_owned())?;
         let plugins = Arc::new(Plugins::open(&home()?.join("plugins"), app));
         let host = beside.join(format!("cuebrook-cli{}", std::env::consts::EXE_SUFFIX));
+        models.with_plugins(Arc::clone(&plugins));
         let extensions = Arc::new(Extensions::new(plugins, host, models.network(), Vault::default()));
         let local = Arc::new(Local { models: Arc::clone(&models), program, voice, acceleration });
         let motors: Arc<dyn Engines> = Arc::new(Motors { local, providers, extensions });
@@ -161,25 +164,16 @@ fn format_of(text: &str) -> Done<FileFormat> {
 /// The model that was asked for, or the best one that is here.
 fn model(models: &Rack, asked: Option<&str>) -> Done<String> {
     let view = models.view().map_err(|error| said(&error))?;
-    let here: Vec<_> =
-        view.models.iter().filter(|one| one.model.kind == ModelKind::Speech && one.state == State::Installed).collect();
-    let own = view.own.iter().map(|one| one.file.clone());
-    match asked {
-        // "large-v3" is how most people know them.
-        Some(asked) => here
-            .iter()
-            .map(|one| one.model.id.clone())
-            .chain(own)
-            .find(|id| id == asked || id.strip_prefix("whisper-") == Some(asked))
-            .or_else(|| asked.starts_with("plugin:").then(|| asked.to_owned()))
-            .ok_or_else(|| said(&Problem::ModelMissing)),
-        None => here
-            .iter()
-            .find(|one| one.model.id == view.suggested)
-            .or_else(|| here.iter().max_by_key(|one| one.model.accuracy))
-            .map(|one| one.model.id.clone())
-            .ok_or_else(|| words().no_model.into()),
+    let missing = || said(&Problem::ModelMissing);
+    let Some(asked) = asked else {
+        return view.best(ModelKind::Speech, None).map(str::to_owned).ok_or_else(|| words().no_model.into());
+    };
+    if asked.starts_with("plugin:") {
+        return Ok(asked.to_owned());
     }
+    // "large-v3" is how most people know them.
+    let names = [asked.to_owned(), format!("whisper-{asked}")];
+    names.into_iter().find(|name| view.best(ModelKind::Speech, Some(name)) == Some(name)).ok_or_else(missing)
 }
 
 pub fn transcribe(ask: &Transcribe) -> Done<()> {
@@ -232,14 +226,7 @@ pub fn transcribe(ask: &Transcribe) -> Done<()> {
 
 fn translator(models: &Rack) -> Done<String> {
     let view = models.view().map_err(|error| said(&error))?;
-    let here =
-        |one: &&cuebrook_library::ModelView| one.model.kind == ModelKind::Translation && one.state == State::Installed;
-    let mut all = view.models.iter().filter(here);
-    all.clone()
-        .find(|one| one.model.id == view.suggested_translator)
-        .or_else(|| all.next())
-        .map(|one| one.model.id.clone())
-        .ok_or_else(|| said(&Problem::ModelMissing))
+    view.best(ModelKind::Translation, None).map(str::to_owned).ok_or_else(|| said(&Problem::ModelMissing))
 }
 
 struct One<'a> {
@@ -368,8 +355,8 @@ pub fn convert(ask: &Convert) -> Done<()> {
 }
 
 pub fn models(order: &Models) -> Done<()> {
-    let dir = home()?;
-    let journal = Arc::new(Journal::open(&dir.join("temporary-cli"), env!("CARGO_PKG_VERSION")));
+    let bench = Bench { dir: home()?.join("temporary-cli").join(std::process::id().to_string()), library: None };
+    let journal = Arc::new(Journal::open(&bench.dir, env!("CARGO_PKG_VERSION")));
     let rack = rack(&journal, |_| {})?;
     let fail = |error: Problem| said(&error);
     match order {
