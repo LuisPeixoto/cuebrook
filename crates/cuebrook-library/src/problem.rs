@@ -52,6 +52,8 @@ pub enum Problem {
     SameLanguage,
     /// There is no text to translate yet.
     NoText,
+    /// The sound of the file is still being prepared.
+    SoundNotReady,
     /// A person locked it.
     Locked,
     /// A file that the user chose and has no subtitle that can be read.

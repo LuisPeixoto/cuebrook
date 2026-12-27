@@ -2,6 +2,7 @@
 
 mod awake;
 mod commands;
+mod editor;
 mod self_check;
 mod settings;
 mod speech;
@@ -46,6 +47,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(awake::Awake::default())
+        .manage(editor::Sound::default())
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
@@ -127,6 +129,28 @@ pub fn run() {
             text::convert_subtitles,
             text::read_text,
             text::export_text,
+            editor::play_sound,
+            editor::pause_sound,
+            editor::read_speakers,
+            editor::new_speaker,
+            editor::save_speaker,
+            editor::merge_speakers,
+            editor::find_text,
+            editor::replace_text,
+            editor::read_edits,
+            editor::read_differences,
+            editor::restore_text,
+            editor::hear_again,
+            editor::batch_names,
+            editor::export_batch,
+            editor::share_sizes,
+            editor::share_project,
+            editor::bring_project,
+            editor::read_backups,
+            editor::set_backup_plan,
+            editor::choose_backup_folder,
+            editor::back_up,
+            editor::restore_from_backup,
             speech::read_providers,
             speech::save_key,
             speech::remove_key,
@@ -161,6 +185,7 @@ pub fn run() {
         })
         .setup(|app| {
             commands::open_library(app.handle());
+            editor::watch_backups(app.handle());
             self_check::watch(app.handle());
             Ok(())
         })
@@ -168,6 +193,7 @@ pub fn run() {
     match app {
         Ok(app) => app.run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                editor::close_sound(app);
                 commands::close_library(app);
             }
         }),

@@ -34,6 +34,7 @@ pub enum Place {
 /// What a passage said at two moments.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Difference {
+    pub id: SegmentId,
     pub from: u64,
     pub before: Option<String>,
     pub after: Option<String>,
@@ -261,28 +262,68 @@ impl Library {
                 let same = before.map(|(_, text)| text) == after.map(|(_, text)| text);
                 let from = after.or(before)?.0;
                 let text = |one: Option<&(u64, String)>| one.map(|(_, text)| text.clone());
-                (!same).then(|| Difference { from, before: text(before), after: text(after) })
+                (!same).then(|| Difference { id: *id, from, before: text(before), after: text(after) })
             })
             .collect();
         out.sort_by_key(|one| one.from);
         Ok(out)
     }
 
-    /// Brings back a text as it was. It is one more change, so it can be undone too.
-    pub fn restore_text(&self, layer: LayerId, edit: Option<i64>) -> Result<()> {
+    /// Brings back a text as it was, or only one stretch of it. It is one more change, so it can be undone too.
+    pub fn restore_text(&self, layer: LayerId, edit: Option<i64>, only: Option<SegmentId>) -> Result<()> {
         let old = self.text_at(layer, edit)?;
         let mut store = self.store();
         let now_there = store.segments(layer)?;
         let there: HashMap<_, _> = now_there.iter().map(|one| (one.id, one)).collect();
         let back: HashMap<_, _> = old.iter().map(|one| (one.id, one)).collect();
-        let out: Vec<_> = now_there.iter().filter(|one| back.get(&one.id) != Some(one)).map(|one| one.id).collect();
-        let into: Vec<_> = old.iter().filter(|one| there.get(&one.id) != Some(one)).cloned().collect();
+        let mut out: Vec<_> = now_there.iter().filter(|one| back.get(&one.id) != Some(one)).collect();
+        let mut into: Vec<_> = old.iter().filter(|one| there.get(&one.id) != Some(one)).collect();
+        if let Some(id) = only {
+            let mut stretch = out
+                .iter()
+                .chain(&into)
+                .filter(|one| one.id == id)
+                .map(|one| (one.from, one.to))
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+                .ok_or(Problem::NotFound)?;
+            // A passage that was cut or joined comes back with everything it touched, or its words would be there twice.
+            loop {
+                let wider = out
+                    .iter()
+                    .chain(&into)
+                    .filter(|one| one.from < stretch.1 && one.to > stretch.0)
+                    .fold(stretch, |all, one| (all.0.min(one.from), all.1.max(one.to)));
+                if wider == stretch {
+                    break;
+                }
+                stretch = wider;
+            }
+            let inside = |one: &&Segment| one.id == id || (one.from < stretch.1 && one.to > stretch.0);
+            out.retain(inside);
+            into.retain(inside);
+        }
+        let out: Vec<_> = out.into_iter().map(|one| one.id).collect();
+        let into: Vec<_> = into.into_iter().cloned().collect();
         if !out.is_empty() || !into.is_empty() {
             store.change_text(layer, "restore", &out, &into, now())?;
             drop(store);
             (self.tell)(Event::Text { layer });
         }
         Ok(())
+    }
+
+    /// The light copy of a file, to be heard. When it was lost, it is made again.
+    pub fn light_sound(&self, media: MediaId) -> Result<std::path::PathBuf> {
+        let entry = self.store().one_media(media)?;
+        let dir = work_dir(&self.dir, entry.media.project, media);
+        if entry.media.chosen.is_none() || entry.media.preparation != cuebrook_core::Preparation::Done {
+            return Err(Problem::SoundNotReady);
+        }
+        if !cuebrook_media::prepared(&dir) {
+            self.prepare_again(media)?;
+            return Err(Problem::SoundNotReady);
+        }
+        Ok(cuebrook_media::light_copy(&dir))
     }
 
     /// Hears these passages again, with another model or in another language. What comes takes their place, and can be undone.

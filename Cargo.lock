@@ -958,6 +958,7 @@ name = "cuebrook-desktop"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "cuebrook-audio",
  "cuebrook-core",
  "cuebrook-library",
  "cuebrook-media",

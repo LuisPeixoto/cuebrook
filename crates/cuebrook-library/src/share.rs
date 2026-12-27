@@ -196,6 +196,12 @@ impl Library {
         })
     }
 
+    /// Whether the file of a project has the media inside.
+    pub fn has_originals(path: &Path) -> Result<bool> {
+        let file = ZipArchive::new(BufReader::new(File::open(path)?)).map_err(broken)?;
+        Ok(file.file_names().any(|name| name.is_ok_and(|name| name.starts_with("originals/"))))
+    }
+
     pub fn backup_plan(&self) -> BackupPlan {
         let text = fs::read_to_string(self.dir.join("backup.json")).unwrap_or_default();
         serde_json::from_str(&text).unwrap_or_default()

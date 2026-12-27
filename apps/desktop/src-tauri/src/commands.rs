@@ -101,6 +101,34 @@ pub fn restore_backup<R: Runtime>(app: AppHandle<R>, shelf: Desk) -> Result<()> 
     place.as_ref().map(|_| ()).map_err(Clone::clone)
 }
 
+/// Closes the library, does something with its folder and opens it again, whatever happened.
+pub(crate) fn reopen<R: Runtime>(
+    app: &AppHandle<R>,
+    shelf: &Shelf,
+    work: impl FnOnce(&std::path::Path) -> Result<()>,
+) -> Result<()> {
+    let dir = settings::data_dir().ok_or(Problem::NoPermission)?;
+    let mut place = shelf.library.write().unwrap_or_else(PoisonError::into_inner);
+    if let Ok(library) = std::mem::replace(&mut *place, Err(Problem::Cancelled)) {
+        // Another command can still be reading. Nothing new starts meanwhile, because this holds the door.
+        for _ in 0..100 {
+            if Arc::strong_count(&library) == 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        if Arc::strong_count(&library) > 1 {
+            *place = Ok(library);
+            return Err(Problem::Unexpected("library: busy".into()));
+        }
+    }
+    let answer = work(&dir);
+    *place = open(app, &shelf.journal);
+    place.as_ref().map_err(Clone::clone)?;
+    let _ = app.emit("cuebrook", Event::Library);
+    answer
+}
+
 #[derive(Serialize)]
 pub struct LibraryView {
     projects: Vec<ProjectSummary>,
@@ -342,6 +370,14 @@ pub fn open_folder(shelf: Desk, folder: OwnFolder) -> Result<()> {
         OwnFolder::Home => settings::data_dir().ok_or(Problem::NoPermission)?,
         OwnFolder::Logs => shelf.journal.dir().to_owned(),
     };
+    show(&path)
+}
+
+/// Opens a folder in the file manager of the system.
+pub(crate) fn show(folder: &std::path::Path) -> Result<()> {
+    if crate::self_check::task().is_some() {
+        return Ok(());
+    }
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
@@ -349,7 +385,7 @@ pub fn open_folder(shelf: Desk, folder: OwnFolder) -> Result<()> {
     } else {
         "xdg-open"
     };
-    let mut shown = std::process::Command::new(program).arg(path).spawn()?;
+    let mut shown = std::process::Command::new(program).arg(folder).spawn()?;
     // Someone has to read how it ended, or a finished process stays in the list of the system.
     std::thread::spawn(move || shown.wait());
     Ok(())

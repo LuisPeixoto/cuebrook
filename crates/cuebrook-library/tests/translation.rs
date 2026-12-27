@@ -451,10 +451,13 @@ fn any_moment_of_a_text_can_be_compared_and_brought_back() {
     assert_eq!(changes.len(), 3);
     assert_eq!(changes[0].before.as_deref(), Some("The river does not weight."));
     assert_eq!(here.library.differences(here.source, None, Some(edits[1].id)).unwrap().len(), 1);
-    here.library.restore_text(here.source, None).unwrap();
+    here.library.restore_text(here.source, None, None).unwrap();
     assert_eq!(here.texts(here.source), raw);
     here.library.undo_text(here.source, false).unwrap();
     assert_eq!(here.texts(here.source), ["The river does not wait.", "Nobody wanted to sing. So."]);
+    // Only what was joined comes back, and the other correction stays.
+    here.library.restore_text(here.source, None, Some(ids[2])).unwrap();
+    assert_eq!(here.texts(here.source), ["The river does not wait.", "Nobody wanted to sing.", "So."]);
 }
 
 #[test]
