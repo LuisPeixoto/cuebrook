@@ -7,13 +7,8 @@
   "id": "com.cuebrook.final-cut",
   "name": "Final Cut Pro",
   "description": "Captions and markers in FCPXML",
-  "kinds": [
-    "export"
-  ],
-  "needs": [
-    "texts",
-    "output"
-  ],
+  "kinds": ["export"],
+  "needs": ["texts", "output"],
   "formats": [
     {
       "id": "fcpxml",

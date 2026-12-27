@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Fragment, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { icons, type IconName } from "./icons";
 import { fill, useUiText } from "./text";
 
@@ -132,8 +132,12 @@ export interface KbdProps {
 export function Kbd({ keys }: KbdProps) {
   return (
     <span className="cb-kbd">
-      {keys.map((k) => (
-        <kbd key={k}>{k}</kbd>
+      {keys.map((k, at) => (
+        // The space is not seen, and keeps the names apart for who hears them.
+        <Fragment key={k}>
+          {at > 0 && " "}
+          <kbd>{k}</kbd>
+        </Fragment>
       ))}
     </span>
   );

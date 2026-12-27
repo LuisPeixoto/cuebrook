@@ -268,12 +268,7 @@ function Progresses({ media }: { media: Media }) {
   return (
     <Panel title={t.languages.progress}>
       {shown.map((one) => (
-        <a
-          key={one.id}
-          className="plain-link"
-          href={hrefOf({ page: "media", media: media.id, step: "languages" })}
-          aria-label={words.language(one.language)}
-        >
+        <a key={one.id} className="plain-link" href={hrefOf({ page: "media", media: media.id, step: "languages" })}>
           <Progress
             size="sm"
             label={words.language(one.language)}

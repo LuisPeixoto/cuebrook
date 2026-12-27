@@ -138,7 +138,7 @@ export function Plugins({ discover }: { discover: boolean }) {
                   {
                     id: "name",
                     label: t.plugin,
-                    width: 44,
+                    width: 40,
                     render: (one) => (
                       <span className="two-lines">
                         <strong>{one.name}</strong>
@@ -150,9 +150,9 @@ export function Plugins({ discover }: { discover: boolean }) {
                   {
                     id: "version",
                     label: t.version,
-                    width: 22,
+                    width: 26,
                     render: (one) => (
-                      <span className="cb-row">
+                      <span className="chips">
                         {one.version}
                         {!one.fits && <Chip tone="negative">{t.incompatible}</Chip>}
                       </span>
