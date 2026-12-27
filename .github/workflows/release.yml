@@ -47,7 +47,9 @@ jobs:
           done
       - name: Install the packages Tauri needs on Linux
         if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: |
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-patience
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libasound2-dev patchelf xvfb
           # What a computer of a person has and a server does not: what plays a video in the window.
