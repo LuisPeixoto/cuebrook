@@ -1,5 +1,12 @@
 import type {
+  Backups,
+  Batch,
   Change,
+  Edit,
+  Match,
+  Query,
+  Speaker,
+  Where,
   Choices,
   Glossary,
   Layer,
@@ -111,6 +118,7 @@ const said: [string, Record<string, string>][] = [
 
 interface Place {
   empty: boolean;
+  /** Four hours of speech, for the checks of speed. */ long: boolean;
   start: number;
   id: () => string;
   tell: (event: LibraryEvent) => void;
@@ -120,7 +128,7 @@ interface Place {
 }
 
 /** Texts, translations and glossaries that live only in the page, for who builds the interface and for the checks. */
-export function sampleTexts({ empty, start, id, tell, changed, find, media }: Place) {
+export function sampleTexts({ empty, long, start, id, tell, changed, find, media }: Place) {
   const segment = (from: number, to: number, text: string, more: Partial<Segment> = {}): Segment => ({
     id: id(),
     from,
@@ -166,14 +174,25 @@ export function sampleTexts({ empty, start, id, tell, changed, find, media }: Pl
     });
     return key;
   };
+  let speakers: Speaker[] = empty
+    ? []
+    : [
+        { id: id(), name: "Marina Duarte", role: "interviewer", tone: 1 },
+        { id: id(), name: "Tomás Reis", role: "interviewee", tone: 2 },
+      ];
+  const history = new Map<string, Edit[]>();
   if (!empty) {
     let at = 864_000;
-    const original = said.map(([text], index) => {
+    const passages = long ? Array.from({ length: 4_200 }, (_, at) => said[at % said.length]) : said;
+    if (long) at = 0;
+    const original = passages.map(([text], index) => {
       const from = at;
       at += 2_400 + text.length * 45;
       return segment(from, at - 200, text, {
         words: words(from, at - 200, text, index === 6 ? 4 : -1),
         reviewed: index < 5,
+        locked: index < 2,
+        speaker: speakers[[0, 3, 5, 8].includes(index) ? 0 : 1].id,
         favorite: index === 2,
         note: index === 7 ? "Conferir a lista com a Lúcia." : "",
       });
@@ -232,6 +251,29 @@ export function sampleTexts({ empty, start, id, tell, changed, find, media }: Pl
         },
       ];
   const choices = new Map<string, Choices>();
+  if (!empty) choices.set(sampleProject, { notes: "Pedir à Lúcia a lista dos moradores de 1987." });
+  let last: { media: string; at: number } | null = null;
+  let playing: ReturnType<typeof setInterval> | undefined;
+  let backups: Backups = {
+    plan: { folder: empty ? null : "/Volumes/Backup/Cuebrook", daily: !empty, keep: 14 },
+    list: empty
+      ? []
+      : [24, 23, 22].map((day) => ({
+          name: `Cuebrook 2026-12-${day} 20.00.04.cuebackup`,
+          at: new Date(2026, 11, day, 20).getTime(),
+          size: 18_400_000 - (24 - day) * 210_000,
+        })),
+  };
+  /** The same choices of the core, without the forms that are nearly the same. */
+  const cut = (text: string, query: Query) => {
+    const wanted = query.text.trim();
+    if (!wanted) return null;
+    const safe = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const edge = query.whole ? "(?![\\p{L}\\p{N}])" : "";
+    const finder = new RegExp(`(${query.whole ? "(?<![\\p{L}\\p{N}])" : ""}${safe}${edge})`, query.case ? "gu" : "giu");
+    const pieces = text.split(finder).map((piece, at) => ({ text: piece, hit: at % 2 === 1 }));
+    return pieces.length > 1 ? pieces.filter((piece) => piece.text) : null;
+  };
   let opened: OpenedSubtitles | null = empty
     ? null
     : {
@@ -330,9 +372,39 @@ export function sampleTexts({ empty, start, id, tell, changed, find, media }: Pl
       return { source, segment: found, outdated: !!found && found.sourceText !== source.text, terms };
     });
   };
+  const search = (where: Where, query: Query): Match[] =>
+    layers
+      .filter((one) => (where.in === "layer" ? one.id === where.id : where.in === "everything" || !one.source))
+      .flatMap((one) =>
+        (texts.get(one.id) ?? []).flatMap((item) => {
+          const pieces = cut(item.text, query);
+          if (!pieces) return [];
+          return {
+            segment: item,
+            layer: one.id,
+            kind: one.kind,
+            language: one.language,
+            media: one.media,
+            mediaName: media(one.media)?.name ?? "",
+            project: sampleProject,
+            projectName: find(sampleProject)?.project.name ?? "",
+            pieces,
+          };
+        }),
+      );
+  const filesOf = (batch: Batch) =>
+    batch.layers.flatMap((key) => {
+      const one = layers.find((item) => item.id === key)!;
+      const name = batch.name
+        .replace("{project}", find(sampleProject)?.project.name ?? "")
+        .replace("{media}", media(one.media)?.name ?? "")
+        .replace("{language}", one.language)
+        .replace("{date}", "2026-12-26");
+      return batch.formats.map((format) => `${batch.folders ? `${one.language}/` : ""}${name}.${format}`);
+    });
   const plain = (key: string) => (texts.get(key) ?? []).map((one) => one.text).join("\n");
 
-  return {
+  const answers = {
     readText: async (ask) => plain(ask.layer),
     exportText: async () => true,
     readLayers: async (key) =>
@@ -374,7 +446,20 @@ export function sampleTexts({ empty, start, id, tell, changed, find, media }: Pl
       back.push(list);
       book(key).forth = [];
       const source = layers.find((one) => one.id === key)?.source;
-      set(key, apply(list, change, (source && texts.get(source)) || []));
+      const next = apply(list, change, (source && texts.get(source)) || []);
+      const gone = list.filter((item) => !next.includes(item));
+      const came = next.filter((item) => !list.includes(item));
+      const edits = history.get(key) ?? [];
+      const edit = {
+        id: edits.length + 1,
+        at: Date.now(),
+        what: change.what,
+        before: gone,
+        after: came,
+        undone: false,
+      };
+      history.set(key, [edit, ...edits]);
+      set(key, next);
     },
     async undoText(key, redo) {
       const { back, forth } = book(key);
@@ -446,5 +531,128 @@ export function sampleTexts({ empty, start, id, tell, changed, find, media }: Pl
       return changed({ media: sampleMedia, layer: sampleText });
     },
     convertSubtitles: async () => true,
+    async playSound(key, from, until, speed) {
+      clearInterval(playing);
+      let at = from;
+      playing = setInterval(() => {
+        at += 50 * speed;
+        const over = until !== null && at >= until;
+        if (over) clearInterval(playing);
+        tell({ kind: "sound", media: key, at: Math.round(over ? until : at), playing: !over });
+        last = { media: key, at: Math.round(at) };
+      }, 50);
+    },
+    async pauseSound() {
+      clearInterval(playing);
+      if (last) tell({ kind: "sound", ...last, playing: false });
+    },
+    readSpeakers: async (key) => (key === sampleMedia ? speakers : []),
+    async newSpeaker(_key, name) {
+      const one: Speaker = { id: id(), name, role: "guest", tone: (speakers.length % 6) + 1 };
+      speakers = [...speakers, one];
+      return changed(one.id);
+    },
+    async saveSpeaker(_key, speaker) {
+      speakers = speakers.map((one) => (one.id === speaker.id ? speaker : one));
+      return changed(undefined);
+    },
+    async mergeSpeakers(_key, from, into) {
+      for (const [key, list] of texts)
+        set(
+          key,
+          list.map((one) => (one.speaker === from ? { ...one, speaker: into } : one)),
+        );
+      speakers = speakers.filter((one) => one.id !== from);
+      return changed(undefined);
+    },
+    findText: async (where, query) => search(where, query),
+    async findFiles(text) {
+      const project = find(sampleProject);
+      return (project?.media ?? [])
+        .filter((one) => one.name.toLowerCase().includes(text.toLowerCase()))
+        .map((one) => ({
+          media: one.id,
+          name: one.name,
+          project: sampleProject,
+          projectName: project!.project.name,
+          duration: one.probe.duration,
+        }));
+    },
+    async replaceText(query, text, segments) {
+      for (const key of new Set(segments.map(([layer]) => layer))) {
+        const list = texts.get(key)!;
+        const picked = segments.map(([, one]) => one);
+        const change = (one: Segment) =>
+          (cut(one.text, query) ?? [{ text: one.text, hit: false }])
+            .map((piece) => (piece.hit ? text : piece.text))
+            .join("");
+        const pairs = list
+          .filter((one) => picked.includes(one.id))
+          .map((one): [string, string] => [one.id, change(one)]);
+        await answers.changeText(key, { what: "write-all", texts: pairs });
+      }
+      return segments.length;
+    },
+    async readEdits(key) {
+      const done = history.get(key) ?? [];
+      const list = texts.get(key) ?? [];
+      if (done.length || list.length < 7 || key !== sampleText) return done;
+      const old = (at: number, text: string) => [{ ...list[at], text }];
+      return [
+        {
+          id: 3,
+          at: start - 20 * 60_000,
+          what: "write",
+          before: old(2, list[2].text),
+          after: [list[2]],
+          undone: false,
+        },
+        { id: 2, at: start - HOUR, what: "write-all", before: old(4, list[4].text), after: [list[4]], undone: false },
+        { id: 1, at: start - 26 * HOUR, what: "speaker", before: [list[5]], after: [list[5]], undone: false },
+      ];
+    },
+    async readDifferences(key) {
+      const list = texts.get(key) ?? [];
+      const was: [number, string, string][] = [
+        [2, "wait", "weight"],
+        [4, "sign", "sing"],
+        [6, "three", "tree"],
+      ];
+      return was
+        .filter(([at]) => list[at])
+        .map(([at, right, wrong]) => ({
+          id: list[at].id,
+          from: list[at].from,
+          before: list[at].text.replace(right, wrong),
+          after: list[at].text,
+        }));
+    },
+    restoreText: async () => {},
+    hearAgain: async () => id(),
+    alignWords: async () => id(),
+    otherLanguages: async () => [],
+    batchNames: async (batch) => filesOf(batch),
+    exportBatch: async (batch) => filesOf(batch).length,
+    shareSizes: async () => ({ texts: 312_000, sound: 1_100_000_000, everything: 186_000_000_000 }),
+    shareProject: async () => true,
+    bringProject: async () => ({ project: sampleProject, name: "Aulas de história oral", media: 22, converted: true }),
+    readBackups: async () => backups,
+    async setBackupPlan(daily, keep) {
+      backups = { ...backups, plan: { ...backups.plan, daily, keep } };
+      return changed(undefined);
+    },
+    async chooseBackupFolder() {
+      backups = { ...backups, plan: { ...backups.plan, folder: "/Volumes/Backup/Cuebrook" } };
+      return changed(true);
+    },
+    async backUp() {
+      const one = { name: "Cuebrook 2026-12-26 14.20.31.cuebackup", at: start, size: 18_600_000 };
+      backups = { ...backups, list: [one, ...backups.list] };
+      return changed(one.name);
+    },
+    async restoreFromBackup() {
+      return changed(undefined);
+    },
   } satisfies Partial<Library>;
+  return answers;
 }

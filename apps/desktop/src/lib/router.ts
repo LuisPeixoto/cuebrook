@@ -1,9 +1,26 @@
 import { useSyncExternalStore } from "react";
 
-export const sections = ["general", "performance", "privacy", "diagnostics", "components", "about"] as const;
+export const sections = [
+  "general",
+  "shortcuts",
+  "performance",
+  "privacy",
+  "diagnostics",
+  "components",
+  "about",
+] as const;
 export type Section = (typeof sections)[number];
 
-export const steps = ["transcript", "translation", "languages", "compare"] as const;
+export const steps = [
+  "transcript",
+  "speakers",
+  "translation",
+  "languages",
+  "compare",
+  "find",
+  "changes",
+  "export",
+] as const;
 export type Step = (typeof steps)[number];
 
 export type Place =
@@ -20,6 +37,8 @@ export type Place =
   | { page: "history" }
   | { page: "notices" }
   | { page: "glossaries" }
+  | { page: "library" }
+  | { page: "backup" }
   | { page: "subtitles" }
   | { page: "translate"; media: string }
   | { page: "media"; media: string; step: Step }
@@ -58,6 +77,8 @@ export function parseRoute(address: string): Route {
     page === "providers" ||
     page === "history" ||
     page === "glossaries" ||
+    page === "library" ||
+    page === "backup" ||
     page === "subtitles" ||
     page === "notices" ||
     page === "tasks" ||
@@ -84,6 +105,8 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     history: () => "/history",
     notices: () => "/notices",
     glossaries: () => "/glossaries",
+    library: () => "/library",
+    backup: () => "/backup",
     subtitles: () => "/subtitles",
     translate: () => `/media/${(place as { media: string }).media}/translate`,
     media: () => `/media/${(place as { media: string }).media}/${(place as { step: Step }).step}`,

@@ -39,7 +39,7 @@ const probe = (minutes: number, size?: [number, number], tracks = [audio(1)], co
   video: size ? { codec, width: size[0], height: size[1], frameRate: [25, 1] } : null,
 });
 
-export function sampleLibrary(empty: boolean, trouble: string | null = null): Library {
+export function sampleLibrary(empty: boolean, trouble: string | null = null, long = false): Library {
   const start = Date.now();
   let last = 0;
   const id = () => `00000000-0000-7000-8000-${String((last += 1)).padStart(12, "0")}`;
@@ -376,7 +376,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null): Li
       return [-size, size];
     });
 
-  const texts = sampleTexts({ empty, start, id, tell, changed, find, media });
+  const texts = sampleTexts({ long, empty, start, id, tell, changed, find, media });
 
   return {
     state: async () => ({ problem: trouble ? { code: trouble } : null, hasTools: !empty, backups: 1 }),
