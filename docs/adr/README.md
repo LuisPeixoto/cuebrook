@@ -14,9 +14,9 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0008](0008-editor.md) | Changes are recorded as what left and what entered, and the core plays the sound | 5 |
 | [0009](0009-subtitles.md) | Subtitles are a layer that follows its text, and one drawing serves the preview and the video | 6 |
 | [0010](0010-video.md) | Video is written by the encoders of each system, with AV1 as the free one | 7 |
+| [0011](0011-voices.md) | Voices are heard by a program of their own, over sherpa-onnx | 8 |
 
 ## Still open
 
 | Question | Decided in |
 |---|---|
-| Which model finds speakers without asking for an account | Phase 8, first branch, by measurement |
