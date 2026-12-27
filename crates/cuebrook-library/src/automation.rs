@@ -179,6 +179,10 @@ impl Library {
         {
             return Err(Problem::Refused(cuebrook_core::Refusal::InvalidId));
         }
+        // A plugin can send the sound to someone, and here there is nobody to ask before.
+        if work.model.as_deref().is_some_and(|model| crate::plugins::plugin_of(model).is_some()) {
+            return Err(Problem::ModelMissing);
+        }
         let project = match work.project {
             Some(id) => self.store().project(id)?.id,
             None => self.usual_project(&usual.project)?,
@@ -211,7 +215,9 @@ impl Library {
     }
 
     fn start(&self, media: MediaId, how: &How, usual: &Usual) -> Result<Vec<TaskId>> {
-        if let Some(treatment) = how.treatment.clone().filter(|one| !one.is_nothing()) {
+        // Nor does the sound go through a plugin, for the same reason.
+        let treatment = how.treatment.clone().map(|one| Treatment { plugin: None, ..one });
+        if let Some(treatment) = treatment.filter(|one| !one.is_nothing()) {
             self.choose_sound(media, SoundChoice { treatment, before_text: true })?;
         }
         let voices = how.speakers.then(|| VoicesAsk {

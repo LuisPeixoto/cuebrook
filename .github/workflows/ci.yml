@@ -33,6 +33,7 @@ jobs:
       - run: node tools/plan.mjs --check
       - run: node tools/check-design.mjs
       - run: node tools/check-docs.mjs
+      - run: node site/build.mjs --check
 
   app:
     name: App (${{ matrix.os }})

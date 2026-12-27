@@ -1,0 +1,37 @@
+name: Site
+
+# Published by hand, after a release is public: the page has the links of its files.
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: The installers of this version have certificates
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node site/build.mjs --check
+        env:
+          CUEBROOK_SIGNED: ${{ inputs.signed && 'yes' || 'no' }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+      - id: pages
+        uses: actions/deploy-pages@v4

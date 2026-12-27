@@ -14,3 +14,6 @@ ggml-*.bin
 plugins/dist
 plugins/*/plugin.wasm
 plugins/*/target
+
+# What site/build.mjs leaves
+site/dist

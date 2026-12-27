@@ -7,7 +7,7 @@ Cuebrook must work the same on the three systems from the first release. This pa
 | System | Minimum | Webview | Installers |
 |---|---|---|---|
 | Windows | 10 (22H2), x86-64 | WebView2 (Chromium) | `.exe`, `.msi` |
-| macOS | 13, Apple silicon; Intel where possible | WKWebView (Safari) | `.dmg` for each processor |
+| macOS | 13, Apple silicon and Intel | WKWebView (Safari) | `.dmg` and `.app` for each processor |
 | Linux | Ubuntu 22.04 or equivalent, x86-64 | WebKitGTK 4.1 | `.AppImage`, `.deb`, `.rpm` |
 
 ## Installing an unsigned version
@@ -19,6 +19,11 @@ The installers are not signed yet ([#13](https://github.com/LuisPeixoto/cuebrook
 - **Linux:** the `.AppImage` needs permission to run: `chmod +x Cuebrook*.AppImage`.
 
 Each release has a `SHA256SUMS` file to check what was downloaded.
+
+## macOS with Intel
+
+It is supported: this version was written on one. Everything works there but the video card, that gave wrong text with whisper.cpp on every one that was tried, so models run on the processor. An hour of
+recording takes longer than on Apple silicon. The checks of each push run on Apple silicon, and the installer for Intel is built there and opened by hand.
 
 ## Where they differ, and the rule for each case
 

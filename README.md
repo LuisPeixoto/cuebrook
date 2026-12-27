@@ -10,8 +10,7 @@
 Cuebrook is a desktop studio for transcription, translation, subtitles, video, live text and dubbing. It works offline with free models, asks for no account and
 no key, and takes a recording from import to the finished video without another program.
 
-> **It is being built.** What is below is in the source code and goes out in version 1.0, with [the next phases](docs/roadmap.md). The last release, 0.2, keeps
-> projects and imports files, and does not transcribe.
+> **Version 1.0 is being prepared.** What is below is in the source code. The last release, 0.2, keeps projects and imports files, and does not transcribe.
 
 ## What works today
 
@@ -36,25 +35,24 @@ no key, and takes a recording from import to the finished video without another 
   or offensive statement comes out with the same words.
 - **Names and offices**: a ready glossary of countries, officials and organisations, with date and source.
 - **A library that is searched by meaning**, also from one language to another.
+- **Plugins** in a box that sees no file, no key and no address that you did not allow, with a kit to make them.
+- **A command line, a watched folder and a local API**, off by default, for other programs of your computer.
+- **Projects with a password**, that leave the library when they close, and files to share with one.
 - **Projects** for seventeen formats of audio and video. The originals are never touched.
 
 [Download](https://github.com/LuisPeixoto/cuebrook/releases), [how to open an unsigned version](docs/platforms.md#installing-an-unsigned-version),
 [how to transcribe](docs/guides/transcription.md) and [how to use projects and files](docs/guides/projects-and-import.md).
 
-## Where it is going
+## The design
 
-These are pictures of the approved design, not of the running app.
+These are pictures of the [approved design](docs/screens.md), that the app follows.
 
 | | |
 |---|---|
 | ![Transcript editor](design/screens/transcript-editor.webp) | ![Subtitle editor in the dark theme](design/screens/subtitle-editor-dark.webp) |
 | ![Translation in seven languages](design/screens/languages.webp) | ![Library with search by meaning](design/screens/library.webp) |
 
-## What it will do
-
-- **Grow** with plugins, a command line, a local API and encrypted projects.
-
-The [roadmap](docs/roadmap.md) says when each of the 59 screens and 534 requirements arrives, in ten phases.
+The [roadmap](docs/roadmap.md) says in which of the ten phases each of the 59 screens and 534 requirements was made.
 
 ## Principles
 
@@ -76,6 +74,8 @@ tools/build-worker.sh   # once, a minute
 tools/build-writer.sh   # once, a minute
 tools/build-voice.sh    # once, a minute
 tools/build-ffmpeg.sh   # once, some minutes
+tools/build-cli.sh      # once, two minutes
+node tools/build-notices.mjs
 npm run tauri dev
 ```
 
@@ -96,6 +96,12 @@ npm run tauri dev
 | [Library](docs/guides/library.md) | Searching everything, by word and by meaning |
 | [Translation](docs/guides/translation.md) | Languages, review, glossaries and subtitles of other programs |
 | [Projects and files](docs/guides/projects-and-import.md) | Importing, organising and where everything is kept |
+| [Plugins](docs/guides/plugins.md) | Installing, allowing and making them |
+| [Command line](docs/guides/command-line.md) | `cuebrook` in a terminal |
+| [Local API](docs/guides/local-api.md) | Requests of other programs, and the watched folder |
+| [Projects with a password](docs/guides/protected-projects.md) | Encrypting, locking and sharing |
+| [Updates and uninstalling](docs/guides/updates-and-uninstall.md) | New versions, computers without internet, and what stays |
+| [Security review](docs/security-review.md) | Who could attack what, how it was tried and what is left |
 | [Roadmap](docs/roadmap.md) | The ten phases, with screens, features, branches and what "done" means |
 | [Screens](docs/screens.md) | The approved design of every screen |
 | [Design system](docs/design-system.md) | The rules of the interface, and the [kit](design-system/README.md) |

@@ -17,7 +17,11 @@ git clone https://github.com/LuisPeixoto/cuebrook.git
 cd cuebrook
 npm ci
 tools/build-worker.sh   # once, a minute: the program that runs Whisper models (needs CMake)
+tools/build-writer.sh   # once, a minute: the program that runs language models
+tools/build-voice.sh    # once, a minute: the program that knows voices
 tools/build-ffmpeg.sh   # once, some minutes: the FFmpeg that ships with the app (needs a C compiler and nasm)
+tools/build-cli.sh      # once, and again when crates/cuebrook-cli or the plugins change: the command of the terminal
+node tools/build-notices.mjs       # once, and when a dependency changes: the licences that ship with the app
 npm run tauri dev                  # opens the app and reloads as you change it
 npm run dev -w @cuebrook/ui        # the kit alone, in a browser
 ```

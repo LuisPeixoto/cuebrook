@@ -559,18 +559,19 @@ fn another_program_reads_and_starts_work_and_a_watched_folder_takes_what_is_new(
     ] {
         assert_eq!(ask(method, &path, &query, none.clone()).status, status, "{method} {path} {query:?}");
     }
+    let video = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/scripts/fixtures/address.mp4");
     for (body, status) in [
         (serde_json::json!({ "file": "relative.mp4" }), 404),
         (serde_json::json!({ "file": "/nowhere/a.mp4" }), 404),
         (serde_json::json!({ "file": env!("CARGO_MANIFEST_DIR") }), 404),
         (serde_json::json!({ "path": "/a" }), 400),
+        (serde_json::json!({ "file": video, "model": "plugin:com.example.away" }), 400),
         (none.clone(), 400),
     ] {
         assert_eq!(ask("POST", "v1/transcriptions", &[], body.clone()).status, status, "{body}");
     }
 
     let folder = tempfile::tempdir().unwrap();
-    let video = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/scripts/fixtures/address.mp4");
     let started = ask("POST", "v1/transcriptions", &[], serde_json::json!({ "file": video, "translate": ["pt-BR"] }));
     assert_eq!((started.status, started.body["tasks"].as_array().unwrap().len()), (202, 2), "{started:?}");
     let task = started.body["tasks"][0].as_str().unwrap();

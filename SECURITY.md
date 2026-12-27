@@ -10,7 +10,7 @@ and credit you unless you prefer otherwise.
 
 ## Supported versions
 
-While the project is below 1.0, only the latest release receives security fixes.
+Only the latest release receives security fixes. The app says when there is a new one.
 
 ## Principles the code follows
 
@@ -48,6 +48,12 @@ While the project is below 1.0, only the latest release receives security fixes.
 - **A text leaves this computer only after a question**, with what goes, to whom and the estimate. The limit of the month is checked before.
 - **The index of meanings** stays in the library of this computer, and is not in a project that is shared.
 
-## What later phases must keep
+## Other people's code, other programs, and what is locked
 
-- **Plugins and the local API** have their own review before 1.0 (phase 10).
+- **A plugin runs in a box** with no files, no network and no processes. It gets what a person gives to it, and the app asks for what it wants from the internet, only to addresses that the person saw.
+- **The local API is off by default**, listens only to this computer, asks for a password, and refuses browsers. It never erases and never sends anything to a service.
+- **An update is only opened when a signed list promised it.** The library is copied before.
+- **A project with a password leaves the library when it closes.** Nobody recovers it without the password.
+
+The [review of version 1.0](docs/security-review.md) says who could attack each one, how it was tried and what is left. Nobody from outside has reviewed it yet: if you want to, start by `crates/cuebrook-seal` and
+`crates/cuebrook-plugins`.
