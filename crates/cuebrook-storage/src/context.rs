@@ -62,6 +62,9 @@ fn read_study(row: &Row<'_>) -> rusqlite::Result<Study> {
     })
 }
 
+/// How many stretches the usual nearness is worth.
+const FEW: u32 = 20;
+
 /// How near two meanings point, from -1 to 1.
 fn cosine(a: &[i8], b: &[u8]) -> f32 {
     let (mut both, mut one, mut other) = (0_i32, 0_i32, 0_i32);
@@ -227,7 +230,10 @@ impl Store {
 
     /// The stretches nearest to a meaning, in the texts in use of every project that is not in the bin. How near is counted from the middle of
     /// all of them: a question is a little like every text, and only what stands out answers it.
-    pub fn nearest(&self, vector: &[i8], most: usize, least: f32) -> Result<Vec<Near>> {
+    ///
+    /// With few of them, all can be the answer, and their middle says nothing. `usual` is how near two texts are that have nothing in common, and it
+    /// counts as some stretches more.
+    pub fn nearest(&self, vector: &[i8], usual: f64, most: usize, least: f32) -> Result<Vec<Near>> {
         let mut statement = self.connection.prepare_cached(
             "SELECT v.* FROM meanings v JOIN layers l ON l.id = v.layer JOIN media m ON m.id = l.media
              JOIN projects p ON p.id = m.project WHERE p.deleted IS NULL AND l.chosen = 1",
@@ -255,7 +261,7 @@ impl Store {
             });
         }
         #[allow(clippy::cast_possible_truncation, reason = "a share is enough")]
-        let middle = if count > 0 { (sum / f64::from(count)) as f32 } else { 0.0 };
+        let middle = ((sum + usual * f64::from(FEW)) / f64::from(count + FEW)) as f32;
         best.sort_by(|a, b| b.near.total_cmp(&a.near));
         best.truncate(most);
         best.iter_mut().for_each(|one| one.near -= middle);

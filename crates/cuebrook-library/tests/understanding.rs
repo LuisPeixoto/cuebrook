@@ -499,6 +499,9 @@ fn a_question_finds_what_was_said_in_other_words_and_in_another_language() {
         assert!(found[0].text.starts_with(start) && found[0].near != Nearness::Related, "{question}");
     }
     assert!(here.library.find_meaning("  ").unwrap().is_empty());
+    // With a library this small, almost everything can be the answer, and what is not is still left out.
+    let unrelated = here.library.find_meaning("corrida de cavalos na Escócia").unwrap();
+    assert!(unrelated.iter().all(|one| one.near != Nearness::Very), "{unrelated:?}");
 }
 
 #[test]

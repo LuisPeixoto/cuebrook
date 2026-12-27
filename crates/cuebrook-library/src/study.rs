@@ -459,6 +459,18 @@ impl Runner {
     }
 }
 
+/// Words that are in every text and are the subject of none. A model asked about a short text gives them.
+const EMPTY: &[&str] = &[
+    "que", "para", "por", "com", "uma", "como", "mas", "foi", "ele", "ela", "eles", "isso", "esse", "essa", "este",
+    "esta", "nao", "sim", "muito", "mais", "quando", "onde", "quem", "porque", "fazer", "faz", "tem", "ser", "voce",
+    "seu", "sua", "meu", "minha", "gente", "coisa", "what", "that", "this", "with", "for", "from", "have", "has",
+    "you", "your", "can", "will", "would", "they", "them", "there", "when", "where", "who", "which", "and", "but",
+    "not", "are", "was", "were", "been", "very", "just", "about", "ask", "say", "said", "does", "did", "one", "the",
+    "his", "her", "our", "los", "las", "una", "como", "pero", "cuando", "donde", "quien", "porque", "hacer", "les",
+    "des", "une", "pour", "avec", "mais", "quand", "qui", "est", "dans", "der", "die", "das", "und", "mit", "ist",
+    "nicht", "che", "per", "con", "sono", "non",
+];
+
 /// The subjects that are really said, with how many passages say them. A plural counts with its word.
 fn topics(words: &[String], segments: &[Segment]) -> Vec<(String, usize)> {
     let root = |word: &str| -> String {
@@ -475,7 +487,7 @@ fn topics(words: &[String], segments: &[Segment]) -> Vec<(String, usize)> {
     for word in words {
         let root = root(word);
         let known = out.keys().any(|one| one.starts_with(&root) || root.starts_with(one.as_str()));
-        if root.chars().count() < 3 || known {
+        if root.chars().count() < 3 || known || EMPTY.contains(&plain(word).as_str()) {
             continue;
         }
         let times = texts.iter().filter(|text| text.iter().any(|one| one.starts_with(&root))).count();
@@ -746,7 +758,7 @@ mod tests {
     fn a_subject_counts_only_when_it_is_said() {
         let say = |text: &str| Segment::new(0, 1, text, Origin::Machine);
         let text = [say("A comporta abriu."), say("As comportas são velhas."), say("Uma escola.")];
-        let words = ["Comporta", "comportas", "escola", "Futebol", "a"].map(str::to_owned);
+        let words = ["Comporta", "comportas", "escola", "Futebol", "a", "são"].map(str::to_owned);
         assert_eq!(topics(&words, &text), [("comporta".to_owned(), 2)]);
     }
 

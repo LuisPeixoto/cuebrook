@@ -26,6 +26,8 @@ const MADE: &str = "embeddinggemma-2, 768";
 const SHORTEST: usize = 45;
 /// Tokens. A longer passage is understood by its start.
 const CONTEXT: usize = 1_024;
+/// What this model gives to a question and a text that have nothing to do with each other, measured with recordings in two languages.
+const USUAL: f64 = 0.64;
 /// How much nearer than the others a stretch has to be.
 const LEAST: f32 = 0.05;
 const NEAR: f32 = 0.08;
@@ -200,7 +202,7 @@ impl Library {
         let sense = queue.engines().sense(queue.threads())?;
         let asked = format!("task: search result | query: {text}");
         let vector = sense.read(&[asked], &AtomicBool::new(false), &mut |_| {})?.pop().unwrap_or_default();
-        let found = self.store().nearest(&vector, 40, LEAST)?;
+        let found = self.store().nearest(&vector, USUAL, 40, LEAST)?;
         let store = self.store();
         let mut texts: std::collections::HashMap<LayerId, Vec<Segment>> = std::collections::HashMap::new();
         let mut out = Vec::new();

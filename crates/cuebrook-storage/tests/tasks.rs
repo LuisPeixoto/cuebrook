@@ -357,11 +357,11 @@ fn what_was_understood_stays_apart_from_the_text_and_goes_with_its_project() {
     store
         .set_meanings(layer, &[place(vec![127, 0, 0], 0), place(vec![90, 90, 0], 10), place(vec![0, 0, -127], 20)])
         .unwrap();
-    let near = store.nearest(&[127, 0, 0], 5, 0.05).unwrap();
+    let near = store.nearest(&[127, 0, 0], 0.5, 5, 0.05).unwrap();
     assert_eq!(near.iter().map(|one| one.from).collect::<Vec<_>>(), [0, 10]);
-    // The middle of 1, 0.707 and 0 is 0.569.
-    assert!((near[0].near - 0.431).abs() < 0.01 && (near[1].near - 0.138).abs() < 0.01, "{near:?}");
-    assert_eq!(store.nearest(&[127, 0, 0], 1, 0.05).unwrap().len(), 1);
+    // The middle of 1, 0.707, 0 and twenty times 0.5 is 0.509.
+    assert!((near[0].near - 0.491).abs() < 0.01 && (near[1].near - 0.198).abs() < 0.01, "{near:?}");
+    assert_eq!(store.nearest(&[127, 0, 0], 0.5, 1, 0.05).unwrap().len(), 1);
 
     let pack = store.pack(project).unwrap();
     let (copy, _) = store.unpack(&pack, Moment(9)).unwrap();
@@ -372,7 +372,9 @@ fn what_was_understood_stays_apart_from_the_text_and_goes_with_its_project() {
         theirs.len() == 2 && theirs.iter().all(|one| one.segment == segment) && body.contains(&segment.to_string())
     );
     store.move_to_bin(project, Moment(10)).unwrap();
-    assert!(store.nearest(&[127, 0, 0], 5, 0.3).unwrap().is_empty() && store.every_study("facts").unwrap().len() == 1);
+    assert!(
+        store.nearest(&[127, 0, 0], 0.5, 5, 0.3).unwrap().is_empty() && store.every_study("facts").unwrap().len() == 1
+    );
 
     store.save_search("a ordem sem assinatura", Moment(1)).unwrap();
     store.save_search("o sino", Moment(2)).unwrap();
