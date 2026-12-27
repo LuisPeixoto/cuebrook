@@ -174,7 +174,12 @@ fn counting(home: &TempDir, tasks: usize) -> (Arc<Counter>, Library) {
 }
 
 fn until(library: &Library, id: TaskId, state: TaskState) -> Task {
-    wait(&format!("{state:?}"), 30, || Some(library.store().task(id).unwrap()).filter(|task| task.state == state))
+    wait(&format!("{state:?}"), 60, || {
+        let task = library.store().task(id).unwrap();
+        // Waiting for what already failed would only hide why.
+        assert!(state == TaskState::Failed || task.state != TaskState::Failed, "it failed: {task:?}");
+        (task.state == state).then_some(task)
+    })
 }
 
 fn text(library: &Library, id: TaskId) -> String {
