@@ -252,6 +252,10 @@ impl Here {
         loop {
             let task = self.library.store().task(id).unwrap();
             if task.state == state {
+                // The page of the tasks reads every kind of them.
+                let views = self.library.task_views().unwrap();
+                let model = &views.iter().find(|one| one.task.id == id).unwrap().model;
+                assert!(!model.is_empty(), "{task:?}");
                 return task;
             }
             assert!(start.elapsed() < Duration::from_secs(60), "{task:?}");

@@ -182,7 +182,7 @@ impl Library {
         let ids = missing
             .into_iter()
             .map(|layer| {
-                let id = self.think_about(TaskKind::Index, layer, &(), None)?;
+                let id = self.think_about(TaskKind::Index, layer, &serde_json::json!({}), None)?;
                 self.store().set_priority(id, -1)?;
                 Ok(id)
             })
