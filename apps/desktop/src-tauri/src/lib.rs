@@ -4,6 +4,7 @@ mod awake;
 mod captions;
 mod commands;
 mod editor;
+mod recording;
 mod self_check;
 mod settings;
 mod sound;
@@ -12,7 +13,7 @@ mod text;
 mod video;
 mod voices;
 
-use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, Theme, WebviewWindow, WindowEvent};
 
 #[tauri::command]
 fn load_settings() -> Result<Option<String>, String> {
@@ -144,6 +145,25 @@ pub fn run() {
             editor::new_speaker,
             editor::save_speaker,
             editor::merge_speakers,
+            recording::read_devices,
+            recording::try_sources,
+            recording::read_levels,
+            recording::start_recording,
+            recording::read_recording,
+            recording::pause_recording,
+            recording::set_recording_gain,
+            recording::mark_recording,
+            recording::finish_recording,
+            recording::drop_recording,
+            recording::read_left_recordings,
+            recording::recover_recording,
+            recording::forget_recording,
+            recording::open_captions,
+            recording::close_captions,
+            recording::drag_captions,
+            recording::nudge_captions,
+            recording::fit_captions,
+            recording::show_main,
             sound::read_sound,
             sound::set_sound,
             sound::listen_to_sound,
@@ -217,6 +237,14 @@ pub fn run() {
             speech::read_transcript,
         ])
         .on_window_event(|window, event| {
+            // Closing the window would end the recording without a word. The interface asks what to do.
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+                && commands::is_recording(window.app_handle())
+            {
+                api.prevent_close();
+                let _ = window.app_handle().emit("cuebrook", serde_json::json!({ "kind": "closing" }));
+            }
             if let WindowEvent::DragDrop(event) = event {
                 match event {
                     DragDropEvent::Enter { .. } => commands::dragging(window.app_handle(), true),
@@ -230,6 +258,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            self_check::hear_a_file();
             commands::open_library(app.handle());
             editor::watch_backups(app.handle());
             self_check::watch(app.handle());

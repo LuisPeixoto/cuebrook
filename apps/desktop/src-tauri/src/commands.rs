@@ -39,6 +39,10 @@ impl Shelf {
 
 pub type Desk<'a> = State<'a, Shelf>;
 
+pub fn is_recording<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.try_state::<Shelf>().and_then(|shelf| shelf.get().ok()).is_some_and(|library| library.is_recording())
+}
+
 pub fn open_library<R: Runtime>(app: &AppHandle<R>) {
     // Without a folder for the data there is no library either, and the log goes nowhere.
     let dir = settings::data_dir().unwrap_or_else(|| std::env::temp_dir().join("Cuebrook"));
