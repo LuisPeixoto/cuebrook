@@ -1,9 +1,10 @@
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write as _};
+use std::io::{self, BufRead as _, BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use cuebrook_core::{MediaId, Moment, ProjectId};
-use cuebrook_storage::{Pack, Store};
+use cuebrook_seal::{Lock, Opening, Reader, Writer};
+use cuebrook_storage::{MediaEntry, Pack, Store};
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -63,17 +64,17 @@ impl Default for BackupPlan {
     }
 }
 
-const PROJECT: &str = "project.json";
+pub(crate) const PROJECT: &str = "project.json";
 const DATABASE: &str = "library.db";
 /// The texts of a project of hundreds of hours. More than this is not a project.
-const LARGEST_TEXT: u64 = 1 << 30;
+pub(crate) const LARGEST_TEXT: u64 = 1 << 30;
 const DAY: i64 = 86_400_000;
 
-fn broken<E>(_: E) -> Problem {
+pub(crate) fn broken<E>(_: E) -> Problem {
     Problem::NotAProject
 }
 
-fn full(error: zip::result::ZipError) -> Problem {
+pub(crate) fn full(error: zip::result::ZipError) -> Problem {
     match error {
         zip::result::ZipError::Io(error) => error.into(),
         _ => Problem::Unexpected("share: not written".into()),
@@ -85,7 +86,7 @@ fn stored() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Stored).large_file(true)
 }
 
-fn packed() -> SimpleFileOptions {
+pub(crate) fn packed() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).large_file(true)
 }
 
@@ -97,8 +98,11 @@ impl Library {
         Ok(Sizes { texts, sound: texts + view.working, everything: texts + view.working + view.originals })
     }
 
-    /// Writes a project as one file. It only gets its name when it is whole.
-    pub fn share(&self, project: ProjectId, contents: Contents, path: &Path) -> Result<()> {
+    /// Writes a project as one file. It only gets its name when it is whole. With a password, only who has it opens the file.
+    pub fn share(&self, project: ProjectId, contents: Contents, path: &Path, password: Option<&str>) -> Result<()> {
+        if password.is_some_and(|password| password.chars().count() < 8) {
+            return Err(Problem::PasswordShort);
+        }
         let (mut pack, media) = {
             let store = self.store();
             (store.pack(project)?, store.media(project)?)
@@ -113,26 +117,19 @@ impl Library {
         }
         let fresh = path.with_extension("new");
         let written = (|| -> Result<()> {
-            let mut out = ZipWriter::new(BufWriter::new(File::create(&fresh)?));
-            out.start_file(PROJECT, packed()).map_err(full)?;
-            serde_json::to_writer(&mut out, &pack).map_err(|_| Problem::Unexpected("share: not written".into()))?;
-            for entry in &media {
-                let id = entry.media.id;
-                if contents != Contents::Texts {
-                    for file in fs::read_dir(work_dir(&self.dir, project, id)).into_iter().flatten().flatten() {
-                        let name = file.file_name().to_string_lossy().into_owned();
-                        out.start_file(format!("work/{id}/{name}"), stored()).map_err(full)?;
-                        io::copy(&mut File::open(file.path())?, &mut out)?;
-                    }
+            let file = BufWriter::new(File::create(&fresh)?);
+            let file = match password {
+                Some(password) => {
+                    let mut out = ZipWriter::new_stream(Writer::new(file, &Lock::Password(password))?);
+                    self.fill(&mut out, &pack, &media, contents)?;
+                    out.finish().map_err(full)?.into_inner().finish()?
                 }
-                if contents == Contents::Everything {
-                    let source = Path::new(&entry.media.path);
-                    let name = source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                    out.start_file(format!("originals/{id}/{name}"), stored()).map_err(full)?;
-                    io::copy(&mut File::open(source)?, &mut out)?;
+                None => {
+                    let mut out = ZipWriter::new(file);
+                    self.fill(&mut out, &pack, &media, contents)?;
+                    out.finish().map_err(full)?
                 }
-            }
-            let file = out.finish().map_err(full)?;
+            };
             file.into_inner().map_err(|error| Problem::from(error.into_error()))?.sync_all()?;
             Ok(fs::rename(&fresh, path)?)
         })();
@@ -142,10 +139,34 @@ impl Library {
         written
     }
 
+    fn fill<W: Write + Seek>(
+        &self,
+        out: &mut ZipWriter<W>,
+        pack: &Pack,
+        media: &[MediaEntry],
+        contents: Contents,
+    ) -> Result<()> {
+        out.start_file(PROJECT, packed()).map_err(full)?;
+        serde_json::to_writer(&mut *out, pack).map_err(|_| Problem::Unexpected("share: not written".into()))?;
+        for entry in media {
+            let id = entry.media.id;
+            if contents != Contents::Texts {
+                copy_work(out, &work_dir(&self.dir, entry.media.project, id), id)?;
+            }
+            if contents == Contents::Everything {
+                let source = Path::new(&entry.media.path);
+                let name = source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                out.start_file(format!("originals/{id}/{name}"), stored()).map_err(full)?;
+                io::copy(&mut File::open(source)?, out)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Brings in the file of a project, as a new one. The file is not changed. The original media, when they came inside, go to a folder
     /// that the user chose.
-    pub fn bring(&self, path: &Path, originals: Option<&Path>) -> Result<Arrived> {
-        let mut file = ZipArchive::new(BufReader::new(File::open(path)?)).map_err(broken)?;
+    pub fn bring(&self, path: &Path, originals: Option<&Path>, password: Option<&str>) -> Result<Arrived> {
+        let mut file = open(path, password)?;
         let pack: Pack = {
             let inside = file.by_name(PROJECT).map_err(broken)?;
             serde_json::from_reader(inside.take(LARGEST_TEXT)).map_err(broken)?
@@ -205,8 +226,8 @@ impl Library {
     }
 
     /// Whether the file of a project has the media inside.
-    pub fn has_originals(path: &Path) -> Result<bool> {
-        let file = ZipArchive::new(BufReader::new(File::open(path)?)).map_err(broken)?;
+    pub fn has_originals(path: &Path, password: Option<&str>) -> Result<bool> {
+        let file = open(path, password)?;
         Ok(file.file_names().any(|name| name.is_ok_and(|name| name.starts_with("originals/"))))
     }
 
@@ -253,7 +274,10 @@ impl Library {
         let copy = self.dir.join("temporary").join("backup.db");
         fs::create_dir_all(copy.parent().ok_or(Problem::NoPermission)?)?;
         let _ = fs::remove_file(&copy);
-        self.store().copy_to(&copy)?;
+        let around = tempfile_dir(&self.dir)?;
+        // The projects with a password go closed, also the ones that are open here.
+        let (open, sealed) = self.sealed_for_backup(&around)?;
+        self.store().copy_without(&copy, &open, now())?;
         let seconds = now().0.rem_euclid(DAY) / 1_000;
         let stamp = format!("{} {:02}.{:02}.{:02}", date(now()), seconds / 3_600, seconds / 60 % 60, seconds % 60);
         let path = free_name(&folder.join(format!("Cuebrook {stamp}.cuebackup")));
@@ -262,10 +286,15 @@ impl Library {
             let mut out = ZipWriter::new(BufWriter::new(File::create(&fresh)?));
             out.start_file(DATABASE, packed()).map_err(full)?;
             io::copy(&mut File::open(&copy)?, &mut out)?;
+            for (name, path) in &sealed {
+                out.start_file(name.as_str(), stored()).map_err(full)?;
+                io::copy(&mut File::open(path)?, &mut out)?;
+            }
             out.finish().map_err(full)?.flush()?;
             Ok(fs::rename(&fresh, &path)?)
         })();
         let _ = fs::remove_file(&copy);
+        let _ = fs::remove_dir_all(&around);
         if let Err(problem) = written {
             let _ = fs::remove_file(&fresh);
             return Err(problem);
@@ -294,15 +323,70 @@ impl Library {
         let place = self.dir.join("temporary").join("restore.db");
         fs::create_dir_all(place.parent().ok_or(Problem::NoPermission)?)?;
         io::copy(&mut file.by_name(DATABASE).map_err(broken)?, &mut File::create(&place)?)?;
+        let folder = place.with_file_name(SEALED);
+        let _ = fs::remove_dir_all(&folder);
+        for at in 0..file.len() {
+            let mut one = file.by_index(at).map_err(broken)?;
+            let Ok(whole) = one.name().map(|name| name.into_owned()) else { continue };
+            let Some((id, end)) = whole.strip_prefix("sealed/").and_then(|name| name.split_once('.')) else { continue };
+            // The name is made again from what it says, so it is never another place.
+            if let (Ok(id), "age" | "key") = (id.parse::<ProjectId>(), end) {
+                fs::create_dir_all(&folder)?;
+                io::copy(&mut one, &mut File::create(folder.join(format!("{id}.{end}")))?)?;
+            }
+        }
         Ok(place)
     }
 
     /// Puts a library in the place of another. The one that was there stays beside it.
     pub fn restore(dir: &Path, database: &Path) -> Result<()> {
         drop(Store::restore(dir, database)?);
+        let (arrived, here) = (database.with_file_name(SEALED), dir.join(SEALED));
+        if here.is_dir() {
+            fs::rename(&here, free_name(&dir.join("sealed-before")))?;
+        }
+        if arrived.is_dir() {
+            fs::rename(arrived, here)?;
+        }
         let _ = fs::remove_file(database);
         Ok(())
     }
+}
+
+/// The closed projects.
+const SEALED: &str = "sealed";
+
+trait Whole: Read + Seek {}
+impl<T: Read + Seek> Whole for T {}
+
+/// The file of a project, with or without a password.
+fn open(path: &Path, password: Option<&str>) -> Result<ZipArchive<Box<dyn Whole>>> {
+    let mut file = BufReader::new(File::open(path)?);
+    let closed = cuebrook_seal::is_sealed(file.fill_buf()?);
+    let inside: Box<dyn Whole> = match (closed, password) {
+        (true, Some(password)) => Box::new(Reader::new(file, &Opening::Password(password))?),
+        (true, None) => return Err(Problem::PasswordNeeded),
+        (false, _) => Box::new(file),
+    };
+    ZipArchive::new(inside).map_err(broken)
+}
+
+/// The files that the app made for a media.
+pub(crate) fn copy_work<W: Write + Seek>(out: &mut ZipWriter<W>, dir: &Path, id: MediaId) -> Result<()> {
+    for file in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = file.file_name().to_string_lossy().into_owned();
+        out.start_file(format!("work/{id}/{name}"), stored()).map_err(full)?;
+        io::copy(&mut File::open(file.path())?, out)?;
+    }
+    Ok(())
+}
+
+/// A folder for what only lasts as long as a backup.
+fn tempfile_dir(dir: &Path) -> Result<PathBuf> {
+    let folder = dir.join("temporary").join("backup-sealed");
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder)?;
+    Ok(folder)
 }
 
 /// The same name, with a number when it is taken. Nothing is ever written over.

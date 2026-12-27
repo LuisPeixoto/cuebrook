@@ -38,7 +38,7 @@ const TABLES: &[(&str, &str)] = &[
     ("terms", "glossary IN (SELECT glossary FROM glossary_projects WHERE project = ?1)"),
 ];
 
-type Row = BTreeMap<String, Json>;
+pub(crate) type Row = BTreeMap<String, Json>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pack {
@@ -47,10 +47,65 @@ pub struct Pack {
     pub tables: BTreeMap<String, Vec<Row>>,
 }
 
-fn columns(connection: &Connection, table: &str) -> Result<Vec<String>> {
+pub(crate) fn columns(connection: &Connection, table: &str) -> Result<Vec<String>> {
     let mut statement = connection.prepare("SELECT name FROM pragma_table_info(?1)")?;
     let names = statement.query_map([table], |row| row.get(0))?;
     Ok(names.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The rows of a table that belong to a project, by the name of each column.
+pub(crate) fn rows_of(connection: &Connection, table: &str, find: &str, project: ProjectId) -> Result<Vec<Row>> {
+    let names: Vec<_> = columns(connection, table)?;
+    // The numbers that the database gives are only for it. They still say what came first.
+    let mut statement = connection
+        .prepare(&format!("SELECT {} FROM {table} WHERE {find} ORDER BY rowid", names.join(", ")))
+        .or_else(|_| connection.prepare(&format!("SELECT {} FROM {table} WHERE {find}", names.join(", "))))?;
+    let rows = statement.query_map([project.to_string()], |row| {
+        names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| {
+                let value = match row.get_ref(at)? {
+                    ValueRef::Null => Json::Null,
+                    ValueRef::Integer(number) => number.into(),
+                    ValueRef::Real(number) => number.into(),
+                    ValueRef::Text(text) => String::from_utf8_lossy(text).into_owned().into(),
+                    ValueRef::Blob(_) => Json::Null,
+                };
+                Ok((name.clone(), value))
+            })
+            .collect::<rusqlite::Result<Row>>()
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Writes a row back. `rename` sees every text.
+pub(crate) fn insert(
+    connection: &Connection,
+    table: &str,
+    there: &[String],
+    row: Row,
+    rename: &dyn Fn(&str) -> String,
+) -> Result<()> {
+    // Only the columns that this version has. The ones that are new here take what they have by default.
+    let fields: Vec<_> = row.into_iter().filter(|(name, _)| there.contains(name)).collect();
+    let values = fields.iter().map(|(_, value)| match value {
+        Json::Null => Ok(Value::Null),
+        Json::Bool(yes) => Ok(Value::Integer(i64::from(*yes))),
+        Json::Number(number) => match (number.as_i64(), number.as_f64()) {
+            (Some(number), _) => Ok(Value::Integer(number)),
+            (None, Some(number)) => Ok(Value::Real(number)),
+            _ => Err(StorageError::Damaged),
+        },
+        Json::String(text) => Ok(Value::Text(rename(text))),
+        _ => Err(StorageError::Damaged),
+    });
+    let values = values.collect::<Result<Vec<_>>>()?;
+    let list: Vec<_> = fields.iter().map(|(name, _)| name.as_str()).collect();
+    let marks = vec!["?"; list.len()].join(", ");
+    let sql = format!("INSERT INTO {table} ({}) VALUES ({marks})", list.join(", "));
+    connection.execute(&sql, params_from_iter(values)).map_err(|_| StorageError::Damaged)?;
+    Ok(())
 }
 
 impl Store {
@@ -58,31 +113,7 @@ impl Store {
         self.project(project)?;
         let mut tables = BTreeMap::new();
         for (table, find) in TABLES {
-            let names: Vec<_> = columns(&self.connection, table)?;
-            // The numbers that the database gives are only for it. They still say what came first.
-            let mut statement = self
-                .connection
-                .prepare(&format!("SELECT {} FROM {table} WHERE {find} ORDER BY rowid", names.join(", ")))
-                .or_else(|_| {
-                    self.connection.prepare(&format!("SELECT {} FROM {table} WHERE {find}", names.join(", ")))
-                })?;
-            let rows = statement.query_map([project.to_string()], |row| {
-                names
-                    .iter()
-                    .enumerate()
-                    .map(|(at, name)| {
-                        let value = match row.get_ref(at)? {
-                            ValueRef::Null => Json::Null,
-                            ValueRef::Integer(number) => number.into(),
-                            ValueRef::Real(number) => number.into(),
-                            ValueRef::Text(text) => String::from_utf8_lossy(text).into_owned().into(),
-                            ValueRef::Blob(_) => Json::Null,
-                        };
-                        Ok((name.clone(), value))
-                    })
-                    .collect::<rusqlite::Result<Row>>()
-            })?;
-            tables.insert((*table).to_owned(), rows.collect::<rusqlite::Result<Vec<_>>>()?);
+            tables.insert((*table).to_owned(), rows_of(&self.connection, table, find, project)?);
         }
         Ok(Pack { version: self.version()?, tables })
     }
@@ -147,24 +178,7 @@ impl Store {
                 {
                     row.insert("state".to_owned(), "cancelled".into());
                 }
-                // Only the columns that this version has. The ones that are new here take what they have by default.
-                let fields: Vec<_> = row.into_iter().filter(|(name, _)| there.contains(name)).collect();
-                let values = fields.iter().map(|(_, value)| match value {
-                    Json::Null => Ok(Value::Null),
-                    Json::Bool(yes) => Ok(Value::Integer(i64::from(*yes))),
-                    Json::Number(number) => match (number.as_i64(), number.as_f64()) {
-                        (Some(number), _) => Ok(Value::Integer(number)),
-                        (None, Some(number)) => Ok(Value::Real(number)),
-                        _ => Err(StorageError::Damaged),
-                    },
-                    Json::String(text) => Ok(Value::Text(renamed(text))),
-                    _ => Err(StorageError::Damaged),
-                });
-                let values = values.collect::<Result<Vec<_>>>()?;
-                let list: Vec<_> = fields.iter().map(|(name, _)| name.as_str()).collect();
-                let marks = vec!["?"; list.len()].join(", ");
-                let sql = format!("INSERT INTO {table} ({}) VALUES ({marks})", list.join(", "));
-                transaction.execute(&sql, params_from_iter(values)).map_err(|_| StorageError::Damaged)?;
+                insert(&transaction, table, &there, row, &renamed)?;
             }
         }
         transaction.commit()?;

@@ -87,14 +87,27 @@ impl Library {
     pub fn remove_project(&self, id: ProjectId) -> Result<()> {
         // First the library, then the files. Files that cannot go now have no owner, and are swept at the next opening.
         self.change(|store, _| store.remove_project(id))?;
+        let media: Vec<_> = children::<MediaId>(&self.dir.join("projects").join(id.to_string()))
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        self.forget_files(id, &media);
+        if self.store().vault(id)?.is_some() {
+            self.store().forget_vault(id)?;
+            self.drop_sealed(id);
+        }
+        Ok(())
+    }
+
+    /// The files that the app made for a project, and what was being done with them.
+    pub(crate) fn forget_files(&self, id: ProjectId, media: &[MediaId]) {
         let dir = self.dir.join("projects").join(id.to_string());
-        for (media, path) in children::<MediaId>(&dir) {
-            self.drop_tasks_of(media);
-            self.worker.drop_media(media);
-            let _ = fs::remove_dir_all(path);
+        for one in media {
+            self.drop_tasks_of(*one);
+            self.worker.drop_media(*one);
+            let _ = fs::remove_dir_all(dir.join(one.to_string()));
         }
         let _ = fs::remove_dir(dir);
-        Ok(())
     }
 
     pub fn remove_media(&self, id: MediaId) -> Result<()> {

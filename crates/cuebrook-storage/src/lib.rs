@@ -8,6 +8,7 @@ mod pack;
 mod schema;
 mod tasks;
 mod text;
+mod vaults;
 mod voices;
 
 use std::path::{Path, PathBuf};
@@ -22,6 +23,7 @@ pub use media::{MediaEntry, NewMedia, StoredTrack};
 pub use pack::Pack;
 pub use tasks::{NewTask, Task, TaskKind};
 pub use text::{Edit, Found, NewLayer};
+pub use vaults::Vault;
 pub use voices::Known;
 
 pub struct Store {
@@ -44,6 +46,8 @@ impl Store {
         // Only after the version is known to be ours: these two write to the file.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
+        // What is erased is written over with zeros. It costs little, and a closed project counts on it.
+        connection.pragma_update(None, "secure_delete", true)?;
         Ok(Self { connection, path, found })
     }
 

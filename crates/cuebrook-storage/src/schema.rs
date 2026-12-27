@@ -14,6 +14,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0005-subtitles.sql"),
     include_str!("../migrations/0006-voices.sql"),
     include_str!("../migrations/0007-context.sql"),
+    include_str!("../migrations/0008-vaults.sql"),
 ];
 
 /// "Cueb": marks the file as ours, so another program's database is never migrated by mistake.

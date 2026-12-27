@@ -21,6 +21,7 @@ mod models;
 mod plugins;
 mod problem;
 mod project;
+mod protect;
 mod providers;
 mod queue;
 mod ready;
@@ -70,6 +71,7 @@ pub use models::{Local, ModelView, Models, ModelsView};
 pub use plugins::{Extensions, PluginView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
+pub use protect::VaultView;
 pub use providers::{Motors, ProviderView, Providers};
 pub use queue::{Amount, Chosen, Engines, Options};
 pub use ready::ReadyView;
@@ -219,6 +221,10 @@ impl Library {
             _lock: lock,
         };
         library.sweep(now())?;
+        // The last time, the app did not close by itself, or something was still running.
+        if let Err(problem) = library.close_all() {
+            library.journal.write(Note::CommandFailed { command: "close".into(), code: problem.code() });
+        }
         library.worker.wake();
         Ok(library)
     }
@@ -247,6 +253,10 @@ impl Library {
         let expired = self.store().expired(now)?;
         for project in &expired {
             self.store().remove_project(*project)?;
+            if self.store().vault(*project)?.is_some() {
+                self.store().forget_vault(*project)?;
+                self.drop_sealed(*project);
+            }
         }
         if !expired.is_empty() {
             self.journal.write(Note::BinEmptied { projects: expired.len() });

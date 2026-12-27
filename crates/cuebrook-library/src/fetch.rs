@@ -129,7 +129,6 @@ fn bring(
 }
 
 /// The checksum of a file that is here.
-#[cfg(test)]
 pub(crate) fn checksum(path: &Path) -> Result<String> {
     let mut file = File::open(path)?;
     let mut hash = Sha256::new();

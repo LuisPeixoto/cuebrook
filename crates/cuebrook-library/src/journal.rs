@@ -96,6 +96,9 @@ pub enum Note {
         took: u64,
     },
     BackedUp,
+    /// A project with a password. Which one is not said.
+    ProjectClosed,
+    ProjectOpened,
     Rendered {
         seconds: u64,
         took: u64,
@@ -153,6 +156,8 @@ impl Note {
             Self::Migrated { .. }
             | Self::Restored
             | Self::BackedUp
+            | Self::ProjectClosed
+            | Self::ProjectOpened
             | Self::LibraryProblem { .. }
             | Self::BinEmptied { .. }
             | Self::CheckedLibrary { .. } => Module::Library,

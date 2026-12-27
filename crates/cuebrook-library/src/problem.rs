@@ -86,6 +86,12 @@ pub enum Problem {
     PluginFailed(String),
     /// A file that arrived and is not the one that was promised.
     FileChanged,
+    /// A file or a project that opens with a password, and none was given.
+    PasswordNeeded,
+    WrongPassword,
+    PasswordShort,
+    /// Something of the project is still being made.
+    ProjectBusy,
     /// Another program has the port of the local API.
     PortBusy,
     /// There is no microphone, or the one that was chosen left.
