@@ -9,6 +9,7 @@ import { About } from "./About.tsx";
 import { Diagnostics, ReportButton } from "./Diagnostics.tsx";
 import { General } from "./General.tsx";
 import { Performance } from "./Performance.tsx";
+import { Shortcuts } from "./Shortcuts.tsx";
 import { Privacy } from "./Privacy.tsx";
 
 export function SettingsPages(props: {
@@ -22,6 +23,7 @@ export function SettingsPages(props: {
   const { library, run } = useDesk();
   const description = {
     general: undefined,
+    shortcuts: text.shortcuts.description,
     performance: text.performance.description,
     privacy: text.privacy.description,
     diagnostics: text.diagnostics.description,
@@ -34,7 +36,16 @@ export function SettingsPages(props: {
         title={text.sections[section]}
         description={description}
         actions={
-          (section === "general" && <Button onClick={() => onChange(defaults)}>{text.general.restore}</Button>) ||
+          (section === "general" && (
+            <Button onClick={() => onChange({ ...defaults, welcomed: settings.welcomed, keys: settings.keys })}>
+              {text.general.restore}
+            </Button>
+          )) ||
+          (section === "shortcuts" && (
+            <Button disabled={!settings.keys} onClick={() => onChange({ keys: undefined })}>
+              {text.shortcuts.restore}
+            </Button>
+          )) ||
           (section === "diagnostics" && (
             <>
               <Button onClick={() => run(() => library.openFolder("logs"))}>{text.diagnostics.openLogs}</Button>
@@ -57,6 +68,7 @@ export function SettingsPages(props: {
         </nav>
         <div className="settings-body">
           {section === "general" && <General settings={settings} onChange={onChange} />}
+          {section === "shortcuts" && <Shortcuts />}
           {section === "performance" && <Performance settings={settings} onChange={onChange} />}
           {section === "privacy" && <Privacy settings={settings} onChange={onChange} />}
           {section === "diagnostics" && <Diagnostics />}

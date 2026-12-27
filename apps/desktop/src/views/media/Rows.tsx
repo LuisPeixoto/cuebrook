@@ -34,7 +34,7 @@ export function Rows<T>(props: {
     place.current = tops;
   });
   useEffect(() => {
-    const scroller = box.current?.closest("main");
+    const scroller = box.current?.closest<HTMLElement>("[data-scroll], main");
     if (!scroller || !box.current) return;
     const look = () => {
       const list = place.current;
@@ -70,9 +70,13 @@ export function Rows<T>(props: {
   useEffect(() => {
     if (!active) return;
     const row = box.current?.querySelector(`[data-row="${CSS.escape(active)}"]`);
-    if (row) return row.scrollIntoView({ block: "nearest" });
+    if (row) {
+      // It gives a promise in newer systems, and an effect can only give back a function.
+      void row.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const at = items.findIndex((item) => keyOf(item) === active);
-    const scroller = box.current?.closest("main");
+    const scroller = box.current?.closest<HTMLElement>("[data-scroll], main");
     if (at < 0 || !scroller || !box.current) return;
     const start = box.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     scroller.scrollTop = start + place.current[at] - scroller.clientHeight / 3;

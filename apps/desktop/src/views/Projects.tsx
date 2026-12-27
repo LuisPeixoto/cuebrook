@@ -99,6 +99,7 @@ export function Projects({ query }: { query: URLSearchParams }) {
       { id: "rename", label: t.rename },
       { id: "tags", label: t.editTags },
       { id: "move", label: t.move },
+      { id: "share", label: text.project.share },
       { id: "archive", label: project.shelf.shelf === "archived" ? t.unarchive : t.archive },
       { id: "bin", label: t.toBin, danger: true },
     ];
@@ -111,6 +112,7 @@ export function Projects({ query }: { query: URLSearchParams }) {
     }
     if (id === "archive") void run(() => library.archiveProject(project.id, project.shelf.shelf !== "archived"));
     if (id === "bin") void run(() => library.binProject(project.id));
+    if (id === "share") go({ page: "backup" }, { project: project.id });
     if (id === "restore") void run(() => library.unbinProject(project.id));
   };
 

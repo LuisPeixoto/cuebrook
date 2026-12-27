@@ -22,7 +22,7 @@ import { languageCodes, useWords } from "../lib/words.ts";
 const rules = ["translate", "keep", "prefer"] as const;
 const newId = () => crypto.randomUUID();
 
-export function Glossaries() {
+export function Glossaries({ query }: { query: URLSearchParams }) {
   const text = useText();
   const t = text.glossaries;
   const words = useWords();
@@ -32,8 +32,10 @@ export function Glossaries() {
     "glossaries",
     "library",
   );
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [term, setTerm] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(query.get("glossary"));
+  /** A word that came from the search, to become a term. */
+  const word = query.get("term");
+  const [term, setTerm] = useState<string | null>(word ? "new" : null);
   const [search, setSearch] = useState("");
   const [naming, setNaming] = useState<Glossary | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -181,6 +183,7 @@ export function Glossaries() {
         </div>
         {(open || term === "new") && (
           <TermForm
+            text={term === "new" ? (word ?? undefined) : undefined}
             key={open?.id ?? "new"}
             term={open}
             onSave={saveTerm}
@@ -226,11 +229,21 @@ export function Glossaries() {
   );
 }
 
-function TermForm({ term, onSave, onRemove }: { term?: Term; onSave: (term: Term) => void; onRemove?: () => void }) {
+function TermForm({
+  term,
+  text: first = "",
+  onSave,
+  onRemove,
+}: {
+  term?: Term;
+  text?: string;
+  onSave: (term: Term) => void;
+  onRemove?: () => void;
+}) {
   const text = useText();
   const t = text.glossaries;
   const words = useWords();
-  const [word, setWord] = useState(term?.text ?? "");
+  const [word, setWord] = useState(term?.text ?? first);
   const [rule, setRule] = useState<Rule>(term?.rule ?? "translate");
   const [translations, setTranslations] = useState<Record<string, string>>(
     term?.translations ?? { "pt-BR": "", es: "" },
