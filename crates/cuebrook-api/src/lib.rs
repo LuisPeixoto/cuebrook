@@ -1,6 +1,10 @@
 //! The local API. It is off until a person turns it on, listens only to this computer, and asks for a password in every request
 //! (docs/adr/0015-local-api.md). What it answers comes from who starts it.
 
+mod films;
+
+pub use films::Films;
+
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
@@ -156,15 +160,39 @@ fn plain(text: &str) -> Option<String> {
     String::from_utf8(out).ok().filter(|text| !text.contains('\0'))
 }
 
-fn read(stream: &TcpStream, port: u16, password: &str) -> Result<Ask, Answer> {
-    let wrong = || Answer::bad(400, "bad-request");
+fn wrong() -> Answer {
+    Answer::bad(400, "bad-request")
+}
+
+/// The first line and the headers, that were looked at.
+struct Head {
+    method: String,
+    target: String,
+    headers: Vec<(String, String)>,
+}
+
+impl Head {
+    /// A header that can be there once.
+    fn only(&self, name: &str) -> Result<Option<&str>, Answer> {
+        let mut all = self.headers.iter().filter(|(key, _)| key == name).map(|(_, value)| value.as_str());
+        let one = all.next();
+        if all.next().is_some() { Err(wrong()) } else { Ok(one) }
+    }
+
+    /// Whether it was asked by the address of this computer, and not by another name that leads here.
+    fn names_us(&self, port: u16) -> Result<bool, Answer> {
+        let hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
+        Ok(self.only("host")?.is_some_and(|host| hosts.iter().any(|one| one == host)))
+    }
+}
+
+fn head_of(stream: &TcpStream, reader: &mut impl BufRead) -> Result<Head, Answer> {
     // The address was already the one of this computer. It is looked at again, because it costs nothing.
     if !stream.peer_addr().is_ok_and(|from| from.ip().is_loopback()) {
         return Err(Answer::bad(403, "not-from-here"));
     }
-    let mut reader = BufReader::new(Until { stream, end: Instant::now() + PATIENCE });
     let mut head = String::new();
-    let mut lines = (&mut reader).take(LARGEST_HEAD);
+    let mut lines = reader.take(LARGEST_HEAD);
     while !head.ends_with("\r\n\r\n") {
         if lines.read_line(&mut head).map_err(|_| wrong())? == 0 {
             return Err(if head.len() as u64 >= LARGEST_HEAD { Answer::bad(431, "too-large") } else { wrong() });
@@ -184,37 +212,34 @@ fn read(stream: &TcpStream, port: u16, password: &str) -> Result<Ask, Answer> {
         if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
             return Err(wrong());
         }
-        headers.push((name.to_ascii_lowercase(), value.trim()));
+        headers.push((name.to_ascii_lowercase(), value.trim().to_owned()));
     }
-    let only = |name: &str| {
-        let mut all = headers.iter().filter(|(key, _)| key == name).map(|(_, value)| *value);
-        let one = all.next();
-        if all.next().is_some() { Err(wrong()) } else { Ok(one) }
-    };
+    Ok(Head { method: method.to_owned(), target: target.to_owned(), headers })
+}
+
+fn read(stream: &TcpStream, port: u16, password: &str) -> Result<Ask, Answer> {
+    let mut reader = BufReader::new(Until { stream, end: Instant::now() + PATIENCE });
+    let head = head_of(stream, &mut reader)?;
     // A page of the internet can make a browser ask this computer. It says from where, or calls it by another name, and gets nothing.
-    let hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
-    if !only("host")?.is_some_and(|host| hosts.iter().any(|one| one == host))
-        || only("origin")?.is_some()
-        || only("sec-fetch-site")?.is_some()
-    {
+    if !head.names_us(port)? || head.only("origin")?.is_some() || head.only("sec-fetch-site")?.is_some() {
         return Err(Answer::bad(403, "not-from-here"));
     }
-    let given = only("authorization")?.and_then(|text| text.strip_prefix("Bearer ")).unwrap_or_default();
+    let given = head.only("authorization")?.and_then(|text| text.strip_prefix("Bearer ")).unwrap_or_default();
     if verify_slices_are_equal(given.as_bytes(), password.as_bytes()).is_err() {
         thread::sleep(SLOW);
         return Err(Answer::bad(401, "password"));
     }
-    if only("transfer-encoding")?.is_some() {
+    if head.only("transfer-encoding")?.is_some() {
         return Err(wrong());
     }
-    let size = only("content-length")?.map_or(Ok(0), str::parse::<usize>).map_err(|_| wrong())?;
+    let size = head.only("content-length")?.map_or(Ok(0), str::parse::<usize>).map_err(|_| wrong())?;
     if size > LARGEST_BODY {
         return Err(Answer::bad(413, "too-large"));
     }
     let mut body = vec![0; size];
     reader.read_exact(&mut body).map_err(|_| wrong())?;
     let body = if body.is_empty() { Value::Null } else { serde_json::from_slice(&body).map_err(|_| wrong())? };
-    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let (path, query) = head.target.split_once('?').unwrap_or((&head.target, ""));
     if !path.starts_with('/') {
         return Err(wrong());
     }
@@ -229,7 +254,7 @@ fn read(stream: &TcpStream, port: u16, password: &str) -> Result<Ask, Answer> {
         })
         .collect::<Option<Vec<_>>>()
         .ok_or_else(wrong)?;
-    Ok(Ask { method: method.to_owned(), path, query, body })
+    Ok(Ask { method: head.method, path, query, body })
 }
 
 fn write(mut stream: &TcpStream, answer: &Answer) -> io::Result<()> {
