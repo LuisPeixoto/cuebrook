@@ -449,6 +449,25 @@ a.cb-button--primary:hover {
   margin: 0;
   accent-color: var(--accent);
 }
+.cb-equalizer {
+  display: flex;
+  justify-content: space-between;
+}
+.cb-equalizer label {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.cb-equalizer input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 20px;
+  height: 96px;
+  margin: 0;
+  accent-color: var(--accent);
+}
 .cb-check {
   display: flex;
   align-items: flex-start;
@@ -1303,6 +1322,40 @@ button.cb-drop {
 }
 .cb-wave--muted rect.is-played {
   fill: var(--text-soft);
+}
+.cb-wave rect.cb-wave__chosen {
+  fill: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.cb-wave[role="slider"] {
+  touch-action: pan-y;
+}
+.cb-spans {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+.cb-spans > strong {
+  color: var(--text);
+}
+.cb-spans > div:not(.cb-wave) {
+  position: relative;
+  height: 16px;
+  overflow: hidden;
+}
+.cb-spans i {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text-soft) 42%, var(--surface));
+}
+.cb-spans--positive i {
+  background: color-mix(in srgb, var(--positive) 42%, var(--surface));
+}
+.cb-spans--warning i {
+  background: color-mix(in srgb, var(--warning) 42%, var(--surface));
 }
 .cb-track {
   position: relative;
