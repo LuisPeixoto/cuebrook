@@ -335,7 +335,14 @@ impl Provider {
         let answer = self.ask("POST", "/audio/transcriptions", &form.kind(), &form.finish(), cancel)?;
         let text = answer["text"].as_str().ok_or(EngineError::Unexpected("an answer without text"))?.trim();
         // No times come, so the ones of the piece are the ones of the text.
-        let passage = Passage { from: cut.from, to: cut.to, text: format!(" {text}"), silence: 0.0, words: Vec::new() };
+        let passage = Passage {
+            from: cut.from,
+            to: cut.to,
+            text: format!(" {text}"),
+            silence: 0.0,
+            words: Vec::new(),
+            language: None,
+        };
         Ok(Piece { passages: if text.is_empty() { Vec::new() } else { vec![passage] }, language: None })
     }
 
@@ -360,14 +367,28 @@ impl Provider {
                 #[allow(clippy::cast_possible_truncation, reason = "from 0 to 1")]
                 let silence = silence.clamp(0.0, 1.0) as f32;
                 let text = format!(" {}", one["text"].as_str()?.trim());
-                Some(Passage { from: time(&one["start"]), to: time(&one["end"]), text, silence, words: Vec::new() })
+                Some(Passage {
+                    from: time(&one["start"]),
+                    to: time(&one["end"]),
+                    text,
+                    silence,
+                    words: Vec::new(),
+                    language: None,
+                })
             })
             .collect();
         if segments.is_empty() {
             let text = answer["text"].as_str().ok_or(EngineError::Unexpected("an answer without text"))?.trim();
             if !text.is_empty() {
                 let words = Vec::new();
-                segments.push(Passage { from: cut.from, to: cut.to, text: format!(" {text}"), silence: 0.0, words });
+                segments.push(Passage {
+                    from: cut.from,
+                    to: cut.to,
+                    text: format!(" {text}"),
+                    silence: 0.0,
+                    words,
+                    language: None,
+                });
             }
         }
         // The words come apart, and without confidence. Each one goes to the segment where it starts.

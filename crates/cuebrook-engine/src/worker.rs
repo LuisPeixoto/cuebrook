@@ -109,6 +109,12 @@ impl Worker {
         if let Some(voice) = &request.voice {
             list.extend(["--voice".into(), voice.clone().into()]);
         }
+        if let Some(many) = &request.many {
+            list.push("--many".into());
+            if !many.is_empty() {
+                list.extend(["--languages".into(), many.join(",").into()]);
+            }
+        }
         if self.gpu {
             list.push("--gpu".into());
         }

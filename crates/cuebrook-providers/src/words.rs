@@ -24,7 +24,14 @@ fn close(open: &mut Vec<Word>) -> Option<Passage> {
     let words = std::mem::take(open);
     let (from, to) = (words.first()?.from, words.iter().map(|word| word.to).max()?);
     // As the local engine writes them: each word brings the space before it.
-    Some(Passage { from, to, text: words.iter().map(|word| word.text.as_str()).collect(), silence: 0.0, words })
+    Some(Passage {
+        from,
+        to,
+        text: words.iter().map(|word| word.text.as_str()).collect(),
+        silence: 0.0,
+        words,
+        language: None,
+    })
 }
 
 /// Seconds in a number to milliseconds after the start of the piece, and never after its end.

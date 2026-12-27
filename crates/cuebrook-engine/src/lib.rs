@@ -42,6 +42,8 @@ pub struct Request {
     pub voice: Option<PathBuf>,
     /// A language of Whisper, such as `pt`. Without one, the engine finds it.
     pub language: Option<String>,
+    /// The file has more than one language, and these are the ones it can have. With none of them, it can be any. Without this, there is one.
+    pub many: Option<Vec<String>>,
     /// Names and terms to expect, with commas between them.
     pub prompt: String,
     pub threads: usize,
