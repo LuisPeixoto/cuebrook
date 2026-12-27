@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import type { Library } from "./library.ts";
+import type { Library, SoundCopy } from "./library.ts";
 import { useDesk } from "./use-library.tsx";
 
 export interface Spot {
   at: number;
   playing: boolean;
 }
+const original: SoundCopy = { of: "original" };
+const keyOf = (copy: SoundCopy) => (copy.of === "dub" ? `dub ${copy.layer}` : copy.of);
 export const speeds = [0.75, 1, 1.25, 1.5, 2];
 
 /**
@@ -21,7 +23,7 @@ export class Sound {
     private library: Library,
     readonly media: string,
     private fail: (work: () => Promise<unknown>) => unknown,
-    /** The treated copy, in its own time. */ readonly treated = false,
+    readonly copy: SoundCopy = original,
   ) {}
 
   hear = (tell: () => void) => {
@@ -37,7 +39,7 @@ export class Sound {
 
   play(from = this.spot.at, until: number | null = null) {
     this.set({ at: from, playing: true });
-    this.fail(() => this.library.playSound(this.media, from, until, this.speed, this.treated));
+    this.fail(() => this.library.playSound(this.media, from, until, this.speed, this.copy));
   }
   pause() {
     this.fail(() => this.library.pauseSound());
@@ -58,9 +60,13 @@ export class Sound {
   }
 }
 
-export function useSound(media: string, start = 0, treated = false): Sound {
+export function useSound(media: string, start = 0, copy: SoundCopy = original): Sound {
+  // The same choice written again is not another sound.
+  const key = keyOf(copy);
   const { library, run } = useDesk();
   const first = useRef(start);
+  const latest = useRef(copy);
+  latest.current = copy;
   const sound = useMemo(() => {
     const made = new Sound(
       library,
@@ -69,16 +75,16 @@ export function useSound(media: string, start = 0, treated = false): Sound {
         const done = await run(async () => (await work(), true));
         if (!done) made.set({ ...made.now(), playing: false });
       },
-      treated,
+      latest.current,
     );
     made.set({ at: first.current, playing: false });
     return made;
-  }, [library, media, run, treated]);
+  }, [library, media, run, key]);
   useEffect(() => {
     const stop = library.listen((event) => {
       if (event.kind !== "sound" || event.media !== media) return;
       // There is one player: when the other sound begins, this one stopped.
-      if (event.treated === treated) sound.set({ at: event.at, playing: event.playing });
+      if (keyOf(event.copy) === key) sound.set({ at: event.at, playing: event.playing });
       else sound.set({ ...sound.now(), playing: false });
     });
     // Who leaves the screen does not go on hearing it.
@@ -86,7 +92,7 @@ export function useSound(media: string, start = 0, treated = false): Sound {
       stop();
       if (sound.now().playing) void library.pauseSound().catch(() => {});
     };
-  }, [library, media, sound, treated]);
+  }, [library, media, sound, key]);
   return sound;
 }
 

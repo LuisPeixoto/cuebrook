@@ -191,7 +191,9 @@ function Search({ asked }: { asked: string }) {
                           icon="play"
                           label={t.listen}
                           onClick={() =>
-                            run(() => library.playSound(one.media, one.segment.from, one.segment.to, 1, false))
+                            run(() =>
+                              library.playSound(one.media, one.segment.from, one.segment.to, 1, { of: "original" }),
+                            )
                           }
                         />
                       }

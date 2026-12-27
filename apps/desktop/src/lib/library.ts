@@ -136,7 +136,7 @@ export interface Model {
   arriving: number | null;
   problem: Problem | null;
   fits: boolean;
-  kind: "speech" | "translation" | "language" | "voices" | "sound";
+  kind: "speech" | "translation" | "language" | "voices" | "sound" | "speaking";
   family: string;
 }
 export interface ModelsView {
@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear" | "render" | "voices" | "sound";
+  kind: "transcribe" | "translate" | "rehear" | "render" | "voices" | "sound" | "dub";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -403,6 +403,47 @@ export interface SoundView {
   saved: { id: string; name: string; treatment: Treatment }[];
   /** The model that separates a voice is here. */ separates: boolean;
 }
+/** Which sound of a file. The treated one has a time of its own, and a dubbing has the one of the original. */
+export type SoundCopy = { of: "original" } | { of: "treated" } | { of: "dub"; layer: string };
+export type DubState = "original" | "waiting" | "fits" | "faster" | "long" | "over";
+export interface DubChoice {
+  /** By speaker, and the empty name is who has none. Null keeps the original voice. */ voices: Record<
+    string,
+    string | null
+  >;
+  /** In decibels. */ original: number;
+  rest: number;
+  /** The music goes down while someone speaks. */ duck: boolean;
+  /** Voice and music apart. */ separate: boolean;
+  /** How much faster a line can be without asking, in percent. */ faster: number;
+  /** Texts only for the dubbing. */ texts: Record<string, string>;
+  accepted: Record<string, "faster" | "over">;
+}
+export interface DubLine {
+  segment: string;
+  from: number;
+  to: number;
+  /** Until where it can go: the pause after it is its own. */ room: number;
+  speaker: string | null;
+  text: string;
+  ownText: boolean;
+  voice: string | null;
+  state: DubState;
+  /** How long the voice takes by itself. */ natural: number | null;
+  length: number | null;
+  /** In thousandths. */ speed: number | null;
+  /** Numbers that the voice can say wrong. */ doubtful: boolean;
+}
+export interface DubView {
+  choice: DubChoice;
+  lines: DubLine[];
+  /** The voice of each speaker, with the ones that were given by turn. */ voices: Record<string, string | null>;
+  ready: string[];
+  /** The voice speaks this language. */ speaks: boolean;
+  installed: boolean;
+  separates: boolean;
+  /** The mixed sound is there, and it is of what is here now. */ mixed: boolean;
+}
 export type SoundFile = "flac" | "wav" | "mp3";
 export type SoundFrom = "microphone" | "computer";
 export interface SoundDevice {
@@ -561,6 +602,7 @@ export interface VideoView {
   encoders: { codec: VideoCodec; name: string; hardware: boolean }[];
   folder: string | null;
   free: number | null;
+  /** The translations with a dubbing ready. */ dubs: string[];
   /** Files of sound that the person added. */ extras: { name: string; duration: number | null }[];
 }
 export interface RenderAsk {
@@ -575,7 +617,7 @@ export interface RenderAsk {
   quality: "low" | "medium" | "high";
   bitRate: number | null;
   hardware: boolean;
-  sound: { stream?: number; extra?: number; language: string; title: string }[];
+  sound: { stream?: number; extra?: number; dub?: string; language: string; title: string }[];
   name: string;
 }
 /** Milliseconds of work for each second of video, and bits in a second of the file. */
@@ -747,7 +789,7 @@ export type LibraryEvent =
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
   | { kind: "text"; layer: string }
-  | { kind: "sound"; media: string; treated: boolean; at: number; playing: boolean }
+  | { kind: "sound"; media: string; copy: SoundCopy; at: number; playing: boolean }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -857,8 +899,7 @@ export interface Library {
   keepSubtitles(project: string, media: string | null, language: string): Promise<{ media: string; layer: string }>;
   convertSubtitles(format: SubtitleFormat, title: string): Promise<boolean>;
   /** Plays from a moment until another one or the end. Where it is comes by the events of kind "sound". */
-  /** `treated` plays the treated copy, in its own time. */
-  playSound(media: string, from: number, until: number | null, speed: number, treated: boolean): Promise<void>;
+  playSound(media: string, from: number, until: number | null, speed: number, copy: SoundCopy): Promise<void>;
   pauseSound(): Promise<void>;
   readSpeakers(media: string): Promise<Speaker[]>;
   newSpeaker(media: string, name: string): Promise<string>;
@@ -891,6 +932,18 @@ export interface Library {
   nudgeCaptions(x: number, y: number): Promise<void>;
   fitCaptions(height: number): Promise<void>;
   showMain(): Promise<void>;
+  readDub(media: string, layer: string): Promise<DubView>;
+  setDub(layer: string, choice: DubChoice): Promise<void>;
+  /** Says the lines that are missing, or these again, and mixes everything. */ makeDub(
+    layer: string,
+    only: string[],
+  ): Promise<string>;
+  /** Null when no place was chosen. */ saveDub(
+    layer: string,
+    kind: SoundFile,
+    name: string,
+    title: string,
+  ): Promise<string | null>;
   readSound(media: string): Promise<SoundView>;
   setSound(media: string, choice: SoundChoice): Promise<void>;
   listenToSound(media: string): Promise<string>;
@@ -1081,9 +1134,9 @@ const core: Omit<Library, "listen"> = {
   openedSubtitles: () => invoke("opened_subtitles"),
   keepSubtitles: (project, media, language) => invoke("keep_subtitles", { project, media, language }),
   convertSubtitles: (format, title) => invoke("convert_subtitles", { format, title }),
-  playSound: (media, from, until, speed, treated) =>
+  playSound: (media, from, until, speed, copy) =>
     invoke("play_sound", {
-      play: { media, treated, from: Math.round(from), until: until === null ? null : Math.round(until), speed },
+      play: { media, copy, from: Math.round(from), until: until === null ? null : Math.round(until), speed },
     }),
   pauseSound: () => invoke("pause_sound"),
   readSpeakers: (media) => invoke("read_speakers", { media }),
@@ -1113,6 +1166,10 @@ const core: Omit<Library, "listen"> = {
   nudgeCaptions: (x, y) => invoke("nudge_captions", { x, y }),
   fitCaptions: (height) => invoke("fit_captions", { height }),
   showMain: () => invoke("show_main"),
+  readDub: (media, layer) => invoke("read_dub", { media, layer }),
+  setDub: (layer, choice) => invoke("set_dub", { layer, choice }),
+  makeDub: (layer, only) => invoke("make_dub", { layer, only }),
+  saveDub: (layer, kind, name, title) => invoke("save_dub", { layer, kind, name, title }),
   readSound: (media) => invoke("read_sound", { media }),
   setSound: (media, choice) => invoke("set_sound", { media, choice }),
   listenToSound: (media) => invoke("listen_to_sound", { media }),
@@ -1182,7 +1239,7 @@ export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]>
   const tell = (event: LibraryEvent) => [...ears].forEach((hear) => hear(event));
   await Promise.all([
     subscribe<LibraryEvent>("cuebrook", (event) => tell(event.payload)),
-    subscribe<{ media: string; treated: boolean; at: number; playing: boolean }>("cuebrook-sound", (event) =>
+    subscribe<{ media: string; copy: SoundCopy; at: number; playing: boolean }>("cuebrook-sound", (event) =>
       tell({ kind: "sound", ...event.payload }),
     ),
     subscribe<boolean>("cuebrook-drag", (event) => tell({ kind: "over", over: event.payload })),

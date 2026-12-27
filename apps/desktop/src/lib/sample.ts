@@ -245,6 +245,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
       ...(empty ? {} : { state: "installed" as const }),
     }),
     model("spleeter-2", "Spleeter, two stems", 0.039, 3, { kind: "sound" }),
+    model("supertonic-3", "Supertonic 3", 0.401, 5, { kind: "speaking", licence: "OpenRAIL-M" }),
   ];
   const provider = (id: string, name: string, model: string, price: number | null, more: Partial<Provider> = {}) => ({
     id,

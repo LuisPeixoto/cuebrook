@@ -134,7 +134,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
   }, [tasks, task]);
   const [which, setWhich] = useState<"original" | "treated">("original");
   const original = useSound(media);
-  const copy = useSound(media, 0, true);
+  const copy = useSound(media, 0, { of: "treated" });
   const hearing = which === "treated" && treated ? copy : original;
   const playing = useSpot(hearing, (spot) => spot.playing);
   const spot = useSpot(hearing, (spot) => spot.at);

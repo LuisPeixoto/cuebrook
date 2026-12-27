@@ -1,4 +1,7 @@
 import type {
+  DubChoice,
+  DubState,
+  SoundCopy,
   Dispute,
   Backups,
   Batch,
@@ -230,6 +233,16 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     return key;
   };
   let remembered = 0;
+  let dub: DubChoice = {
+    voices: {},
+    original: -24,
+    rest: 0,
+    duck: true,
+    separate: true,
+    faster: 10,
+    texts: {},
+    accepted: {},
+  };
   let session: RecordingView | null = /[?&]recording/.test(location.hash) ? sampleSession() : null;
   let sound: SoundChoice = { treatment: empty ? nothing : presets.outdoor, beforeText: !empty };
   let treatedWith = sound.treatment;
@@ -432,7 +445,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     const y = { top: edge, middle: (height - canvas.height) / 2, bottom: height - edge - canvas.height }[look.spot];
     return { x: (width - canvas.width) / 2, y, width: canvas.width, height: canvas.height, image: canvas.toDataURL() };
   };
-  let last: { media: string; treated: boolean; at: number } | null = null;
+  let last: { media: string; copy: SoundCopy; at: number } | null = null;
   let playing: ReturnType<typeof setInterval> | undefined;
   let backups: Backups = {
     plan: { folder: empty ? null : "/Volumes/Backup/Cuebrook", daily: !empty, keep: 14 },
@@ -715,15 +728,15 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       return changed({ media: sampleMedia, layer: sampleText });
     },
     convertSubtitles: async () => true,
-    async playSound(key, from, until, speed, treated) {
+    async playSound(key, from, until, speed, copy) {
       clearInterval(playing);
       let at = from;
       playing = setInterval(() => {
         at += 50 * speed;
         const over = until !== null && at >= until;
         if (over) clearInterval(playing);
-        tell({ kind: "sound", media: key, treated, at: Math.round(over ? until : at), playing: !over });
-        last = { media: key, treated, at: Math.round(at) };
+        tell({ kind: "sound", media: key, copy, at: Math.round(over ? until : at), playing: !over });
+        last = { media: key, copy, at: Math.round(at) };
       }, 50);
     },
     async pauseSound() {
@@ -780,6 +793,44 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     nudgeCaptions: async () => {},
     fitCaptions: async () => {},
     showMain: async () => {},
+    async readDub() {
+      const list = (texts.get(layers.find((one) => one.kind === "translation")?.id ?? "") ?? []).slice(0, 7);
+      const states: DubState[] = ["fits", "fits", "fits", "faster", "long", "fits", "waiting"];
+      return {
+        choice: dub,
+        lines: list.map((one, at) => {
+          const [room, state] = [one.to - one.from, states[at]];
+          const length = Math.round(room * (state === "long" ? 1.18 : 0.93));
+          return {
+            segment: one.id,
+            from: one.from,
+            to: one.to,
+            room,
+            speaker: speakers[at % 2]?.id ?? null,
+            text: dub.texts[one.id] ?? one.text,
+            ownText: one.id in dub.texts,
+            voice: at % 2 ? "M1" : "F1",
+            state: dub.accepted[one.id] ? "over" : state,
+            natural: state === "waiting" ? null : length,
+            length: state === "waiting" ? null : length,
+            speed: state === "waiting" ? null : state === "faster" ? 1060 : 1000,
+            doubtful: false,
+          };
+        }),
+        voices: { ...Object.fromEntries(speakers.map((one, at) => [one.id, at % 2 ? "M1" : "F1"])), ...dub.voices },
+        ready: ["F1", "M1", "F2", "M2", "F3", "M3", "F4", "M4", "F5", "M5"],
+        speaks: true,
+        installed: true,
+        separates: true,
+        mixed: true,
+      };
+    },
+    async setDub(_layer, choice) {
+      dub = choice;
+      return changed(undefined);
+    },
+    makeDub: async () => changed(id()),
+    saveDub: async () => id(),
     async readSound(key) {
       const length = find(sampleProject)?.media.find((one) => one.id === key)?.probe.duration ?? 60_000;
       const part = (from: number, to: number): [number, number] => [Math.round(length * from), Math.round(length * to)];
@@ -1113,6 +1164,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
         folder: videoFolder,
         free: 212_000_000_000,
         extras: [],
+        dubs: [],
       };
     },
     async chooseVideoFolder() {

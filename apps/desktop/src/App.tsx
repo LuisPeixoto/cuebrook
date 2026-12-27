@@ -41,6 +41,7 @@ import { Closing, Live } from "./views/Live.tsx";
 import { LiveEnd } from "./views/LiveEnd.tsx";
 import { Record } from "./views/Record.tsx";
 import { Audio } from "./views/media/Audio.tsx";
+import { Dubbing } from "./views/media/Dubbing.tsx";
 import { Results } from "./views/media/Results.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
@@ -197,6 +198,9 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
         <CaptionCheck key={route.media} media={route.media} query={route.query} />
       )}
       {route.page === "media" && route.step === "video" && <Video key={route.media} media={route.media} />}
+      {route.page === "media" && route.step === "dubbing" && (
+        <Dubbing key={route.media} media={route.media} query={route.query} />
+      )}
       {route.page === "library" && <LibraryPage query={route.query} />}
       {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -462,6 +466,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
         tab("languages"),
         tab("captions"),
         ...(media.probe.video ? [tab("video")] : []),
+        ...(media.chosen ? [tab("dubbing")] : []),
         tab("export"),
       ]}
     >

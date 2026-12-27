@@ -133,7 +133,16 @@ function Page(props: { file: Media; view: VideoView; texts: LayerView[]; onAgain
     detail: words.duration(extra.duration),
     ask: { extra: index, language: shown?.language ?? "und" },
   }));
-  const tracks = [...streams, ...extras];
+  // A dubbing is of a translation that is in use, and has its name.
+  const dubs = translated
+    .filter((one) => view.dubs.includes(one.id))
+    .map((one) => ({
+      id: `dub ${one.id}`,
+      name: fill(text.dubbing.inVideoTrack, { language: words.language(one.language) }),
+      detail: text.dubbing.synthetic,
+      ask: { dub: one.id, language: one.language },
+    }));
+  const tracks = [...streams, ...dubs, ...extras];
   const core = (Object.keys(marks) as (keyof typeof marks)[]).reduce(
     (all, mark) => all.replaceAll(`{${marks[mark]}}`, `{${mark}}`),
     name,
