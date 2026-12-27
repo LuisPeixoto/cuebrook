@@ -22,12 +22,12 @@ type Result<T> = std::result::Result<T, Problem>;
 
 /// The one sound that plays. Another file takes the place of the one that was open.
 #[derive(Default)]
-pub struct Sound(Mutex<Option<((MediaId, bool), Player)>>);
+pub struct Sound(Mutex<Option<((MediaId, Copy), Player)>>);
 
 #[derive(Clone, Serialize)]
 struct Heard {
     media: MediaId,
-    treated: bool,
+    copy: Copy,
     at: u64,
     playing: bool,
 }
@@ -38,11 +38,20 @@ fn volume() -> f32 {
     if quiet { 0.0 } else { 1.0 }
 }
 
-/// What to play: a file or its treated copy, that is another sound in its own time.
+/// Which sound of a file. The treated one has a time of its own, and a dubbing has the one of the original.
+#[derive(Debug, Clone, std::marker::Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase", tag = "of", content = "layer")]
+pub enum Copy {
+    Original,
+    Treated,
+    Dub(LayerId),
+}
+
+/// What to play.
 #[derive(serde::Deserialize)]
 pub struct Play {
     media: MediaId,
-    treated: bool,
+    copy: Copy,
     from: u64,
     until: Option<u64>,
     speed: f32,
@@ -51,24 +60,24 @@ pub struct Play {
 /// Plays from a moment, until another one or the end. The place is told by the event `cuebrook-sound`.
 #[tauri::command(async)]
 pub fn play_sound<R: Runtime>(app: AppHandle<R>, shelf: Desk, sound: State<Sound>, play: Play) -> Result<()> {
-    let Play { media, treated, from, until, speed } = play;
+    let Play { media, copy, from, until, speed } = play;
     if !speed.is_finite() || until.is_some_and(|until| until <= from) {
         return Err(Problem::Unexpected("sound: not accepted".into()));
     }
     let mut open = sound.0.lock().unwrap_or_else(PoisonError::into_inner);
-    if open.as_ref().is_none_or(|(id, _)| *id != (media, treated)) {
+    if open.as_ref().is_none_or(|(id, _)| *id != (media, copy)) {
         let library = shelf.get()?;
-        let path = if treated {
-            cuebrook_media::light_copy(&library.treated_dir(media)?)
-        } else {
-            library.light_sound(media)?
+        let path = match copy {
+            Copy::Original => library.light_sound(media)?,
+            Copy::Treated => cuebrook_media::light_copy(&library.treated_dir(media)?),
+            Copy::Dub(layer) => library.light_dub(media, layer)?,
         };
         let app = app.clone();
         let tell = move |spot: Spot| {
-            drop(app.emit("cuebrook-sound", Heard { media, treated, at: spot.at, playing: spot.playing }));
+            drop(app.emit("cuebrook-sound", Heard { media, copy, at: spot.at, playing: spot.playing }));
         };
         let player = Player::open(&path, volume(), tell).map_err(|_| Problem::SoundNotReady)?;
-        *open = Some(((media, treated), player));
+        *open = Some(((media, copy), player));
     }
     if let Some((_, player)) = open.as_ref() {
         player.play(from, until, speed.clamp(0.5, 2.0));

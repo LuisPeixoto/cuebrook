@@ -3,6 +3,7 @@
 mod awake;
 mod captions;
 mod commands;
+mod dub;
 mod editor;
 mod recording;
 mod self_check;
@@ -165,6 +166,10 @@ pub fn run() {
             recording::nudge_captions,
             recording::fit_captions,
             recording::show_main,
+            dub::read_dub,
+            dub::set_dub,
+            dub::make_dub,
+            dub::save_dub,
             sound::read_sound,
             sound::set_sound,
             sound::listen_to_sound,
