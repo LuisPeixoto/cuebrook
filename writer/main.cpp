@@ -79,9 +79,9 @@ class Writer {
     }
 
     std::string piece(llama_token token) const {
-        char small[256];
-        const int count = llama_token_to_piece(words, token, small, sizeof small, 0, false);
-        return count > 0 ? std::string(small, size_t(count)) : std::string();
+        char text[256];
+        const int count = llama_token_to_piece(words, token, text, sizeof text, 0, false);
+        return count > 0 ? std::string(text, size_t(count)) : std::string();
     }
 
     void forget() {
