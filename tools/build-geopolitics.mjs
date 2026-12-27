@@ -158,7 +158,7 @@ function term(id, all, category, more = {}) {
   if (!text || /^Q\d+$/.test(text)) return null;
   const translations = {};
   const put = (code, value) => value && (translations[code] = clean(value));
-  put("pt-BR", brazil[id] ?? one["pt-br"] ?? one.pt ?? one.mul);
+  put("pt-BR", brazil[id] ?? one["pt-br"] ?? one.pt ?? one.mul ?? one.en);
   if (one.pt && clean(one.pt) !== translations["pt-BR"]) put("pt-PT", one.pt);
   for (const code of ["es", "fr", "de", "it", "ru", "uk", "ar", "zh"])
     put(code, one[code] ?? (/ru|uk|ar|zh/.test(code) ? undefined : one.mul));

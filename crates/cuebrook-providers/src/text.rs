@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cuebrook_core::base_language;
-use cuebrook_language::{EngineError, Job, Result, Tone, Translator, blocks, read_lines, request};
+use cuebrook_language::{EngineError, Job, Question, Result, Thinker, Tone, Translator, blocks, read_lines, request};
 use cuebrook_network::Purpose;
 use serde_json::{Value, json};
 
@@ -23,6 +23,26 @@ impl Translator for Provider {
             Service::DeepL | Service::Google => self.by_list(job, cancel, hear),
             Service::Deepgram | Service::AssemblyAi => Err(EngineError::Refused),
         }
+    }
+}
+
+impl Thinker for Provider {
+    fn external(&self) -> bool {
+        true
+    }
+
+    fn think(&self, questions: &[Question], cancel: &AtomicBool, hear: &mut dyn FnMut(usize, String)) -> Result<()> {
+        if !self.service.writes() {
+            return Err(EngineError::Refused);
+        }
+        for (at, one) in questions.iter().enumerate() {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(EngineError::Cancelled);
+            }
+            // It follows no grammar, so who reads the answer leaves out what has not the form that was asked.
+            hear(at, self.write(&one.text, one.most, cancel)?);
+        }
+        Ok(())
     }
 }
 

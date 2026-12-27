@@ -357,10 +357,11 @@ fn what_was_understood_stays_apart_from_the_text_and_goes_with_its_project() {
     store
         .set_meanings(layer, &[place(vec![127, 0, 0], 0), place(vec![90, 90, 0], 10), place(vec![0, 0, -127], 20)])
         .unwrap();
-    let near = store.nearest(&[127, 0, 0], 5, 0.3).unwrap();
+    let near = store.nearest(&[127, 0, 0], 5, 0.05).unwrap();
     assert_eq!(near.iter().map(|one| one.from).collect::<Vec<_>>(), [0, 10]);
-    assert!((near[0].near - 1.0).abs() < 0.001 && (near[1].near - 0.707).abs() < 0.01);
-    assert_eq!(store.nearest(&[127, 0, 0], 1, 0.3).unwrap().len(), 1);
+    // The middle of 1, 0.707 and 0 is 0.569.
+    assert!((near[0].near - 0.431).abs() < 0.01 && (near[1].near - 0.138).abs() < 0.01, "{near:?}");
+    assert_eq!(store.nearest(&[127, 0, 0], 1, 0.05).unwrap().len(), 1);
 
     let pack = store.pack(project).unwrap();
     let (copy, _) = store.unpack(&pack, Moment(9)).unwrap();

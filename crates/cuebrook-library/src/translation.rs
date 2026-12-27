@@ -99,24 +99,41 @@ pub struct TextView {
     pub redo: u32,
 }
 
-/// What the glossaries of a project say for a language.
-pub(crate) fn pairs(glossaries: &[Glossary], project: ProjectId, to: &str) -> Vec<Pair> {
+/// What the glossaries of a project say for a language. A term can be said in any of the languages that the glossary has.
+pub(crate) fn pairs(glossaries: &[Glossary], project: ProjectId, from: &str, to: &str) -> Vec<Pair> {
     let used = glossaries.iter().filter(|one| one.projects.is_empty() || one.projects.contains(&project));
     used.flat_map(|glossary| &glossary.terms)
         .flat_map(|term| {
             let written = |from: &String, to: &String| Pair { from: from.clone(), to: to.clone() };
+            let said = in_language(term, from).unwrap_or(&term.text);
             match term.rule {
-                Rule::Keep => vec![written(&term.text, &term.text)],
+                Rule::Keep => vec![written(said, said)],
                 Rule::Prefer => {
                     std::iter::once(&term.text).chain(&term.wrong).map(|from| written(from, &term.text)).collect()
                 }
                 Rule::Translate => {
-                    let found = term.translations.get(to).or_else(|| term.translations.get(base_language(to)));
-                    found.filter(|text| !text.is_empty()).map(|text| written(&term.text, text)).into_iter().collect()
+                    let target = in_language(term, to).or_else(|| {
+                        // The term itself is in English in the ready glossary, and that is what to write in English.
+                        (term.category.is_some() && base_language(to) == "en").then_some(&term.text)
+                    });
+                    let mut out: Vec<_> = target.map(|text| written(said, text)).into_iter().collect();
+                    if said != &term.text {
+                        out.extend(target.map(|text| written(&term.text, text)));
+                    }
+                    out
                 }
             }
         })
+        .filter(|pair| !pair.from.trim().is_empty())
         .collect()
+}
+
+/// How a term is written in a language, when the glossary says it.
+pub(crate) fn in_language<'a>(term: &'a cuebrook_core::Term, language: &str) -> Option<&'a String> {
+    let base = base_language(language);
+    let country = if base == "pt" { "pt-BR" } else { base };
+    let found = [language, base, country].into_iter().find_map(|code| term.translations.get(code));
+    found.filter(|text| !text.trim().is_empty())
 }
 
 fn outdated(segment: &Segment, source: &Segment) -> bool {
@@ -133,7 +150,7 @@ impl Runner {
             store.begin_text(options.source)?;
             let source = store.layer(options.source)?;
             let project = store.one_media(task.media)?.media.project;
-            let pairs = pairs(&store.glossaries()?, project, &options.to);
+            let pairs = pairs(&store.glossaries()?, project, &source.language, &options.to);
             let there: HashMap<_, _> =
                 store.segments(layer)?.into_iter().filter_map(|one| Some((one.source?, one))).collect();
             (source.language, store.segments(options.source)?, there, pairs)
@@ -422,7 +439,7 @@ impl Library {
                 .map(|one| Line { source: None, segment: Some(one), outdated: false, terms: Vec::new() })
                 .collect(),
             Some(source) => {
-                let pairs = pairs(&store.glossaries()?, media.project, &layer.language);
+                let pairs = pairs(&store.glossaries()?, media.project, &source.language, &layer.language);
                 let mut there: HashMap<_, Vec<_>> = HashMap::new();
                 for one in segments {
                     there.entry(one.source).or_default().push(one);

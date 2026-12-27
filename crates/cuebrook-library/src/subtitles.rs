@@ -202,6 +202,8 @@ impl Library {
                     .filter(|one| !one.is_empty())
                     .collect(),
                 note: cell(note).chars().take(500).collect(),
+                category: None,
+                office: None,
             });
         }
         if found.is_empty() {

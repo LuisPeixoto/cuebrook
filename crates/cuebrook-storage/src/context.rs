@@ -29,7 +29,7 @@ pub struct Meaning {
     pub vector: Vec<i8>,
 }
 
-/// A stretch of any text of the library, and how near it is, from zero to one.
+/// A stretch of any text of the library, and how much nearer it is than the others.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Near {
     pub layer: LayerId,
@@ -92,8 +92,20 @@ impl Store {
 
     /// What nobody decided about gives its place to these. Each one comes with its place in the text.
     pub fn suggest(&mut self, layer: LayerId, new: &[(usize, Suggestion)]) -> Result<()> {
+        self.put_suggestions(layer, new, true)
+    }
+
+    /// These come in beside the ones that are there.
+    pub fn add_suggestions(&mut self, layer: LayerId, new: &[(usize, Suggestion)]) -> Result<()> {
+        self.put_suggestions(layer, new, false)
+    }
+
+    fn put_suggestions(&mut self, layer: LayerId, new: &[(usize, Suggestion)], clear: bool) -> Result<()> {
         let transaction = self.connection.transaction()?;
-        transaction.execute("DELETE FROM suggestions WHERE layer = ?1 AND verdict = 'open'", [layer.to_string()])?;
+        if clear {
+            transaction
+                .execute("DELETE FROM suggestions WHERE layer = ?1 AND verdict = 'open'", [layer.to_string()])?;
+        }
         for (place, one) in new {
             transaction.execute(
                 "INSERT INTO suggestions (id, layer, segment, place, fix, pieces, before, detail, verdict)
@@ -213,7 +225,8 @@ impl Store {
         Ok((usize::try_from(size.0).unwrap_or(0), size.1.unsigned_abs()))
     }
 
-    /// The stretches nearest to a meaning, in the texts in use of every project that is not in the bin.
+    /// The stretches nearest to a meaning, in the texts in use of every project that is not in the bin. How near is counted from the middle of
+    /// all of them: a question is a little like every text, and only what stands out answers it.
     pub fn nearest(&self, vector: &[i8], most: usize, least: f32) -> Result<Vec<Near>> {
         let mut statement = self.connection.prepare_cached(
             "SELECT v.* FROM meanings v JOIN layers l ON l.id = v.layer JOIN media m ON m.id = l.media
@@ -221,9 +234,16 @@ impl Store {
         )?;
         let mut rows = statement.query([])?;
         let mut best: Vec<Near> = Vec::new();
+        let (mut sum, mut count) = (0.0_f64, 0_u32);
         while let Some(row) = rows.next()? {
             let near = cosine(vector, row.get_ref("vector")?.as_blob().unwrap_or_default());
-            if near < least || (best.len() >= most * 2 && best.last().is_some_and(|last| near <= last.near)) {
+            sum += f64::from(near);
+            count += 1;
+            if best.len() >= most * 4 {
+                best.sort_by(|a, b| b.near.total_cmp(&a.near));
+                best.truncate(most);
+            }
+            if best.len() >= most && best[..most].iter().all(|one| one.near >= near) {
                 continue;
             }
             best.push(Near {
@@ -233,13 +253,13 @@ impl Store {
                 to: row.get::<_, i64>("finish")?.unsigned_abs(),
                 near,
             });
-            if best.len() > most * 4 {
-                best.sort_by(|a, b| b.near.total_cmp(&a.near));
-                best.truncate(most * 2);
-            }
         }
+        #[allow(clippy::cast_possible_truncation, reason = "a share is enough")]
+        let middle = if count > 0 { (sum / f64::from(count)) as f32 } else { 0.0 };
         best.sort_by(|a, b| b.near.total_cmp(&a.near));
         best.truncate(most);
+        best.iter_mut().for_each(|one| one.near -= middle);
+        best.retain(|one| one.near >= least);
         Ok(best)
     }
 

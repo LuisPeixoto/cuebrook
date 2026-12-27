@@ -9,13 +9,15 @@ use std::{fs, io};
 
 use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState, TimeMap};
 use cuebrook_engine::{Engine, EngineError, Heard, Request};
-use cuebrook_language::{LiveTranslator, Translator};
+use cuebrook_language::{LiveTranslator, Thinker, Translator};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewTask, Store, Task, TaskKind};
 use cuebrook_voice::{VoiceError, Voices};
 use serde::{Deserialize, Serialize};
 
+use crate::meaning::Sense;
 use crate::recordings::{LiveChoice, LiveEar};
+use crate::review::Mind;
 use crate::speakers::Ears;
 use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, VoicesAsk, lock, now};
 
@@ -69,6 +71,16 @@ pub trait Engines: Send + Sync {
     fn choose(&self, options: &Options) -> Result<Chosen>;
 
     fn translator(&self, _options: &Translation, _threads: usize) -> Result<Box<dyn Translator>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// A model that reads a text and answers about it.
+    fn thinker(&self, _mind: &Mind, _threads: usize) -> Result<Box<dyn Thinker>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// The model that knows what a text means.
+    fn sense(&self, _threads: usize) -> Result<Sense> {
         Err(Problem::ModelMissing)
     }
 
@@ -319,6 +331,10 @@ impl Runner {
             TaskKind::Voices => self.voices(task, cancel),
             TaskKind::Sound => self.sound_task(task, cancel),
             TaskKind::Dub => self.dub(task, cancel),
+            TaskKind::Review => self.review(task, cancel),
+            TaskKind::Study => self.study(task, cancel),
+            TaskKind::Index => self.index(task, cancel),
+            TaskKind::Cross => self.cross(task, cancel),
         }
     }
 
@@ -330,6 +346,11 @@ impl Runner {
         let chosen = self.engines.choose(&options)?;
         // Asked before the long work, so a model that is missing is said now and not at the end.
         let ears = options.voices.as_ref().map(|_| self.engines.ears()).transpose()?;
+        // What the glossaries of the project say is expected too.
+        let prompt = {
+            let glossaries = lock(&self.store).glossaries()?;
+            crate::ready::expected(&glossaries, entry.media.project, options.language.as_deref(), &options.prompt)
+        };
         let audio = self.sound(task);
         let start = Instant::now();
         let (heard, map) = self.sound_of(task.id, &entry, cancel)?;
@@ -341,7 +362,7 @@ impl Runner {
             voice: chosen.voice,
             language: options.language.filter(|_| options.many.is_none()),
             many: options.many,
-            prompt: options.prompt,
+            prompt,
             threads: self.threads(),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
