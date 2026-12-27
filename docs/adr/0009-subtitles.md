@@ -40,4 +40,3 @@ text goes on changing after they are made. What a person sees in the preview has
 - The words that lean on the next one are lists, for fourteen languages. In the others, lines break by punctuation, by pauses and by balance.
 - A font without bold is drawn with its nearest weight.
 - Going up in the entrance has no equal in ASS without knowing the place of each line, so there it only fades in.
-- The light preview does not turn the videos of phones that were recorded on their side until the FFmpeg of phase 7.

@@ -5,7 +5,7 @@
   {"number": 4, "slug": "translation", "title": "Translation", "release": "1.0.0", "issue": 4, "done": "2026-12-26"},
   {"number": 5, "slug": "editor", "title": "Editor", "release": "1.0.0", "issue": 5, "done": "2026-12-27"},
   {"number": 6, "slug": "subtitles", "title": "Subtitles", "release": "1.0.0", "issue": 6, "done": "2026-12-27"},
-  {"number": 7, "slug": "video", "title": "Video", "release": "1.0.0", "issue": 7},
+  {"number": 7, "slug": "video", "title": "Video", "release": "1.0.0", "issue": 7, "done": "2026-12-27"},
   {"number": 8, "slug": "advanced", "title": "Speakers, audio, live and dubbing", "release": "1.0.0", "issue": 8},
   {"number": 9, "slug": "contextual-intelligence", "title": "Contextual intelligence", "release": "1.0.0", "issue": 9},
   {"number": 10, "slug": "ecosystem", "title": "Ecosystem", "release": "1.0.0", "issue": 10}

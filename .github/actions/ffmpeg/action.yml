@@ -16,15 +16,15 @@ runs:
         key: ffmpeg-${{ inputs.target }}-${{ hashFiles('tools/build-ffmpeg.sh') }}
     - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get install -y nasm
+      run: sudo apt-get update && sudo apt-get install -y nasm meson ninja-build cmake pkg-config libva-dev libdrm-dev
     - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
       shell: bash
-      run: brew install nasm
+      run: brew install nasm meson ninja cmake pkgconf
     - if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
       uses: msys2/setup-msys2@v2
       with:
         msystem: MINGW64
-        install: make diffutils tar xz mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm
+        install: make diffutils tar xz mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake mingw-w64-x86_64-pkgconf
     - if: steps.cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
       shell: bash
       run: tools/build-ffmpeg.sh ${{ inputs.target }}

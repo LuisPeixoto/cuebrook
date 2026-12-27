@@ -16,7 +16,7 @@ The first phase is the [design system](design-system.md): every later phase is b
 | ✅ [4. Translation](phases/04-translation.md) | v1.0.0 | 7 | 12 | 44 | [#4](https://github.com/LuisPeixoto/cuebrook/issues/4) |
 | ✅ [5. Editor](phases/05-editor.md) | v1.0.0 | 7 | 8 | 58 | [#5](https://github.com/LuisPeixoto/cuebrook/issues/5) |
 | ✅ [6. Subtitles](phases/06-subtitles.md) | v1.0.0 | 3 | 9 | 57 | [#6](https://github.com/LuisPeixoto/cuebrook/issues/6) |
-| [7. Video](phases/07-video.md) | v1.0.0 | 1 | 7 | 22 | [#7](https://github.com/LuisPeixoto/cuebrook/issues/7) |
+| ✅ [7. Video](phases/07-video.md) | v1.0.0 | 1 | 7 | 22 | [#7](https://github.com/LuisPeixoto/cuebrook/issues/7) |
 | [8. Speakers, audio, live and dubbing](phases/08-advanced.md) | v1.0.0 | 7 | 11 | 60 | [#8](https://github.com/LuisPeixoto/cuebrook/issues/8) |
 | [9. Contextual intelligence](phases/09-contextual-intelligence.md) | v1.0.0 | 2 | 9 | 47 | [#9](https://github.com/LuisPeixoto/cuebrook/issues/9) |
 | [10. Ecosystem](phases/10-ecosystem.md) | v1.0.0 | 3 | 7 | 34 | [#10](https://github.com/LuisPeixoto/cuebrook/issues/10) |
