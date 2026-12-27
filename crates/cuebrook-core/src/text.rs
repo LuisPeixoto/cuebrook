@@ -44,6 +44,9 @@ pub struct Segment {
     /// Only when it is not the one of the whole text.
     #[serde(default)]
     pub language: Option<String>,
+    /// A new paragraph starts here.
+    #[serde(default)]
+    pub paragraph: bool,
     pub origin: Origin,
 }
 
@@ -63,6 +66,7 @@ impl Segment {
             favorite: false,
             note: String::new(),
             language: None,
+            paragraph: false,
             origin,
         }
     }
@@ -102,6 +106,40 @@ pub enum Rule {
     Prefer,
 }
 
+/// What a term is. It only helps to find it, and never changes how it is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Category {
+    Place,
+    Official,
+    Organisation,
+    Party,
+    Institution,
+    Military,
+    Diplomacy,
+    Acronym,
+    Economy,
+    /// Any other name of a person or of a thing.
+    Name,
+    Other,
+}
+
+/// The office of someone. Offices change, so each one says since when, when it was checked and where.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Office {
+    /// By language.
+    #[serde(default)]
+    pub title: BTreeMap<String, String>,
+    /// Days, as `2026-12-27`. Empty is not known.
+    #[serde(default)]
+    pub since: String,
+    #[serde(default)]
+    pub checked: String,
+    #[serde(default)]
+    pub source: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Term {
@@ -115,6 +153,10 @@ pub struct Term {
     pub wrong: Vec<String>,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub category: Option<Category>,
+    #[serde(default)]
+    pub office: Option<Office>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
