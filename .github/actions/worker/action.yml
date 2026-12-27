@@ -1,5 +1,5 @@
 name: Engines
-description: Builds the programs that run Whisper and language models, or takes them from the cache when their recipes did not change
+description: Builds the programs that run Whisper, language models and voices, or takes them from the cache when their recipes did not change
 inputs:
   target:
     description: The target triple
@@ -30,6 +30,17 @@ runs:
       run: |
         if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WRITER_WORK=/d/w; fi
         tools/build-writer.sh ${{ inputs.target }}
+    - id: voice
+      uses: actions/cache@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-voice-${{ inputs.target }}*
+          apps/desktop/src-tauri/binaries/voice-*
+          apps/desktop/src-tauri/binaries/VOICE-LICENCES.txt
+        key: voice-${{ inputs.target }}-${{ hashFiles('tools/build-voice.sh', 'voice/**') }}
+    - if: steps.voice.outputs.cache-hit != 'true'
+      shell: bash
+      run: tools/build-voice.sh ${{ inputs.target }}
     # The same programs for video cards. Only Windows and Linux need them: on Apple silicon the first ones already use the card.
     - if: runner.os == 'Linux'
       shell: bash
