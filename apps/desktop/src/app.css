@@ -955,6 +955,7 @@ body {
 }
 .sample {
   display: grid;
+  grid-template: auto auto / minmax(0, 1fr);
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--line-control);
@@ -971,6 +972,7 @@ body {
   position: absolute;
 }
 .sample strong {
+  overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-3);
 }
 .sample[aria-pressed="true"] {

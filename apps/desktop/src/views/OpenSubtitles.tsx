@@ -107,6 +107,7 @@ function Opened(props: { opened: OpenedSubtitles; projects: { id: string; name: 
             <DataTable
               caption={opened.name}
               dense
+              minWidth={620}
               rows={cues.slice(0, SHOWN).map((cue, index) => ({ ...cue, index }))}
               rowKey={(cue) => String(cue.index)}
               columns={[

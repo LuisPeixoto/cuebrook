@@ -778,6 +778,7 @@ a.cb-button--primary:hover {
 }
 .cb-panel > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1099,8 +1100,8 @@ button.cb-drop {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 250px;
-  min-width: 40px;
+  flex: 0 0 auto;
+  min-width: 250px;
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--line-control);
@@ -1438,6 +1439,7 @@ button.cb-drop {
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .cb-segment--head > :last-child {
   text-align: end;
@@ -1874,7 +1876,7 @@ button.cb-drop {
 }
 @container frame (max-width: 900px) {
   .cb-search {
-    flex: none;
+    min-width: 0;
     width: 38px;
     padding: 0;
     justify-content: center;
