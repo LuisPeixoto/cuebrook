@@ -10,6 +10,6 @@ mod stretch;
 pub use capture::{
     Beat, Device, From, MOST_SOURCES, Order, RECORDED, Recorder, Speech, Track, Wanted, devices, pretend_with, tracks,
 };
-pub use player::{Player, Spot};
+pub use player::{Player, Spot, pretend_without_a_card};
 pub use source::{RATE, SoundError, Source};
 pub use stretch::Stretch;

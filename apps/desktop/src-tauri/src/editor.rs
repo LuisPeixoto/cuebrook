@@ -30,6 +30,8 @@ struct Heard {
     copy: Copy,
     at: u64,
     playing: bool,
+    /// No sound card answered.
+    silent: bool,
 }
 
 /// A check runs in a computer where someone may be sleeping.
@@ -74,7 +76,8 @@ pub fn play_sound<R: Runtime>(app: AppHandle<R>, shelf: Desk, sound: State<Sound
         };
         let app = app.clone();
         let tell = move |spot: Spot| {
-            drop(app.emit("cuebrook-sound", Heard { media, copy, at: spot.at, playing: spot.playing }));
+            let Spot { at, playing, silent } = spot;
+            drop(app.emit("cuebrook-sound", Heard { media, copy, at, playing, silent }));
         };
         let player = Player::open(&path, volume(), tell).map_err(|_| Problem::SoundNotReady)?;
         *open = Some(((media, copy), player));

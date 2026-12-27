@@ -67,14 +67,16 @@ export function useSound(media: string, start = 0, copy: SoundCopy = original): 
   const first = useRef(start);
   const latest = useRef(copy);
   latest.current = copy;
+  /** The last thing that was asked. What worked takes the notice of a problem away, so a new problem waits for it. */
+  const asked = useRef<Promise<unknown>>(Promise.resolve());
   const sound = useMemo(() => {
     const made = new Sound(
       library,
       media,
-      async (work) => {
-        const done = await run(async () => (await work(), true));
-        if (!done) made.set({ ...made.now(), playing: false });
-      },
+      (work) =>
+        (asked.current = run(async () => (await work(), true)).then((done) => {
+          if (!done) made.set({ ...made.now(), playing: false });
+        })),
       latest.current,
     );
     made.set({ at: first.current, playing: false });
@@ -86,13 +88,14 @@ export function useSound(media: string, start = 0, copy: SoundCopy = original): 
       // There is one player: when the other sound begins, this one stopped.
       if (keyOf(event.copy) === key) sound.set({ at: event.at, playing: event.playing });
       else sound.set({ ...sound.now(), playing: false });
+      if (event.silent) void asked.current.then(() => run(() => Promise.reject({ code: "no-device" })));
     });
     // Who leaves the screen does not go on hearing it.
     return () => {
       stop();
       if (sound.now().playing) void library.pauseSound().catch(() => {});
     };
-  }, [library, media, sound, key]);
+  }, [library, media, sound, key, run]);
   return sound;
 }
 

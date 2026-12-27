@@ -29,7 +29,11 @@ pub fn chosen_files() -> Option<Vec<PathBuf>> {
 }
 
 /// In a check, the microphone is a file: `CUEBROOK_FAKE_INPUT`. Nobody is ever recorded by one.
+/// A server has no sound card, and there the sound goes to nobody, with the same clock.
 pub fn hear_a_file() {
+    if report_file().is_some() {
+        cuebrook_audio::pretend_without_a_card();
+    }
     if let (Some(_), Some(file)) = (report_file(), std::env::var_os("CUEBROOK_FAKE_INPUT")) {
         cuebrook_library::pretend_with(file.into());
     }

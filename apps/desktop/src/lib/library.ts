@@ -939,7 +939,14 @@ export type LibraryEvent =
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
   | { kind: "text"; layer: string }
-  | { kind: "sound"; media: string; copy: SoundCopy; at: number; playing: boolean }
+  | {
+      kind: "sound";
+      media: string;
+      copy: SoundCopy;
+      at: number;
+      playing: boolean;
+      /** No sound card answered. */ silent?: boolean;
+    }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
