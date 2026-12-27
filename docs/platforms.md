@@ -27,7 +27,8 @@ Each release has a `SHA256SUMS` file to check what was downloaded.
 | Three webviews draw the interface | Only web features present in all three; native controls restyled by the kit; the app measures itself in each one |
 | Codecs of video | Never assumed. The file is tried at import, and a light preview is made when the system cannot play it |
 | Audio, in and out | Played and recorded in Rust: WASAPI, CoreAudio, and PipeWire, PulseAudio or ALSA. The window only shows the position |
-| Sound of the system | WASAPI loopback, ScreenCaptureKit, PipeWire monitor. Proven on each system before a screen promises it |
+| Sound of the system | WASAPI loopback, taps of CoreAudio from macOS 14.2, monitors of PipeWire or PulseAudio. Where it is missing, the screen says so |
+| Captions above other windows | Asked of the system. On Wayland the desktop decides |
 | Acceleration of models | Metal, CUDA and Vulkan are separate workers. The CPU one is always there |
 | Encoders of video | VideoToolbox, Media Foundation, NVENC, Quick Sync, AMF, VAAPI: detected by trying, with software as fallback |
 | Keys and passwords | Credential Manager, Keychain, Secret Service. When Linux has none, the app says so and does not keep the key |

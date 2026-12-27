@@ -7,14 +7,17 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
-use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState};
+use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState, TimeMap};
 use cuebrook_engine::{Engine, EngineError, Heard, Request};
-use cuebrook_language::Translator;
+use cuebrook_language::{LiveTranslator, Translator};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewTask, Store, Task, TaskKind};
+use cuebrook_voice::{VoiceError, Voices};
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, lock, now, work_dir};
+use crate::recordings::{LiveChoice, LiveEar};
+use crate::speakers::Ears;
+use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, VoicesAsk, lock, now};
 
 /// What a person chooses for a transcription.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,6 +37,12 @@ pub struct Options {
     /// Makes the subtitles too, in this look, when the text is ready.
     #[serde(default)]
     pub captions: Option<cuebrook_subtitles::Style>,
+    /// Finds who speaks too.
+    #[serde(default)]
+    pub voices: Option<VoicesAsk>,
+    /// The file has more than one language: these, or any when there are none.
+    #[serde(default)]
+    pub many: Option<Vec<String>>,
 }
 
 fn careful() -> usize {
@@ -60,6 +69,36 @@ pub trait Engines: Send + Sync {
     fn choose(&self, options: &Options) -> Result<Chosen>;
 
     fn translator(&self, _options: &Translation, _threads: usize) -> Result<Box<dyn Translator>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// The program that knows voices.
+    fn voices(&self) -> Result<Voices> {
+        Err(Problem::ToolsMissing)
+    }
+
+    /// The two files of the model that takes a voice out of everything else.
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// The files of the model that says a text, in the order of the catalogue.
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// The same program, and the model that tells one voice from another.
+    fn ears(&self) -> Result<Ears> {
+        Err(Problem::ToolsMissing)
+    }
+
+    /// A model that stays open and hears while people speak.
+    fn live_ear(&self, _live: &LiveChoice, _threads: usize, _cancel: &AtomicBool) -> Result<Box<dyn LiveEar>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// A translator that stays open.
+    fn live_translator(&self, _model: &str, _threads: usize) -> Result<LiveTranslator> {
         Err(Problem::ModelMissing)
     }
 
@@ -100,6 +139,9 @@ pub(crate) struct Queue {
     threads: Vec<JoinHandle<()>>,
     /// How many threads of the processor each task may use.
     share: Box<dyn Fn() -> usize + Send + Sync>,
+    engines: Arc<dyn Engines>,
+    /// Nothing starts while this is on.
+    held: Arc<AtomicBool>,
 }
 
 type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
@@ -114,6 +156,7 @@ pub(crate) struct Runner {
     pub(crate) tell: Tell,
     running: Running,
     closing: Arc<AtomicBool>,
+    held: Arc<AtomicBool>,
     most: usize,
     cores: usize,
 }
@@ -127,7 +170,7 @@ pub(crate) fn threads_for(cores: usize, tasks: usize) -> usize {
 
 impl Queue {
     pub(crate) fn start(library: &Library, tools: &Tools, engines: Arc<dyn Engines>, tasks: usize) -> Self {
-        let (running, closing) = (Running::default(), Arc::<AtomicBool>::default());
+        let (running, closing, held) = (Running::default(), Arc::<AtomicBool>::default(), Arc::<AtomicBool>::default());
         let tasks = tasks.clamp(1, 8);
         let cores = thread::available_parallelism().map_or(1, usize::from);
         let (wake, threads) = (0..tasks)
@@ -142,6 +185,7 @@ impl Queue {
                     tell: Arc::clone(&library.tell),
                     running: Arc::clone(&running),
                     closing: Arc::clone(&closing),
+                    held: Arc::clone(&held),
                     most: tasks,
                     cores,
                 };
@@ -155,12 +199,17 @@ impl Queue {
                 (wake, thread)
             })
             .unzip();
+        let kept = Arc::clone(&engines);
         let share = Box::new(move || engines.threads(threads_for(cores, engines.tasks(tasks))));
-        Self { wake, running, closing, threads, share }
+        Self { wake, running, closing, threads, share, engines: kept, held }
     }
 
     pub(crate) fn threads(&self) -> usize {
         (self.share)()
+    }
+
+    pub(crate) fn engines(&self) -> Arc<dyn Engines> {
+        Arc::clone(&self.engines)
     }
 
     pub(crate) fn wake(&self) {
@@ -192,7 +241,7 @@ impl Drop for Queue {
 
 impl Runner {
     fn next(&self) -> bool {
-        if self.closing.load(Ordering::Relaxed) {
+        if self.closing.load(Ordering::Relaxed) || self.held.load(Ordering::Relaxed) {
             return false;
         }
         let cancel = Arc::new(AtomicBool::new(false));
@@ -267,6 +316,9 @@ impl Runner {
             TaskKind::Translate => self.translate(task, cancel),
             TaskKind::Rehear => self.rehear(task, cancel),
             TaskKind::Render => self.render(task, cancel),
+            TaskKind::Voices => self.voices(task, cancel),
+            TaskKind::Sound => self.sound_task(task, cancel),
+            TaskKind::Dub => self.dub(task, cancel),
         }
     }
 
@@ -276,25 +328,31 @@ impl Runner {
         let options: Options =
             serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
         let chosen = self.engines.choose(&options)?;
+        // Asked before the long work, so a model that is missing is said now and not at the end.
+        let ears = options.voices.as_ref().map(|_| self.engines.ears()).transpose()?;
         let audio = self.sound(task);
         let start = Instant::now();
-        self.tools.raw_sound(&work_dir(&self.dir, entry.media.project, task.media), &audio, cancel)?;
+        let (heard, map) = self.sound_of(task.id, &entry, cancel)?;
+        self.tools.raw_sound(&heard, &audio, cancel)?;
         let total = fs::metadata(&audio)?.len() / 32;
         let request = Request {
             model: chosen.model,
-            audio,
+            audio: audio.clone(),
             voice: chosen.voice,
-            language: options.language,
+            language: options.language.filter(|_| options.many.is_none()),
+            many: options.many,
             prompt: options.prompt,
             threads: self.threads(),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
-            offset: task.saved.min(total),
+            offset: map.as_ref().map_or(task.saved, |map| map.treated(task.saved)).min(total),
         };
         if let Some(service) = &options.service {
             let spent = lock(&self.store).spent(service, self.engines.month_start())?;
             self.engines.allow(service, spent, self.engines.cost(service, Amount::Sound(total - request.offset)))?;
         }
+        // What is left of the way is for the voices.
+        let share = if ears.is_some() { 85 } else { 100 };
         let mut lost = None;
         let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
             Heard::Ready => {}
@@ -307,11 +365,11 @@ impl Runner {
                     let spent = self.engines.cost(service, Amount::Sound(sent));
                     lost = lock(&self.store).set_sent(task.id, service, month, sent, spent).err().map(Problem::from);
                 }
-                (self.tell)(Event::Transcribing { task: task.id, done, total });
+                (self.tell)(Event::Transcribing { task: task.id, done: done * share / 100, total });
             }
             Heard::Passage(passage) => {
                 if lost.is_none() && !cancel.load(Ordering::Relaxed) {
-                    lost = self.save(task.id, layer, &passage).err();
+                    lost = self.save(task.id, layer, &in_original(passage, map.as_ref())).err();
                     if lost.is_some() {
                         // Without a place to write, every minute more is lost work.
                         cancel.store(true, Ordering::Relaxed);
@@ -327,7 +385,18 @@ impl Runner {
             lock(&self.store).set_language(layer, &language)?;
         }
         // From here on people can change the text. What was heard stays as it is.
-        lock(&self.store).begin_text(layer)?;
+        {
+            let mut store = lock(&self.store);
+            store.begin_text(layer)?;
+            crate::recordings::note_marks(&mut store, task.media, layer)?;
+        }
+        if let (Some(ask), Some(ears)) = (&options.voices, &ears) {
+            let mut told = |percent: u8| {
+                let done = total * (share + (100 - share) * u64::from(percent) / 100) / 100;
+                (self.tell)(Event::Transcribing { task: task.id, done, total });
+            };
+            self.find_voices(ears, layer, (&audio, map.as_ref()), ask, cancel, &mut told)?;
+        }
         if let Some(style) = &options.captions {
             match crate::captions::make(&self.store, layer, Some(style)) {
                 // A recording where nobody speaks has no subtitles, and that is not a failure.
@@ -344,6 +413,34 @@ impl Runner {
         lock(&self.store).save_passage(layer, passage)?;
         (self.tell)(Event::Passage { task });
         Ok(())
+    }
+}
+
+/// What was heard in a treated sound, in the time of the original.
+fn in_original(mut passage: Passage, map: Option<&TimeMap>) -> Passage {
+    if let Some(map) = map {
+        let place = |from: &mut u64, to: &mut u64| {
+            (*from, *to) = (map.original(*from), map.original_end(*to).max(map.original(*from)))
+        };
+        place(&mut passage.from, &mut passage.to);
+        passage.words.iter_mut().for_each(|word| place(&mut word.from, &mut word.to));
+    }
+    passage
+}
+
+impl From<VoiceError> for Problem {
+    fn from(error: VoiceError) -> Self {
+        match error {
+            VoiceError::ProgramMissing => Self::ToolsMissing,
+            VoiceError::Cancelled => Self::Cancelled,
+            VoiceError::Model => Self::ModelDamaged,
+            VoiceError::Memory => Self::OutOfMemory,
+            VoiceError::Disk => Self::DiskFull,
+            VoiceError::Crashed => Self::EngineFailed,
+            VoiceError::TimedOut => Self::Unexpected("voices: too long".into()),
+            VoiceError::Audio => Self::Unexpected("voices: audio".into()),
+            VoiceError::Unexpected(what) => Self::Unexpected(format!("voices: {what}")),
+        }
     }
 }
 
@@ -393,6 +490,14 @@ impl Library {
 
     pub(crate) fn tasks_changed(&self) {
         (self.tell)(Event::Tasks);
+        self.wake_queue();
+    }
+
+    /// While something is live, what waits goes on waiting, so the text does not get behind.
+    pub(crate) fn hold_queue(&self, on: bool) {
+        if let Some(queue) = &self.queue {
+            queue.held.store(on, Ordering::Relaxed);
+        }
         self.wake_queue();
     }
 

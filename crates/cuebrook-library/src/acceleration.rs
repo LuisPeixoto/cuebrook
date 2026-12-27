@@ -223,6 +223,7 @@ impl Acceleration {
         let audio = Sample(self.scratch.join(format!("sample-{:?}.raw", std::thread::current().id())));
         fs::write(&audio.0, sound)?;
         let request = Request {
+            many: None,
             model: model.to_owned(),
             audio: audio.0.clone(),
             voice: Some(self.voice.clone()),
@@ -271,6 +272,14 @@ impl Acceleration {
         let measure = Measure { model: model.to_owned(), at: now(), took, sound, errors, card: trusted };
         self.change(|kept| drop(kept.measures.insert(model.to_owned(), measure.clone())))?;
         Ok(measure)
+    }
+
+    /// The program to stay open with. The card is only used when it already proved itself: nobody waits for a proof while people speak.
+    pub(crate) fn worker(&self, sure: Worker, name: &str) -> Worker {
+        let (Some(program), Some(device)) = (self.program.clone(), self.device()) else { return sure };
+        let kept = lock(&self.kept);
+        let trusted = kept.proofs.get(&proof_key(&device, name)).is_some_and(Proof::trusted);
+        if kept.allowed && trusted { Worker { program, gpu: true } } else { sure }
     }
 
     /// The engine for a model: the card when it proved itself with it, and the processor for everything else.

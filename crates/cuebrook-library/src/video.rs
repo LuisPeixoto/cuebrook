@@ -52,6 +52,9 @@ pub struct SoundAsk {
     /// The number of an added file.
     #[serde(default)]
     pub extra: Option<usize>,
+    /// The dubbing of this translation, already mixed.
+    #[serde(default)]
+    pub dub: Option<LayerId>,
     pub language: String,
     pub title: String,
 }
@@ -131,6 +134,8 @@ pub struct VideoView {
     pub folder: Option<String>,
     pub free: Option<u64>,
     pub extras: Vec<ExtraView>,
+    /// The translations that have a dubbing ready to go in a video.
+    pub dubs: Vec<LayerId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -446,6 +451,7 @@ fn scene(
                 codec,
                 language: of.language.clone(),
                 title: of.title.clone(),
+                synthetic: of.dub.is_some(),
             }
         })
         .collect::<Vec<_>>();
@@ -514,6 +520,7 @@ impl Library {
             encoders,
             free: folder.as_deref().and_then(cuebrook_models::free_space),
             folder: folder.map(|folder| folder.to_string_lossy().into_owned()),
+            dubs: self.mixed_dubs(media)?,
             extras: studio.extras.iter().filter(|(of, ..)| *of == media).map(|(.., view)| view.clone()).collect(),
         })
     }
@@ -549,6 +556,9 @@ impl Library {
         ask.sound
             .iter()
             .map(|one| {
+                if let Some(layer) = one.dub {
+                    return Ok((self.mixed_dub(ask.media, layer)?, 0, one.clone()));
+                }
                 if let Some(extra) = one.extra {
                     let path = (*mine.get(extra).ok_or(Problem::NotFound)?).clone();
                     // The first sound of the file, that is after the picture when it is a video.

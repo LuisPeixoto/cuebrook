@@ -17,12 +17,15 @@ const TABLES: &[(&str, &str)] = &[
     ("media", "project = ?1"),
     ("audio_tracks", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("speakers", "media IN (SELECT id FROM media WHERE project = ?1)"),
+    // The signatures of the voices are not here, and never will be: they stay in the computer where they were made.
+    ("marks", "media IN (SELECT id FROM media WHERE project = ?1)"),
+    ("turns", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("layers", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("passages", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     ("segments", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     ("edits", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     // What made a file knows the folder where it went, that is nobody else's business.
-    ("tasks", "kind <> 'render' AND media IN (SELECT id FROM media WHERE project = ?1)"),
+    ("tasks", "kind NOT IN ('render', 'sound', 'dub') AND media IN (SELECT id FROM media WHERE project = ?1)"),
     ("glossaries", "id IN (SELECT glossary FROM glossary_projects WHERE project = ?1)"),
     ("glossary_projects", "project = ?1"),
     ("terms", "glossary IN (SELECT glossary FROM glossary_projects WHERE project = ?1)"),

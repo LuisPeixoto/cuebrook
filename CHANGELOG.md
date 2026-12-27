@@ -9,6 +9,12 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- Speakers found by themselves, also when they speak at once, with interruptions, roles and a list of passages in doubt. A project can know the same voices in other files.
+- Sound treatment in a copy: noise, reverberation, silence, volume, equaliser, speed, pitch, cuts, and voice apart from music. Texts and subtitles keep the times of the original.
+- Recording, and live transcription of the microphone and of the sound of the computer, with translation and captions over any other app. A crash loses at most a second.
+- Transcripts of different models side by side, with the places where they disagree.
+- Files with several languages, with the language of each passage.
+- Dubbing with ready voices in 31 languages, in the time of the original, mixed with it, and always marked as synthetic.
 - Finished videos: subtitles drawn in the picture, bilingual, or in tracks that are turned on and off, one file for each language in a single task.
 - The encoder of the video card is used when there is one: VideoToolbox, Media Foundation, NVENC or VAAPI. AV1 is written on every computer.
 - When only tracks change, the picture is copied with no loss. Audio tracks can be kept, replaced and added.
@@ -53,6 +59,8 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Known limits
 
+- Recording was tried with a file in the place of the microphone, and not yet with real devices on every system.
+- With four people or more, speakers can be joined. Saying how many there are helps.
 - Video cards were tried on two computers: a virtual Mac, where the card was right and slower, and a Mac with a Radeon, whose card wrote the wrong text and was refused.
 - The outside services were tested against a server that imitates them, and not with real keys.
 - The languages were measured with synthetic voices. The only recording of a person with a checked text is in English.

@@ -90,10 +90,14 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
               <Button variant="danger" icon="trash" onClick={() => setRemoving(true)}>
                 {text.models.remove}
               </Button>
-              {!isDefault && <Button onClick={() => onChange({ model: id })}>{text.models.use}</Button>}
-              <Button variant="primary" href={hrefOf({ page: "transcribe" }, { model: id })}>
-                {t.transcribe}
-              </Button>
+              {!isDefault && model.kind === "speech" && (
+                <Button onClick={() => onChange({ model: id })}>{text.models.use}</Button>
+              )}
+              {model.kind === "speech" && (
+                <Button variant="primary" href={hrefOf({ page: "transcribe" }, { model: id })}>
+                  {t.transcribe}
+                </Button>
+              )}
             </>
           ) : (
             model.state !== "changed" &&
@@ -162,6 +166,7 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
             <Chip tone={free.includes(model.licence) ? "positive" : "warning"}>
               {fill(free.includes(model.licence) ? t.commercial : t.checkLicence, { licence: model.licence })}
             </Chip>
+            {model.kind === "speaking" && <p className="text-small">{text.dubbing.licence}</p>}
           </Panel>
           <Panel title={t.version}>
             <KeyValues

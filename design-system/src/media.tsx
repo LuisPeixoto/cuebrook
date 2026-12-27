@@ -1,5 +1,12 @@
 import type { IconName } from "./icons";
-import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from "react";
+import {
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { cx, Icon, IconButton, speakerVar, type SpeakerTone } from "./core";
 import { fill, useUiText } from "./text";
 
@@ -34,20 +41,66 @@ export interface WaveformProps {
   onSeek?: (position: number) => void;
   height?: number;
   muted?: boolean;
+  /** A stretch that was chosen, from 0 to 1. */ selection?: [number, number] | null;
+  /** Dragging chooses a stretch, and so do the arrow keys with Shift. A click takes it away. */
+  onSelect?: (selection: [number, number] | null) => void;
 }
-export function Waveform({ label, peaks, position = 0, duration = 60, onSeek, height = 60, muted }: WaveformProps) {
+export function Waveform({
+  label,
+  peaks,
+  position = 0,
+  duration = 60,
+  onSeek,
+  height = 60,
+  muted,
+  selection,
+  onSelect,
+}: WaveformProps) {
+  const start = useRef<number | null>(null);
   const w = 100 / peaks.length;
   const step = 2 / duration;
+  const inside = (p: number) => Math.min(1, Math.max(0, p));
+  const at = (e: PointerEvent | MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return inside((e.clientX - r.left) / r.width);
+  };
   const key = (e: KeyboardEvent) => {
     const d = { ArrowLeft: -step, ArrowRight: step }[e.key];
-    if (d) {
-      e.preventDefault();
-      onSeek?.(Math.min(1, Math.max(0, position + d)));
+    if (e.key === "Escape" && selection) onSelect?.(null);
+    if (!d) return;
+    e.preventDefault();
+    if (e.shiftKey && onSelect) {
+      // The side that is not where the sound is stays, and the other one goes with the key.
+      const [from, to] = selection ?? [position, position];
+      const fixed = Math.abs(position - from) > Math.abs(position - to) ? from : to;
+      const next = inside(position + d);
+      onSelect(fixed === next ? null : [Math.min(fixed, next), Math.max(fixed, next)]);
     }
+    onSeek?.(inside(position + d));
   };
-  const click = (e: MouseEvent) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    onSeek?.((e.clientX - r.left) / r.width);
+  const drag = onSelect && {
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      start.current = at(e);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (start.current === null) return;
+      const now = at(e);
+      // A hand that shakes is not a choice.
+      if (Math.abs(now - start.current) * e.currentTarget.clientWidth > 4)
+        onSelect([Math.min(start.current, now), Math.max(start.current, now)]);
+    },
+    onPointerUp: (e: PointerEvent) => {
+      if (start.current === null) return;
+      const moved = Math.abs(at(e) - start.current) * e.currentTarget.clientWidth > 4;
+      start.current = null;
+      if (!moved) {
+        onSelect(null);
+        onSeek?.(at(e));
+      }
+    },
+    onPointerCancel: () => (start.current = null),
   };
   const seek = onSeek && {
     role: "slider",
@@ -57,11 +110,20 @@ export function Waveform({ label, peaks, position = 0, duration = 60, onSeek, he
     "aria-valuenow": Math.round(position * duration),
     "aria-valuetext": formatTime(position * duration * 1000),
     onKeyDown: key,
-    onClick: click,
+    ...(drag ?? { onClick: (e: MouseEvent) => onSeek(at(e)) }),
   };
   return (
     <div className={cx("cb-wave", muted && "cb-wave--muted")} aria-label={label} role="img" {...seek}>
       <svg viewBox={`0 0 100 ${height}`} height={height} preserveAspectRatio="none" aria-hidden="true">
+        {selection && (
+          <rect
+            className="cb-wave__chosen"
+            x={selection[0] * 100}
+            y={0}
+            width={(selection[1] - selection[0]) * 100}
+            height={height}
+          />
+        )}
         {peaks.map((p, i) => {
           const h = Math.max(2, p * height);
           return (
@@ -76,6 +138,33 @@ export function Waveform({ label, peaks, position = 0, duration = 60, onSeek, he
           );
         })}
       </svg>
+    </div>
+  );
+}
+
+export interface SpanTrackProps {
+  label: string;
+  spans?: [Ms, Ms][];
+  from: Ms;
+  to: Ms;
+  tone?: "positive" | "neutral" | "warning";
+  /** A waveform in the place of the spans, so both have the same moments in the same line. */ children?: ReactNode;
+}
+/** Where something happens along a sound: speech, silence, noise. It is only to be looked at. */
+export function SpanTrack({ label, spans = [], from, to, tone = "neutral", children }: SpanTrackProps) {
+  const x = (t: Ms) => ((Math.min(to, Math.max(from, t)) - from) / (to - from)) * 100;
+  return (
+    <div className={`cb-spans cb-spans--${tone}`}>
+      {children ? <strong>{label}</strong> : <span>{label}</span>}
+      {children ?? (
+        <div aria-hidden="true">
+          {spans
+            .filter(([start, end]) => end > from && start < to)
+            .map(([start, end]) => (
+              <i key={start} style={{ left: `${x(start)}%`, width: `${x(end) - x(start)}%` }} />
+            ))}
+        </div>
+      )}
     </div>
   );
 }

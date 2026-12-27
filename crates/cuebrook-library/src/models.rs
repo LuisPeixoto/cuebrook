@@ -5,13 +5,18 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use cuebrook_engine::Worker;
-use cuebrook_language::{Family, LocalTranslator, Translator};
+use cuebrook_engine::{Listener, Worker};
+use cuebrook_language::{Family, LiveTranslator, LocalTranslator, Translator};
 use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue, family_of};
+use cuebrook_voice::Voices;
 use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
+use crate::dub::VOICE;
 use crate::hardware::{Hardware, hardware};
+use crate::recordings::{LiveChoice, LiveEar, ask_of};
+use crate::sound::STEMS;
+use crate::speakers::{EARS, Ears};
 use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
 
 /// The models of this computer: what is here, what is arriving, and what fits.
@@ -229,6 +234,28 @@ impl Models {
         Ok(installed)
     }
 
+    /// The model that tells one voice from another is here.
+    pub fn knows_voices(&self) -> bool {
+        self.file(EARS).is_ok()
+    }
+
+    /// The model that says a text is here, and the languages that it speaks.
+    pub fn speaks(&self) -> (bool, Vec<String>) {
+        let languages = find(VOICE).ok().and_then(|model| model.languages.clone()).unwrap_or_default();
+        (self.file(VOICE).is_ok(), languages)
+    }
+
+    /// The model that takes a voice out of everything else is here.
+    pub fn separates_voices(&self) -> bool {
+        self.file(STEMS).is_ok()
+    }
+
+    /// Every file of a model of the catalogue that is here whole.
+    fn files(&self, id: &str) -> Result<Vec<PathBuf>> {
+        self.file(id)?;
+        Ok(self.folder.paths(find(id)?))
+    }
+
     /// The file of an installed model, of the catalogue or of the user.
     fn file(&self, id: &str) -> Result<PathBuf> {
         if let Ok(model) = find(id) {
@@ -291,6 +318,21 @@ impl Local {
         Ok(LocalTranslator { writer, model: file, family, threads })
     }
 
+    /// The program that knows voices, with the small models beside the detector of speech.
+    fn voice_program(&self) -> Result<Voices> {
+        let program = self.program.with_file_name(format!("cuebrook-voice{}", std::env::consts::EXE_SUFFIX));
+        let shipped = |name: &str| self.voice.with_file_name(name);
+        let voices = Voices {
+            program,
+            segments: shipped("voice-segments.onnx"),
+            clean: shipped("voice-clean.onnx"),
+            sounds: shipped("voice-sounds.onnx"),
+            labels: shipped("voice-sounds.csv"),
+        };
+        let all = [&voices.program, &voices.segments, &voices.clean, &voices.sounds, &voices.labels];
+        if all.iter().all(|path| path.is_file()) { Ok(voices) } else { Err(Problem::ToolsMissing) }
+    }
+
     fn sure(&self) -> Result<Worker> {
         // Without the detector, the model writes sentences where nobody speaks. Better no text than invented text.
         if !self.voice.is_file() || !self.program.is_file() {
@@ -320,6 +362,33 @@ impl Engines for Local {
         let model = self.models.file(&options.model)?;
         let engine = self.acceleration.engine(self.sure()?, &options.model, &model);
         Ok(Chosen { engine, model, voice: Some(self.voice.clone()) })
+    }
+
+    fn live_ear(&self, live: &LiveChoice, threads: usize, cancel: &AtomicBool) -> Result<Box<dyn LiveEar>> {
+        let model = self.models.file(&live.model)?;
+        let worker = self.acceleration.worker(self.sure()?, &live.model);
+        Ok(Box::new(Listener::start(&worker, &ask_of(live, model, threads), cancel)?))
+    }
+
+    fn live_translator(&self, model: &str, threads: usize) -> Result<LiveTranslator> {
+        Ok(self.language_model(model, threads)?.open()?)
+    }
+
+    fn voices(&self) -> Result<Voices> {
+        self.voice_program()
+    }
+
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        self.models.files(STEMS)
+    }
+
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        self.models.files(VOICE)
+    }
+
+    fn ears(&self) -> Result<Ears> {
+        let voices = self.voice_program()?;
+        Ok(Ears { voices, model: self.models.file(EARS)? })
     }
 }
 
@@ -362,6 +431,8 @@ mod tests {
             prompt: String::new(),
             beam: 5,
             captions: None,
+            voices: None,
+            many: None,
         };
         let own = folder.join("own.bin");
         let journal = Arc::new(Journal::open(dir.path(), "test"));

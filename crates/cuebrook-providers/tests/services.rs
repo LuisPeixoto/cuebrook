@@ -85,6 +85,7 @@ fn sound(parts: &[(u32, bool)]) -> (TempDir, Request) {
     }
     std::fs::write(&audio, bytes).unwrap();
     let request = Request {
+        many: None,
         model: "".into(),
         audio,
         voice: None,

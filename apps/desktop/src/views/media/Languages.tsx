@@ -64,7 +64,7 @@ export function Languages({ media }: { media: string }) {
       <div className="table-box">
         <DataTable
           caption={text.steps.languages}
-          minWidth={820}
+          minWidth={900}
           rows={shown}
           rowKey={(one) => one.id}
           columns={[

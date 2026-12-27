@@ -42,7 +42,7 @@ formats! {
     Wma Audio ["wma"],
     Aiff Audio ["aiff", "aif", "aifc"],
     Mp4 Video ["mp4"],
-    Mkv Video ["mkv"],
+    Mkv Video ["mkv", "mka"],
     Mov Video ["mov"],
     Avi Video ["avi"],
     Webm Video ["webm"],

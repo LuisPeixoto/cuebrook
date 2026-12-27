@@ -11,6 +11,7 @@ ignore = [
   { id = "RUSTSEC-2026-0370", reason = "zvariant: it comes with keepawake, that is only built on Windows, where nothing talks over D-Bus" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names: it comes with keepawake, that is only built on Windows, where nothing talks over D-Bus" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: it comes with keepawake, that is only built on Windows, where nothing talks over D-Bus" },
+  { id = "RUSTSEC-2026-0724", reason = "zbus 5: it comes with keepawake, that is only built on Windows, where nothing talks over D-Bus; the zbus 6 of the notices has the fix" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser reads the letters of the computer for cosmic-text, has no unsafe code and no known fault; it leaves when cosmic-text does" },
 ]
 

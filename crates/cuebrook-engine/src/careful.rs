@@ -61,7 +61,7 @@ mod tests {
         fn transcribe(&self, request: &Request, _: &AtomicBool, hear: &mut dyn FnMut(Heard)) -> Result<Option<String>> {
             for from in (request.offset..self.until).step_by(1000) {
                 let (to, text) = (from + 1000, String::new());
-                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words: Vec::new() }));
+                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words: Vec::new(), language: None }));
             }
             self.end.clone()
         }
@@ -82,6 +82,7 @@ mod tests {
             audio: "".into(),
             voice: None,
             language: None,
+            many: None,
             prompt: String::new(),
             threads: 1,
             beam: 1,

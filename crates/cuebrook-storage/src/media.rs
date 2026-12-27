@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use cuebrook_core::{
     AudioTrack, Format, LayerId, Media, MediaId, Millis, Moment, Name, Preparation, Probe, ProjectId, SegmentId,
-    Signature, Speaker, SpeakerId, TrackId, VideoTrack,
+    Signature, Speaker, SpeakerId, TrackId, Turn, VideoTrack,
 };
 use rusqlite::types::Type;
 use rusqlite::{Row, Transaction, params};
@@ -271,8 +271,8 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
             params![old.to_string(), new.to_string(), to.to_string()],
         )?;
         transaction.execute(
-            "INSERT INTO passages (layer, start, finish, text, silence, words)
-             SELECT ?2, start, finish, text, silence, words FROM passages WHERE layer = ?1 ORDER BY rowid",
+            "INSERT INTO passages (layer, start, finish, text, silence, words, language)
+             SELECT ?2, start, finish, text, silence, words, language FROM passages WHERE layer = ?1 ORDER BY rowid",
             params![old.to_string(), new.to_string()],
         )?;
     }
@@ -290,6 +290,14 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
         faces.insert(speaker.id, copy.id);
         crate::text::save_speaker(transaction, to, &copy, created)?;
     }
+    transaction.execute(
+        "UPDATE media SET sound = (SELECT sound FROM media WHERE id = ?1) WHERE id = ?2",
+        [from.to_string(), to.to_string()],
+    )?;
+    let turns = crate::voices::turns(transaction, from)?;
+    let turns: Vec<_> =
+        turns.into_iter().filter_map(|turn| Some(Turn { speaker: *faces.get(&turn.speaker)?, ..turn })).collect();
+    crate::voices::put_turns(transaction, to, &turns)?;
     for (new, mut segments) in texts {
         for one in &mut segments {
             one.id = names[&one.id];

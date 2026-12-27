@@ -7,8 +7,8 @@ use cuebrook_audio::{Player, Spot};
 use cuebrook_core::find::Query;
 use cuebrook_core::{LayerId, MediaId, ProjectId, SegmentId, Speaker, SpeakerId, TaskId};
 use cuebrook_library::{
-    Arrived, BackupPlan, BackupView, Batch, Contents, Difference, Library, Match, Named, Note, Options, Place, Problem,
-    Sizes,
+    Arrived, BackupPlan, BackupView, Batch, Comparison, Contents, Difference, Library, Match, Named, Note, Options,
+    Place, Problem, Sizes,
 };
 use cuebrook_storage::Edit;
 use serde::Serialize;
@@ -22,11 +22,12 @@ type Result<T> = std::result::Result<T, Problem>;
 
 /// The one sound that plays. Another file takes the place of the one that was open.
 #[derive(Default)]
-pub struct Sound(Mutex<Option<(MediaId, Player)>>);
+pub struct Sound(Mutex<Option<((MediaId, Copy), Player)>>);
 
 #[derive(Clone, Serialize)]
 struct Heard {
     media: MediaId,
+    copy: Copy,
     at: u64,
     playing: bool,
 }
@@ -37,29 +38,46 @@ fn volume() -> f32 {
     if quiet { 0.0 } else { 1.0 }
 }
 
-/// Plays a file from a moment, until another one or the end. The place is told by the event `cuebrook-sound`.
-#[tauri::command(async)]
-pub fn play_sound<R: Runtime>(
-    app: AppHandle<R>,
-    shelf: Desk,
-    sound: State<Sound>,
+/// Which sound of a file. The treated one has a time of its own, and a dubbing has the one of the original.
+#[derive(Debug, Clone, std::marker::Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase", tag = "of", content = "layer")]
+pub enum Copy {
+    Original,
+    Treated,
+    Dub(LayerId),
+}
+
+/// What to play.
+#[derive(serde::Deserialize)]
+pub struct Play {
     media: MediaId,
+    copy: Copy,
     from: u64,
     until: Option<u64>,
     speed: f32,
-) -> Result<()> {
+}
+
+/// Plays from a moment, until another one or the end. The place is told by the event `cuebrook-sound`.
+#[tauri::command(async)]
+pub fn play_sound<R: Runtime>(app: AppHandle<R>, shelf: Desk, sound: State<Sound>, play: Play) -> Result<()> {
+    let Play { media, copy, from, until, speed } = play;
     if !speed.is_finite() || until.is_some_and(|until| until <= from) {
         return Err(Problem::Unexpected("sound: not accepted".into()));
     }
     let mut open = sound.0.lock().unwrap_or_else(PoisonError::into_inner);
-    if open.as_ref().is_none_or(|(id, _)| *id != media) {
-        let path = shelf.get()?.light_sound(media)?;
+    if open.as_ref().is_none_or(|(id, _)| *id != (media, copy)) {
+        let library = shelf.get()?;
+        let path = match copy {
+            Copy::Original => library.light_sound(media)?,
+            Copy::Treated => cuebrook_media::light_copy(&library.treated_dir(media)?),
+            Copy::Dub(layer) => library.light_dub(media, layer)?,
+        };
         let app = app.clone();
         let tell = move |spot: Spot| {
-            drop(app.emit("cuebrook-sound", Heard { media, at: spot.at, playing: spot.playing }));
+            drop(app.emit("cuebrook-sound", Heard { media, copy, at: spot.at, playing: spot.playing }));
         };
         let player = Player::open(&path, volume(), tell).map_err(|_| Problem::SoundNotReady)?;
-        *open = Some((media, player));
+        *open = Some(((media, copy), player));
     }
     if let Some((_, player)) = open.as_ref() {
         player.play(from, until, speed.clamp(0.5, 2.0));
@@ -99,6 +117,21 @@ pub fn save_speaker(shelf: Desk, media: MediaId, speaker: Speaker) -> Result<()>
 #[tauri::command(async)]
 pub fn merge_speakers(shelf: Desk, media: MediaId, from: SpeakerId, into: SpeakerId) -> Result<()> {
     shelf.get()?.merge_speakers(media, from, into)
+}
+
+#[tauri::command(async)]
+pub fn compare_transcripts(shelf: Desk, media: MediaId, layers: Vec<LayerId>) -> Result<Comparison> {
+    shelf.get()?.compare_transcripts(media, &layers)
+}
+
+#[tauri::command(async)]
+pub fn settle_transcripts(
+    shelf: Desk,
+    media: MediaId,
+    layers: Vec<LayerId>,
+    choices: Vec<(usize, usize)>,
+) -> Result<usize> {
+    shelf.get()?.settle_transcripts(media, &layers, &choices)
 }
 
 #[tauri::command(async)]

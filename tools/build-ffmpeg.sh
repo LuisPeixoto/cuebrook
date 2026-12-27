@@ -98,7 +98,7 @@ fi
 export PKG_CONFIG_PATH="$libs/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH"
 
-demuxers=mp3,wav,w64,aiff,flac,aac,ogg,asf,mov,matroska,avi,mpegps,mpegts,mpegvideo,caf,au,srt,ass,webvtt,rawvideo
+demuxers=mp3,wav,w64,aiff,flac,aac,ogg,asf,mov,matroska,avi,mpegps,mpegts,mpegvideo,caf,au,srt,ass,webvtt,rawvideo,pcm_s16le,pcm_f32le
 audio=mp1,mp1float,mp2,mp2float,mp3,mp3float,aac,aac_latm,ac3,eac3,dca,flac,alac,opus,vorbis,wmav1,wmav2,wmapro,wmalossless,wmavoice,amrnb,amrwb,gsm_ms,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,pcm_alaw,pcm_mulaw,pcm_u8,pcm_s8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be,pcm_bluray,pcm_dvd
 video=h264,hevc,libdav1d,vp8,vp9,mpeg1video,mpeg2video,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,h263,wmv1,wmv2,wmv3,vc1,theora,mjpeg,prores,dnxhd,dvvideo,cinepak,indeo5,rawvideo
 parsers=aac,aac_latm,ac3,av1,dca,flac,h263,h264,hevc,mjpeg,mpeg4video,mpegaudio,mpegvideo,opus,vc1,vorbis,vp8,vp9

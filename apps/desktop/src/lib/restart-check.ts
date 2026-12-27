@@ -1,4 +1,6 @@
 import type { Backend } from "./backend.ts";
+import type { Library } from "./library.ts";
+import { dubAll, liveAll, voiceAll } from "./voice-check.ts";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -10,7 +12,8 @@ function shown(): string {
 }
 
 async function until<T>(what: string, find: () => T | null | undefined | false): Promise<T> {
-  for (let tries = 0; tries < 1200; tries += 1) {
+  // By the clock: a window behind others has slow timers, and counting them would wait for many minutes.
+  for (const end = performance.now() + 60_000; performance.now() < end;) {
     const found = find();
     if (found) return found;
     await pause(50);
@@ -175,7 +178,11 @@ async function editAll(): Promise<string> {
   await until("the passage of before", () => rows().length === count);
 
   step("speakers");
-  (await until("the way to name", () => document.querySelector<HTMLElement>("main .cb-button--primary"))).click();
+  (
+    await until("the way to name", () =>
+      [...document.querySelectorAll<HTMLButtonElement>("main .cb-empty button")].at(-1),
+    )
+  ).click();
   write(await until("the name", () => document.querySelector<HTMLInputElement>("dialog[open] input")), "Kennedy");
   document.querySelector<HTMLElement>("dialog[open] .cb-button--primary")!.click();
   const all = await until("the person", () =>
@@ -319,7 +326,7 @@ const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
 
 /** Uses the controls of the settings, so the way from a click to the disk is the real one. */
-export async function restartCheck(backend: Backend, task: string): Promise<void> {
+export async function restartCheck(backend: Backend, library: Library, task: string): Promise<void> {
   let passed = true;
   let extra = "";
   /** What broke in the page. Without it, a white screen says nothing. */
@@ -349,6 +356,9 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "captions") extra = await captionAll();
     if (task === "bring") extra = await bringAll();
     if (task === "transcribe") extra = await transcribeAll();
+    if (task === "voices") extra = await voiceAll(library);
+    if (task === "live") extra = await liveAll(library);
+    if (task === "dub") extra = await dubAll(library);
   } catch (error) {
     passed = false;
     extra = [...broken.slice(0, 3), error instanceof Error ? `${error.message}\n${error.stack}` : String(error)].join(

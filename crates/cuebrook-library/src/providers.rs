@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use cuebrook_language::Translator;
 
+use crate::recordings::{LiveChoice, LiveEar};
+use crate::speakers::Ears;
 use crate::{Amount, Chosen, Engines, Library, Local, Options, Problem, Result, Translation, lock, now};
 
 /// What the user decided about a service. The key is not here: only that there is one.
@@ -264,6 +267,30 @@ impl Engines for Motors {
                 Ok(Chosen { engine: Box::new(provider), model: PathBuf::new(), voice: None })
             }
         }
+    }
+
+    fn live_ear(&self, live: &LiveChoice, threads: usize, cancel: &AtomicBool) -> Result<Box<dyn LiveEar>> {
+        self.local.live_ear(live, threads, cancel)
+    }
+
+    fn live_translator(&self, model: &str, threads: usize) -> Result<cuebrook_language::LiveTranslator> {
+        self.local.live_translator(model, threads)
+    }
+
+    fn voices(&self) -> Result<cuebrook_voice::Voices> {
+        self.local.voices()
+    }
+
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        self.local.stems()
+    }
+
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        self.local.speaking()
+    }
+
+    fn ears(&self) -> Result<Ears> {
+        self.local.ears()
     }
 
     fn translator(&self, options: &Translation, threads: usize) -> Result<Box<dyn Translator>> {

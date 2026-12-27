@@ -21,6 +21,20 @@ A passage with a mark deserves a second look: the model was unsure, or repeated 
 
 *Export* writes TXT, SRT or VTT, and *Copy* puts the text on the clipboard.
 
+## More than one language in a file
+
+Mark *The file has more than one language* and choose which. Each passage is heard in its own language, and says which one it is. It takes a little longer, and a sentence that
+changes language in the middle stays with one of them.
+
+## Comparing
+
+Transcribe a file again with another model, and *Compare transcripts* puts the results side by side. Where they disagree is where a mistake is most likely, above all in names and
+numbers. Listen, choose, or accept the majority. Choosing changes the text in use, and can be undone.
+
+## Who speaks
+
+See [Speakers](speakers.md). For a noisy recording, see [Sound treatment](sound.md), and for speech that is happening now, [Live](live.md).
+
 ## Models
 
 | Model | Download | Memory | For |
@@ -72,7 +86,6 @@ OpenAI gives no times, so its subtitles come in pieces of up to 28 seconds.
 - Two hours of speech took 14 minutes and 1.6 GB of memory with *Whisper base* on a computer of eight cores, with nothing missing. Larger models take longer.
 - One transcription at a time, unless you choose more, up to four. Each one loads the model again.
 - In silence and music, detecting speech first avoids most of the invented text, and not all of it.
-- It does not tell speakers apart, and the text cannot be edited yet: those arrive in later phases.
 
 ## When something goes wrong
 

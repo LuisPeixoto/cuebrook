@@ -26,6 +26,7 @@ import { go, hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { languageCodes, useWords } from "../lib/words.ts";
+import { VoicesModel } from "./VoicesModel.tsx";
 
 export function NewTranscription({ query, settings }: { query: URLSearchParams; settings: Settings }) {
   const [asked, setProject] = useState(query.get("project"));
@@ -84,9 +85,14 @@ function Form(props: {
   const [picker, setPicker] = useState(props.providers[0]?.id ?? "");
   const [then, setThen] = useState<string[]>([]);
   const [captions, setCaptions] = useState(false);
+  const [voices, setVoices] = useState(false);
+  const [many, setMany] = useState(false);
+  const [tongues, setTongues] = useState<string[]>([]);
+  const [people, setPeople] = useState("");
   const { settings } = useSettings();
   const looks = useRead((library) => library.readStyles(), "styles", "library").value;
   const styles = looks && [...looks.ready, ...looks.own];
+  const ears = all.some((one) => one.kind === "voices" && one.state === "installed");
   const translator = all.find((one) => one.id === props.models.suggestedTranslator);
   const [busy, setBusy] = useState(false);
 
@@ -138,6 +144,11 @@ function Form(props: {
       prompt: prompt.trim(),
       beam,
       captions: captions ? (styles?.find((one) => one.id === settings.captionStyle) ?? styles?.[0])?.style : null,
+      many: many && !service ? tongues : null,
+      voices:
+        voices && ears
+          ? { people: people ? Number(people) : null, name: text.speakers.unnamed, roles: true, remember: false }
+          : null,
     };
     const tasks = await run(async () => {
       const ids = await library.transcribe(
@@ -277,13 +288,49 @@ function Form(props: {
             <Select
               label={t.spoken}
               hint={t.detectHint}
-              value={language}
+              value={many && !outside ? "" : language}
+              disabled={many && !outside}
               onChange={(event) => setLanguage(event.target.value)}
               options={[
                 { value: "", label: t.detect },
                 ...spoken.map((code) => ({ value: code, label: words.language(code) })),
               ]}
             />
+            <Checkbox
+              label={t.many}
+              hint={outside ? t.manyOutside : t.manyHint}
+              checked={many && !outside}
+              disabled={outside}
+              onChange={setMany}
+            />
+            {many && !outside && (
+              <div className="languages" role="group" aria-label={t.manyWhich}>
+                {["pt", "en", "es", "fr", "de", "it", "ru", "uk", "ar", "zh"].map((code) => (
+                  <Checkbox
+                    key={code}
+                    label={words.language(code)}
+                    checked={tongues.includes(code)}
+                    onChange={(on) => setTongues(on ? [...tongues, code] : tongues.filter((one) => one !== code))}
+                  />
+                ))}
+              </div>
+            )}
+            <Checkbox label={t.voices} hint={t.voicesHint} checked={voices} onChange={setVoices} />
+            {voices && !ears && <VoicesModel />}
+            {voices && ears && (
+              <Select
+                label={text.speakers.count}
+                value={people}
+                onChange={(event) => setPeople(event.target.value)}
+                options={[
+                  { value: "", label: text.speakers.unknown },
+                  ...Array.from({ length: 9 }, (_, at) => ({
+                    value: String(at + 2),
+                    label: fill(text.speakers.exactly, { count: at + 2 }),
+                  })),
+                ]}
+              />
+            )}
           </Panel>
           <Panel title={t.then}>
             <Checkbox label={text.steps.captions} hint={t.captionsHint} checked={captions} onChange={setCaptions} />

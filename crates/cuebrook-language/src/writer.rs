@@ -1,11 +1,11 @@
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use cuebrook_engine::{Device, EngineError, Result};
-use cuebrook_process::{Limits, ProcessError, stream};
+use cuebrook_process::{Limits, ProcessError, Talk, stream};
 use serde::{Deserialize, Serialize, Serializer};
 
 const LIMITS: Limits = Limits { time: Duration::from_secs(48 * 60 * 60), output: 1 << 30 };
@@ -171,6 +171,21 @@ impl Writer {
         }
     }
 
+    /// Reads the model and stays open, for what is asked one thing at a time.
+    pub fn open(&self, model: &Path, room: Room) -> Result<OpenWriter> {
+        if !self.program.is_file() {
+            return Err(EngineError::ProgramMissing);
+        }
+        let mut arguments: Vec<OsString> = vec!["--model".into(), model.into(), "--asks".into(), "-".into()];
+        for (name, value) in [("--threads", room.threads), ("--context", room.context)] {
+            arguments.extend([name.into(), value.to_string().into()]);
+        }
+        arguments.extend(self.gpu.then(|| "--gpu".into()));
+        let talk =
+            Talk::start(&self.program, &arguments).map_err(|_| EngineError::Unexpected("the program did not start"))?;
+        Ok(OpenWriter { talk, reader: Reader::default(), next: 0 })
+    }
+
     /// The video cards this program sees. A driver that hangs is as if there were none.
     pub fn devices(&self) -> Result<Vec<Device>> {
         let limits = Limits { time: Duration::from_secs(30), output: 1 << 20 };
@@ -180,6 +195,49 @@ impl Writer {
         })
         .map_err(|_| EngineError::Crashed)?;
         Ok(reader.devices)
+    }
+}
+
+/// A model that is open.
+pub struct OpenWriter {
+    talk: Talk,
+    reader: Reader,
+    next: usize,
+}
+
+impl OpenWriter {
+    /// The same as [`Writer::ask`], without reading the model again.
+    pub fn ask(&mut self, asks: &[Ask], cancel: &AtomicBool, hear: &mut dyn FnMut(usize, Reply)) -> Result<()> {
+        let first = self.next;
+        self.next += asks.len();
+        for (at, ask) in asks.iter().enumerate() {
+            let mut line = serde_json::to_string(&Numbered { id: first + at, ask })
+                .map_err(|_| EngineError::Unexpected("a request"))?;
+            line.push('\n');
+            self.talk.give(line.as_bytes()).map_err(|_| EngineError::Crashed)?;
+            // One at a time: a long answer and a long request at once could wait for each other.
+            let (start, mut answered) = (Instant::now(), false);
+            while !answered {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(EngineError::Cancelled);
+                }
+                if start.elapsed() > Duration::from_secs(300) {
+                    return Err(EngineError::TimedOut);
+                }
+                let line = self.talk.line(Duration::from_millis(100)).map_err(|_| EngineError::Crashed)?;
+                let Some(line) = line else { continue };
+                self.reader.line(&line, &mut |id, reply| {
+                    answered |= id == first + at && !matches!(reply, Reply::Piece(_));
+                    if id >= first {
+                        hear(id - first, reply);
+                    }
+                });
+                if let Some(problem) = &self.reader.problem {
+                    return Err(problem.clone());
+                }
+            }
+        }
+        Ok(())
     }
 }
 

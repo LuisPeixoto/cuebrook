@@ -275,6 +275,24 @@ export const examples: Example[] = [
     },
   ),
   e(
+    "Equalizer",
+    "Controls",
+    150,
+    "One upright slider for each band of the sound.",
+    ["Each band goes 12 dB up and down.", "With the keyboard, each one is a slider with its name in full."],
+    '<Equalizer label="Equalizador" bands={bands} values={values} onChange={setValues} />',
+    () => {
+      const [v, set] = useV([-6, 0, 1, 1.5, 4, 3, -1]);
+      const names = ["60", "200", "500", "1k", "3k", "8k", "14k"];
+      const bands = names.map((label) => ({ id: label, label, name: `${label.replace("k", "000")} Hz` }));
+      return (
+        <Stack w={320}>
+          <U.Equalizer label="Equalizador" bands={bands} values={v} onChange={set} format={(one) => `${one} dB`} />
+        </Stack>
+      );
+    },
+  ),
+  e(
     "Toggle",
     "Controls",
     130,
@@ -816,12 +834,57 @@ export const examples: Example[] = [
       "What was played is in `accent`.",
       "A click or the arrow keys move the position when there is `onSeek`.",
       "Peaks are computed in Rust and arrive ready.",
+      "With `onSelect`, dragging chooses a stretch, and so do the arrow keys with Shift.",
     ],
     '<Waveform label="Áudio" peaks={peaks} position={0.4} onSeek={seek} />',
     () => {
       const [p, set] = useV(0.38);
-      return <U.Waveform label="Áudio da Entrevista 04" peaks={peaks} position={p} duration={35} onSeek={set} />;
+      const [chosen, choose] = useV<[number, number] | null>([0.55, 0.7]);
+      return (
+        <U.Waveform
+          label="Áudio da Entrevista 04"
+          peaks={peaks}
+          position={p}
+          duration={35}
+          onSeek={set}
+          selection={chosen}
+          onSelect={choose}
+        />
+      );
     },
+  ),
+  e(
+    "SpanTrack",
+    "Speech and subtitles",
+    80,
+    "Where something happens along a sound: speech, silence, noise.",
+    ["It is only to be looked at: what can be done with each one is in a table."],
+    '<SpanTrack label="Fala" spans={speech} from={0} to={60000} tone="positive" />',
+    () => (
+      <Stack w={460}>
+        <U.SpanTrack
+          label="Fala"
+          spans={[
+            [8000, 18000],
+            [21000, 36000],
+          ]}
+          from={0}
+          to={60000}
+          tone="positive"
+        />
+        <U.SpanTrack label="Silêncio" spans={[[18000, 21000]]} from={0} to={60000} />
+        <U.SpanTrack
+          label="Ruído"
+          spans={[
+            [12000, 14000],
+            [28000, 33000],
+          ]}
+          from={0}
+          to={60000}
+          tone="warning"
+        />
+      </Stack>
+    ),
   ),
   e(
     "CueTrack",
@@ -1141,6 +1204,77 @@ export const examples: Example[] = [
       <p className="text-transcript">
         The minister, <U.TextChange before="Elena Barga" after="Elena Varga" />, never answered.
       </p>
+    ),
+  ),
+  e(
+    "RecordingBar",
+    "Speech and subtitles",
+    90,
+    "While something is recorded this is always in sight.",
+    [
+      "The colour is the one of the brand, and nothing else in the app has it.",
+      "Paused is a square, and says so in words.",
+    ],
+    '<RecordingBar label="Gravando" time={1661000} title="Reunião com a prefeitura" hint="Salvo no disco" />',
+    () => (
+      <Stack>
+        <U.RecordingBar label="Gravando" time={1_661_000} title="Reunião com a prefeitura" hint="Salvo no disco" />
+        <U.RecordingBar label="Pausada" time={1_661_000} title="Reunião com a prefeitura" paused />
+      </Stack>
+    ),
+  ),
+  e(
+    "RecordingBadge",
+    "Speech and subtitles",
+    70,
+    "The same, small, for the top of every other screen.",
+    ["A click goes back to the recording."],
+    '<RecordingBadge label="Gravando" time={1661000} href="#/live" />',
+    () => <U.RecordingBadge label="Gravando" time={1_661_000} href="#" />,
+  ),
+  e(
+    "LiveRow",
+    "Speech and subtitles",
+    200,
+    "A sentence of a live text, with its translation below.",
+    ["What is still being said is softer, because it can change."],
+    '<LiveRow time={1618000} speaker="Marina" text="The archive opens at nine." translation="O arquivo abre às nove." />',
+    () => (
+      <Stack>
+        <U.LiveRow
+          time={1_618_000}
+          speaker="Marina"
+          text="The archive opens at nine tomorrow."
+          translation="O arquivo abre às nove amanhã."
+        />
+        <U.LiveRow time={1_657_000} speaker="Falante 2" tone={2} text="That is exactly what we want to" pending />
+      </Stack>
+    ),
+  ),
+  e(
+    "FloatingCaption",
+    "Speech and subtitles",
+    260,
+    "Captions over any other app.",
+    [
+      "It has the same colours in both themes, because it is over anything.",
+      "It always says that a recording is happening.",
+    ],
+    '<FloatingCaption label="Gravando" time={1661000} controls={buttons} above={original} text={translation} size="medium" />',
+    () => (
+      <U.FloatingCaption
+        label="Gravando"
+        time={1_661_000}
+        size="small"
+        controls={
+          <>
+            <button type="button">A−</button>
+            <button type="button">A+</button>
+          </>
+        }
+        above="Some of the boxes were damaged by the flood."
+        text="Algumas caixas foram danificadas pela enchente."
+      />
     ),
   ),
   e(

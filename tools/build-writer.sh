@@ -28,7 +28,7 @@ esac
 
 mkdir -p "$out" "$work"
 archive="$work/llama-$version.tar.gz"
-[ -f "$archive" ] || curl -fsSL --retry 5 -o "$archive" "https://github.com/ggml-org/llama.cpp/archive/refs/tags/v$version.tar.gz"
+[ -f "$archive" ] || curl -fsSL --connect-timeout 30 --speed-limit 1000 --speed-time 60 --retry 5 -o "$archive" "https://github.com/ggml-org/llama.cpp/archive/refs/tags/v$version.tar.gz"
 if command -v sha256sum >/dev/null; then found="$(sha256sum "$archive" | cut -d' ' -f1)"; else found="$(shasum -a 256 "$archive" | cut -d' ' -f1)"; fi
 if [ "$found" != "$sha256" ]; then
   echo "The source of llama.cpp is not the expected one: $found" >&2
@@ -41,7 +41,7 @@ rm -rf "$build"
 mkdir -p "$build/source"
 tar -xzf "$archive" -C "$build/source" --strip-components=1
 cmake -S "$root/writer" -B "$build/out" "-DLLAMA_SOURCE=$build/source" "${options[@]}" >"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
-cmake --build "$build/out" --config Release --target cuebrook-writer --parallel >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
+cmake --build "$build/out" --config Release --target cuebrook-writer --parallel "${CUEBROOK_BUILD_JOBS:-4}" >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cp "$(find "$build/out" -name "cuebrook-writer$exe" -type f | head -1)" "$out/$name-$target$exe"
 cp "$build/source/LICENSE" "$out/LLAMA-LICENCE.txt"
 rm -rf "$build"

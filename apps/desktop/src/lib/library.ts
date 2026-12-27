@@ -136,7 +136,7 @@ export interface Model {
   arriving: number | null;
   problem: Problem | null;
   fits: boolean;
-  kind: "speech" | "translation" | "language";
+  kind: "speech" | "translation" | "language" | "voices" | "sound" | "speaking";
   family: string;
 }
 export interface ModelsView {
@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear" | "render";
+  kind: "transcribe" | "translate" | "rehear" | "render" | "voices" | "sound" | "dub";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -258,6 +258,7 @@ export interface Segment {
   favorite: boolean;
   note: string;
   origin: "machine" | "person" | "imported";
+  /** Only when it is not the one of the whole text. */ language?: string | null;
 }
 export interface Layer {
   id: string;
@@ -340,12 +341,183 @@ export interface OpenedSubtitles {
   skipped: number;
   language: string | null;
 }
-export type Role = "interviewer" | "interviewee" | "host" | "narrator" | "guest";
+export type Role = "interviewer" | "interviewee" | "host" | "narrator" | "guest" | "participant";
 export interface Speaker {
   id: string;
   name: string;
   role: Role;
   /** From one, in the colours of the kit. */ tone: number;
+}
+/** How to look for the people of a recording. */
+export interface VoicesAsk {
+  /** Null counts them. */ people: number | null;
+  /** What to call someone without a name. A number comes after it. */ name: string;
+  roles: boolean;
+  /** Keeps the voices, to know them in the other files of the project. */ remember: boolean;
+}
+export interface VoicesView {
+  /** Who speaks when, as it was heard. */ turns: { from: number; to: number; speaker: string }[];
+  together: { from: number; to: number; first: string; second: string; interruption: boolean }[];
+  changes: number;
+  /** Voices of this project that are kept. */ remembered: number;
+  /** The model that tells voices apart is here. */ ready: boolean;
+}
+/** What is done to a sound. What is null is off. */
+export interface Treatment {
+  /** From 1 to 100. */ noise: number | null;
+  reverb: boolean;
+  /** In decibels. Null is silence. */ stems: { voice: number | null; rest: number | null } | null;
+  silence: { over: number; rest: number } | null;
+  /** In LUFS. */ loudness: number | null;
+  gain: number | null;
+  equalizer: number[] | null;
+  speed: number | null;
+  /** In half tones. */ pitch: number | null;
+  channels: "keep" | "mono" | "stereo";
+  /** Stretches of the original that a person took out. */ cuts: [number, number][];
+}
+export interface SoundChoice {
+  treatment: Treatment;
+  /** The text is made from the treated sound. */ beforeText: boolean;
+}
+export interface SoundLevel {
+  peak: number;
+  loudness: number | null;
+}
+/** Where each moment of a treated sound is in the original. */
+export interface TimeMap {
+  pieces: { from: number; to: number; at: number }[];
+  /** In thousandths. */ speed: number;
+}
+export interface SoundView {
+  choice: SoundChoice;
+  heard: {
+    level: SoundLevel;
+    silences: [number, number][];
+    speech: [number, number][];
+    noises: { kind: string; places: [number, number][]; hertz?: number }[];
+  } | null;
+  treated: { treatment: Treatment; map: TimeMap; level: SoundLevel } | null;
+  treatedLength: number | null;
+  channels: number;
+  saved: { id: string; name: string; treatment: Treatment }[];
+  /** The model that separates a voice is here. */ separates: boolean;
+}
+/** Which sound of a file. The treated one has a time of its own, and a dubbing has the one of the original. */
+export type SoundCopy = { of: "original" } | { of: "treated" } | { of: "dub"; layer: string };
+export type DubState = "original" | "waiting" | "fits" | "faster" | "long" | "over";
+export interface DubChoice {
+  /** By speaker, and the empty name is who has none. Null keeps the original voice. */ voices: Record<
+    string,
+    string | null
+  >;
+  /** In decibels. */ original: number;
+  rest: number;
+  /** The music goes down while someone speaks. */ duck: boolean;
+  /** Voice and music apart. */ separate: boolean;
+  /** How much faster a line can be without asking, in percent. */ faster: number;
+  /** Texts only for the dubbing. */ texts: Record<string, string>;
+  accepted: Record<string, "faster" | "over">;
+}
+export interface DubLine {
+  segment: string;
+  from: number;
+  to: number;
+  /** Until where it can go: the pause after it is its own. */ room: number;
+  speaker: string | null;
+  text: string;
+  ownText: boolean;
+  voice: string | null;
+  state: DubState;
+  /** How long the voice takes by itself. */ natural: number | null;
+  length: number | null;
+  /** In thousandths. */ speed: number | null;
+  /** Numbers that the voice can say wrong. */ doubtful: boolean;
+}
+export interface DubView {
+  choice: DubChoice;
+  lines: DubLine[];
+  /** The voice of each speaker, with the ones that were given by turn. */ voices: Record<string, string | null>;
+  ready: string[];
+  /** The voice speaks this language. */ speaks: boolean;
+  installed: boolean;
+  separates: boolean;
+  /** The mixed sound is there, and it is of what is here now. */ mixed: boolean;
+}
+export type SoundFile = "flac" | "wav" | "mp3";
+export type SoundFrom = "microphone" | "computer";
+export interface SoundDevice {
+  id: string;
+  name: string;
+  from: SoundFrom;
+  /** The one that the system uses. */ default: boolean;
+}
+export interface Wanted {
+  /** Empty is the one that the system uses. */ id: string;
+  from: SoundFrom;
+  /** In decibels. */ gain: number;
+}
+export interface LiveChoice {
+  model: string;
+  language: string | null;
+  prompt: string;
+  /** In milliseconds. */ interval: number;
+  to: string | null;
+  translator: string | null;
+  people: boolean;
+}
+export interface RecordAsk {
+  title: string;
+  project: string;
+  sources: Wanted[];
+  stereo: boolean;
+  /** 24 bits, and not 16. */ fine: boolean;
+  /** Pauses after this much silence, in milliseconds. */ pauseAfter: number | null;
+  live: LiveChoice | null;
+  /** What to transcribe with when it ends. */ after: TranscribeOptions | null;
+  /** Reduces the noise in a copy before that. */ clean: boolean;
+  names: { all: string; microphone: string; computer: string; person: string };
+}
+export interface Mark {
+  at: number;
+  note: string;
+}
+export interface LiveLine {
+  from: number;
+  to: number;
+  text: string;
+  /** By number, in the order in which they spoke. */ who: number | null;
+  translation: string | null;
+}
+export interface RecordingView {
+  title: string;
+  project: string;
+  sources: SoundFrom[];
+  live: LiveChoice | null;
+  beat: {
+    /** How long it is, without the pauses. */ at: number;
+    paused: boolean;
+    /** It paused by itself, and goes on when someone speaks. */ waiting: boolean;
+    /** The highest of each channel of each source, in decibels. */ levels: number[][];
+    /** The sources that left. */ lost: number[];
+    /** It could not write any more. */ failed: boolean;
+  };
+  marks: Mark[];
+  /** The ones after the number that was asked. */ lines: LiveLine[];
+  count: number;
+  /** What is being said now. */ now: LiveLine | null;
+  language: string | null;
+  /** How late the text is, in milliseconds. */ behind: number;
+  textProblem: Problem | null;
+}
+/** A recording that a fall left behind. */
+export interface LeftRecording {
+  id: string;
+  title: string;
+  started: number;
+  length: number;
+  lines: number;
+  project: string | null;
 }
 export interface Query {
   text: string;
@@ -388,6 +560,32 @@ export interface Difference {
   before: string | null;
   after: string | null;
 }
+/** One of the transcripts that are compared. */
+export interface ResultView {
+  layer: string;
+  service: string | null;
+  model: string;
+  language: string;
+  chosen: boolean;
+  /** How long the work took. */ took: number | null;
+  /** The mean of its words, from 0 to 1. */ sure: number | null;
+  /** Places where it says something else than most. */ alone: number;
+  /** Names of the glossary that are in it. */ names: number;
+}
+/** A place where the transcripts do not say the same. */
+export interface Dispute {
+  from: number;
+  to: number;
+  before: string;
+  /** What each one says. Empty is nothing. */ said: string[];
+  /** The first one that says what most say. */ most: number | null;
+  matter: "name" | "number" | "other";
+}
+export interface Comparison {
+  results: ResultView[];
+  disputes: Dispute[];
+  names: number;
+}
 export type FileFormat = SubtitleFormat | "docx" | "pdf" | "xlsx";
 export type VideoCodec = "h264" | "hevc" | "av1";
 export type Container = "mp4" | "mkv" | "mp3" | "wav";
@@ -404,6 +602,7 @@ export interface VideoView {
   encoders: { codec: VideoCodec; name: string; hardware: boolean }[];
   folder: string | null;
   free: number | null;
+  /** The translations with a dubbing ready. */ dubs: string[];
   /** Files of sound that the person added. */ extras: { name: string; duration: number | null }[];
 }
 export interface RenderAsk {
@@ -418,7 +617,7 @@ export interface RenderAsk {
   quality: "low" | "medium" | "high";
   bitRate: number | null;
   hardware: boolean;
-  sound: { stream?: number; extra?: number; language: string; title: string }[];
+  sound: { stream?: number; extra?: number; dub?: string; language: string; title: string }[];
   name: string;
 }
 /** Milliseconds of work for each second of video, and bits in a second of the file. */
@@ -563,6 +762,8 @@ export interface TranscribeOptions {
   prompt: string;
   beam: number;
   /** Makes the subtitles too, in this look. */ captions?: Style | null;
+  /** Finds who speaks too. */ voices?: VoicesAsk | null;
+  /** The file has more than one language: these, or any when there are none. */ many?: string[] | null;
 }
 export interface ProjectEdit {
   name: string;
@@ -579,13 +780,16 @@ export type LibraryEvent =
   | { kind: "library" }
   | { kind: "import" }
   | { kind: "preparing"; media: string; done: number }
+  | { kind: "recording" }
+  | { kind: "said" }
+  | { kind: "closing" }
   | { kind: "models" }
   | { kind: "arriving"; model: string; bytes: number }
   | { kind: "tasks" }
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
   | { kind: "text"; layer: string }
-  | { kind: "sound"; media: string; at: number; playing: boolean }
+  | { kind: "sound"; media: string; copy: SoundCopy; at: number; playing: boolean }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -695,13 +899,69 @@ export interface Library {
   keepSubtitles(project: string, media: string | null, language: string): Promise<{ media: string; layer: string }>;
   convertSubtitles(format: SubtitleFormat, title: string): Promise<boolean>;
   /** Plays from a moment until another one or the end. Where it is comes by the events of kind "sound". */
-  playSound(media: string, from: number, until: number | null, speed: number): Promise<void>;
+  playSound(media: string, from: number, until: number | null, speed: number, copy: SoundCopy): Promise<void>;
   pauseSound(): Promise<void>;
   readSpeakers(media: string): Promise<Speaker[]>;
   newSpeaker(media: string, name: string): Promise<string>;
   saveSpeaker(media: string, speaker: Speaker): Promise<void>;
   /** What one said becomes of the other, and the first one leaves. */
   mergeSpeakers(media: string, from: string, into: string): Promise<void>;
+  /** The choices go to the first one. */ compareTranscripts(media: string, layers: string[]): Promise<Comparison>;
+  /** Each choice is the number of the place and the one of the result. Says how many passages changed. */
+  settleTranscripts(media: string, layers: string[], choices: [number, number][]): Promise<number>;
+  readVoices(media: string): Promise<VoicesView>;
+  readDevices(): Promise<SoundDevice[]>;
+  /** Listens without keeping anything. With none, it stops. */ trySources(sources: Wanted[]): Promise<void>;
+  readLevels(): Promise<number[][]>;
+  startRecording(ask: RecordAsk): Promise<void>;
+  /** `after` is how many lines who asks already has. */ readRecording(after: number): Promise<RecordingView | null>;
+  pauseRecording(paused: boolean): Promise<void>;
+  setRecordingGain(source: number, gain: number): Promise<void>;
+  markRecording(at: number | null, note: string): Promise<void>;
+  /** Gives back the file that it became. */ finishRecording(): Promise<string>;
+  dropRecording(): Promise<void>;
+  /** Takes a recording out of its project, with the file that the app made. */ eraseRecording(
+    media: string,
+  ): Promise<void>;
+  readLeftRecordings(): Promise<LeftRecording[]>;
+  recoverRecording(id: string, project: string): Promise<string>;
+  forgetRecording(id: string): Promise<void>;
+  openCaptions(title: string): Promise<void>;
+  closeCaptions(): Promise<void>;
+  dragCaptions(): Promise<void>;
+  nudgeCaptions(x: number, y: number): Promise<void>;
+  fitCaptions(height: number): Promise<void>;
+  showMain(): Promise<void>;
+  readDub(media: string, layer: string): Promise<DubView>;
+  setDub(layer: string, choice: DubChoice): Promise<void>;
+  /** Says the lines that are missing, or these again, and mixes everything. */ makeDub(
+    layer: string,
+    only: string[],
+  ): Promise<string>;
+  /** Null when no place was chosen. */ saveDub(
+    layer: string,
+    kind: SoundFile,
+    name: string,
+    title: string,
+  ): Promise<string | null>;
+  readSound(media: string): Promise<SoundView>;
+  setSound(media: string, choice: SoundChoice): Promise<void>;
+  listenToSound(media: string): Promise<string>;
+  treatSound(media: string): Promise<string>;
+  dropTreated(media: string): Promise<void>;
+  /** Writes stretches of the original. Says how many files are on their way, and none when no place was chosen. */
+  saveSound(
+    media: string,
+    treatment: Treatment,
+    parts: [number, number][],
+    kind: SoundFile,
+    title: string,
+  ): Promise<number>;
+  saveTreatment(name: string, treatment: Treatment): Promise<void>;
+  removeTreatment(id: string): Promise<void>;
+  readTreatedWaveform(id: string, from: number, to: number, width: number): Promise<[number, number][]>;
+  findSpeakers(layer: string, ask: VoicesAsk): Promise<string>;
+  forgetVoices(project: string): Promise<void>;
   findText(where: Where, query: Query): Promise<Match[]>;
   findFiles(text: string): Promise<NamedFile[]>;
   /** Says how many passages changed. */
@@ -874,13 +1134,53 @@ const core: Omit<Library, "listen"> = {
   openedSubtitles: () => invoke("opened_subtitles"),
   keepSubtitles: (project, media, language) => invoke("keep_subtitles", { project, media, language }),
   convertSubtitles: (format, title) => invoke("convert_subtitles", { format, title }),
-  playSound: (media, from, until, speed) =>
-    invoke("play_sound", { media, from: Math.round(from), until: until === null ? null : Math.round(until), speed }),
+  playSound: (media, from, until, speed, copy) =>
+    invoke("play_sound", {
+      play: { media, copy, from: Math.round(from), until: until === null ? null : Math.round(until), speed },
+    }),
   pauseSound: () => invoke("pause_sound"),
   readSpeakers: (media) => invoke("read_speakers", { media }),
   newSpeaker: (media, name) => invoke("new_speaker", { media, name }),
   saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
   mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
+  compareTranscripts: (media, layers) => invoke("compare_transcripts", { media, layers }),
+  settleTranscripts: (media, layers, choices) => invoke("settle_transcripts", { media, layers, choices }),
+  readVoices: (media) => invoke("read_voices", { media }),
+  readDevices: () => invoke("read_devices"),
+  trySources: (sources) => invoke("try_sources", { sources }),
+  readLevels: () => invoke("read_levels"),
+  startRecording: (ask) => invoke("start_recording", { ask }),
+  readRecording: (after) => invoke("read_recording", { after }),
+  pauseRecording: (paused) => invoke("pause_recording", { paused }),
+  setRecordingGain: (source, gain) => invoke("set_recording_gain", { source, gain }),
+  markRecording: (at, note) => invoke("mark_recording", { at, note }),
+  finishRecording: () => invoke("finish_recording"),
+  dropRecording: () => invoke("drop_recording"),
+  eraseRecording: (media) => invoke("erase_recording", { media }),
+  readLeftRecordings: () => invoke("read_left_recordings"),
+  recoverRecording: (id, project) => invoke("recover_recording", { id, project }),
+  forgetRecording: (id) => invoke("forget_recording", { id }),
+  openCaptions: (title) => invoke("open_captions", { title }),
+  closeCaptions: () => invoke("close_captions"),
+  dragCaptions: () => invoke("drag_captions"),
+  nudgeCaptions: (x, y) => invoke("nudge_captions", { x, y }),
+  fitCaptions: (height) => invoke("fit_captions", { height }),
+  showMain: () => invoke("show_main"),
+  readDub: (media, layer) => invoke("read_dub", { media, layer }),
+  setDub: (layer, choice) => invoke("set_dub", { layer, choice }),
+  makeDub: (layer, only) => invoke("make_dub", { layer, only }),
+  saveDub: (layer, kind, name, title) => invoke("save_dub", { layer, kind, name, title }),
+  readSound: (media) => invoke("read_sound", { media }),
+  setSound: (media, choice) => invoke("set_sound", { media, choice }),
+  listenToSound: (media) => invoke("listen_to_sound", { media }),
+  treatSound: (media) => invoke("treat_sound", { media }),
+  dropTreated: (media) => invoke("drop_treated", { media }),
+  saveSound: (media, treatment, parts, kind, title) => invoke("save_sound", { media, treatment, parts, kind, title }),
+  saveTreatment: (name, treatment) => invoke("save_treatment", { name, treatment }),
+  removeTreatment: (id) => invoke("remove_treatment", { id }),
+  readTreatedWaveform: (id, from, to, width) => invoke("read_treated_waveform", { id, from, to, width }),
+  findSpeakers: (layer, ask) => invoke("find_speakers", { layer, ask }),
+  forgetVoices: (project) => invoke("forget_voices", { project }),
   findText: (where, query) => invoke("find_text", { place: where, query }),
   findFiles: (text) => invoke("find_files", { text }),
   replaceText: (query, text, segments) => invoke("replace_text", { query, with: text, segments }),
@@ -939,7 +1239,7 @@ export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]>
   const tell = (event: LibraryEvent) => [...ears].forEach((hear) => hear(event));
   await Promise.all([
     subscribe<LibraryEvent>("cuebrook", (event) => tell(event.payload)),
-    subscribe<{ media: string; at: number; playing: boolean }>("cuebrook-sound", (event) =>
+    subscribe<{ media: string; copy: SoundCopy; at: number; playing: boolean }>("cuebrook-sound", (event) =>
       tell({ kind: "sound", ...event.payload }),
     ),
     subscribe<boolean>("cuebrook-drag", (event) => tell({ kind: "over", over: event.payload })),

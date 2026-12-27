@@ -5,6 +5,7 @@
 
 mod acceleration;
 mod captions;
+mod dub;
 mod editor;
 mod export;
 mod film;
@@ -17,7 +18,10 @@ mod problem;
 mod project;
 mod providers;
 mod queue;
+mod recordings;
 mod share;
+mod sound;
+mod speakers;
 mod subtitles;
 mod text;
 mod transcript;
@@ -37,9 +41,12 @@ use serde::Serialize;
 
 pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proof, Trial};
 pub use captions::{CaptionState, CaptionView, Solution, StyleView, WarningView};
+pub use cuebrook_audio::{Device, From as SoundFrom, Wanted, devices, pretend_with};
+pub use cuebrook_media::SoundFile;
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
+pub use dub::{Accepted, DubChoice, DubLine, DubState, DubView};
 pub use editor::{Difference, Match, Named, Place};
 pub use export::{Batch, Export, FileFormat};
 pub use hardware::{Hardware, hardware};
@@ -51,10 +58,13 @@ pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
 pub use queue::{Amount, Chosen, Engines, Options};
+pub use recordings::{LeftView, LiveChoice, LiveEar, LiveLine, Mark, Names, RecordAsk, RecordingView};
 pub use share::{Arrived, BackupPlan, BackupView, Contents, Sizes};
+pub use sound::{SoundChoice, SoundView};
+pub use speakers::{Ears, VoicesAsk, VoicesView};
 pub use subtitles::{Kept, OpenedView};
 pub use text::Change;
-pub use transcript::{Doubt, Heard, TaskView, Transcript};
+pub use transcript::{Comparison, Doubt, Heard, ResultView, TaskView, Transcript};
 pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
 pub use video::{ExtraView, How, Quality, RenderAsk, Said, Sample, SoundAsk, VideoView};
 
@@ -88,6 +98,10 @@ pub enum Event {
     Text {
         layer: LayerId,
     },
+    /// A recording started, moved, ended or was found.
+    Recording,
+    /// Something new was said in the recording.
+    Said,
     /// A passage was saved.
     Passage {
         task: TaskId,
@@ -112,6 +126,9 @@ pub struct Library {
     samples: Mutex<Option<(String, cuebrook_draw::Drawer)>>,
     /// Goes up each time something that the preview shows can have changed.
     moves: Arc<std::sync::atomic::AtomicU64>,
+    /// Before the queue, that gives it its engines.
+    recording: Mutex<Option<recordings::Recording>>,
+    tried: Mutex<recordings::Tried>,
     worker: worker::Worker,
     /// Before the store and the lock, so it stops while both are still there.
     queue: Option<queue::Queue>,
@@ -164,6 +181,8 @@ impl Library {
             stage: Mutex::default(),
             samples: Mutex::default(),
             moves,
+            recording: Mutex::default(),
+            tried: Mutex::default(),
             worker,
             queue: None,
             journal,

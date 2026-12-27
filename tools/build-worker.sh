@@ -28,7 +28,7 @@ esac
 
 mkdir -p "$out" "$work"
 archive="$work/whisper-$version.tar.gz"
-[ -f "$archive" ] || curl -fsSL --retry 5 -o "$archive" "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v$version.tar.gz"
+[ -f "$archive" ] || curl -fsSL --connect-timeout 30 --speed-limit 1000 --speed-time 60 --retry 5 -o "$archive" "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v$version.tar.gz"
 if command -v sha256sum >/dev/null; then found="$(sha256sum "$archive" | cut -d' ' -f1)"; else found="$(shasum -a 256 "$archive" | cut -d' ' -f1)"; fi
 if [ "$found" != "$sha256" ]; then
   echo "The source of whisper.cpp is not the expected one: $found" >&2
@@ -41,11 +41,11 @@ rm -rf "$build"
 mkdir -p "$build/source"
 tar -xzf "$archive" -C "$build/source" --strip-components=1
 cmake -S "$root/worker" -B "$build/out" "-DWHISPER_SOURCE=$build/source" "${options[@]}" >"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
-cmake --build "$build/out" --config Release --target cuebrook-worker --parallel >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
+cmake --build "$build/out" --config Release --target cuebrook-worker --parallel "${CUEBROOK_BUILD_JOBS:-4}" >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cp "$(find "$build/out" -name "cuebrook-worker$exe" -type f | head -1)" "$out/$name-$target$exe"
 # The detector of speech (Silero, MIT). It is small and every task uses it, so it ships with the app.
 voice="$work/ggml-silero-v6.2.0.bin"
-[ -f "$voice" ] || curl -fsSL --retry 5 -o "$voice" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+[ -f "$voice" ] || curl -fsSL --connect-timeout 30 --speed-limit 1000 --speed-time 60 --retry 5 -o "$voice" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
 if command -v sha256sum >/dev/null; then found="$(sha256sum "$voice" | cut -d' ' -f1)"; else found="$(shasum -a 256 "$voice" | cut -d' ' -f1)"; fi
 if [ "$found" != 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987 ]; then
   echo "The detector of speech is not the expected one: $found" >&2

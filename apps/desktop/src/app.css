@@ -154,6 +154,44 @@ body {
 .with-side > .stack {
   gap: var(--space-4);
 }
+.level {
+  margin: 0;
+  text-align: end;
+}
+.stack-tight {
+  display: grid;
+  gap: var(--space-2);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+}
+.recording-now {
+  color: var(--accent);
+}
+.source {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.source .cb-meter {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.live-text {
+  height: calc(100vh - 340px);
+  min-height: 320px;
+  overflow-y: auto;
+}
+.treatments > div {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
 .thirds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
@@ -917,6 +955,7 @@ body {
 }
 .sample {
   display: grid;
+  grid-template: auto auto / minmax(0, 1fr);
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--line-control);
@@ -933,6 +972,7 @@ body {
   position: absolute;
 }
 .sample strong {
+  overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-3);
 }
 .sample[aria-pressed="true"] {

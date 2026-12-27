@@ -41,6 +41,9 @@ pub struct Segment {
     pub favorite: bool,
     #[serde(default)]
     pub note: String,
+    /// Only when it is not the one of the whole text.
+    #[serde(default)]
+    pub language: Option<String>,
     pub origin: Origin,
 }
 
@@ -59,6 +62,7 @@ impl Segment {
             locked: false,
             favorite: false,
             note: String::new(),
+            language: None,
             origin,
         }
     }
@@ -73,6 +77,7 @@ pub enum Role {
     Host,
     Narrator,
     Guest,
+    Participant,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

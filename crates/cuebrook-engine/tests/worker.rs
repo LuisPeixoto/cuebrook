@@ -31,6 +31,7 @@ fn request() -> Request {
         audio: here("tests/fixtures/address.raw"),
         voice: Some(here("../../apps/desktop/src-tauri/binaries/voice.bin")),
         language: None,
+        many: None,
         prompt: String::new(),
         threads: 4,
         beam: 5,

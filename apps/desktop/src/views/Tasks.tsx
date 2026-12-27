@@ -62,11 +62,17 @@ export function useModelNames() {
 export const taskHref = (task: Task) =>
   task.kind === "render"
     ? hrefOf({ page: "media", media: task.media, step: "video" })
-    : task.kind === "rehear"
-      ? hrefOf({ page: "media", media: task.media, step: "transcript" })
-      : task.kind === "translate" && task.layer
-        ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
-        : hrefOf({ page: "task", task: task.id });
+    : task.kind === "dub"
+      ? hrefOf({ page: "media", media: task.media, step: "dubbing" })
+      : task.kind === "sound"
+        ? hrefOf({ page: "media", media: task.media, step: "audio" })
+        : task.kind === "voices"
+          ? hrefOf({ page: "media", media: task.media, step: "speakers" })
+          : task.kind === "rehear"
+            ? hrefOf({ page: "media", media: task.media, step: "transcript" })
+            : task.kind === "translate" && task.layer
+              ? hrefOf({ page: "media", media: task.media, step: "translation" }, { layer: task.layer })
+              : hrefOf({ page: "task", task: task.id });
 
 /** What a task does, in words. A transcription is what most of them are, and says nothing more. */
 export function useTaskKind() {
@@ -76,6 +82,9 @@ export function useTaskKind() {
     const language = task.language ? words.language(task.language) : "";
     if (task.kind === "translate") return fill(text.task.translationTo, { language });
     if (task.kind === "render") return language ? fill(text.task.renderIn, { language }) : text.task.render;
+    if (task.kind === "voices") return text.task.voices;
+    if (task.kind === "sound") return text.task.sound;
+    if (task.kind === "dub") return text.task.dub;
     return task.kind === "rehear" ? text.task.rehear : "";
   };
 }
@@ -96,7 +105,13 @@ export function Tasks() {
         ? text.task.translating
         : task.kind === "render"
           ? text.task.rendering
-          : text.task.states.running;
+          : task.kind === "dub"
+            ? text.task.dubbing
+            : task.kind === "sound"
+              ? text.task.treating
+              : task.kind === "voices"
+                ? text.task.listening
+                : text.task.states.running;
   if (!value) return <Reading problem={problem} />;
 
   const shown = value.filter((task) => !task.hidden);

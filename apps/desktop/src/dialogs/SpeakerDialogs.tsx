@@ -164,3 +164,27 @@ export function SplitSpeaker(props: {
     </Dialog>
   );
 }
+
+/** Erases what tells the voices of a project apart. */
+export function ForgetVoices({ project, onClose }: { project: string; onClose: () => void }) {
+  const text = useText();
+  const t = text.speakers;
+  const { library, run } = useDesk();
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t.forgetTitle}
+      actions={
+        <>
+          <Button onClick={onClose}>{text.common.cancel}</Button>
+          <Button variant="danger" onClick={() => void run(() => library.forgetVoices(project)).then(onClose)}>
+            {t.forget}
+          </Button>
+        </>
+      }
+    >
+      <p>{t.forgetBody}</p>
+    </Dialog>
+  );
+}

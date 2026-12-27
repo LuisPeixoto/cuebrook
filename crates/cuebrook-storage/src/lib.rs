@@ -7,6 +7,7 @@ mod pack;
 mod schema;
 mod tasks;
 mod text;
+mod voices;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,6 +20,7 @@ pub use media::{MediaEntry, NewMedia, StoredTrack};
 pub use pack::Pack;
 pub use tasks::{NewTask, Task, TaskKind};
 pub use text::{Edit, Found, NewLayer};
+pub use voices::Known;
 
 pub struct Store {
     connection: Connection,

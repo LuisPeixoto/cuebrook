@@ -1,4 +1,15 @@
-import { AppShell, Button, IconButton, Loading, Notice, SearchButton, Select, StepTabs, useUiText } from "@cuebrook/ui";
+import {
+  AppShell,
+  Button,
+  IconButton,
+  Loading,
+  Notice,
+  SearchButton,
+  Select,
+  StepTabs,
+  useUiText,
+  RecordingBadge,
+} from "@cuebrook/ui";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { backend } from "./lib/backend.ts";
 import { Foot, SettingsProvider, useKeyNames, useKeys } from "./lib/desk-settings.tsx";
@@ -24,6 +35,14 @@ import { CaptionStyle } from "./views/media/CaptionStyle.tsx";
 import { Changes } from "./views/media/Changes.tsx";
 import { Export } from "./views/media/Export.tsx";
 import { Find } from "./views/media/Find.tsx";
+import { useRecording } from "./lib/recording.ts";
+import { Floating } from "./views/Floating.tsx";
+import { Closing, Live } from "./views/Live.tsx";
+import { LiveEnd } from "./views/LiveEnd.tsx";
+import { Record } from "./views/Record.tsx";
+import { Audio } from "./views/media/Audio.tsx";
+import { Dubbing } from "./views/media/Dubbing.tsx";
+import { Results } from "./views/media/Results.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
 import { Video } from "./views/media/Video.tsx";
@@ -100,7 +119,9 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
     <TextProvider language={language} stretched={query.has("stretch")}>
       <SettingsProvider settings={settings} change={change}>
         <LibraryProvider library={props.library}>
-          {route.page === "welcome" ? (
+          {route.page === "floating" ? (
+            <Floating />
+          ) : route.page === "welcome" ? (
             <Welcome settings={settings} onChange={change} />
           ) : (
             <Frame route={route} settings={settings}>
@@ -140,6 +161,9 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
         <ModelDetails key={route.model} id={route.model} settings={settings} onChange={onChange} />
       )}
       {route.page === "providers" && <Providers />}
+      {route.page === "record" && <Record settings={settings} />}
+      {route.page === "live" && <Live settings={settings} />}
+      {route.page === "live-end" && <LiveEnd key={route.media} media={route.media} />}
       {route.page === "history" && <History />}
       {route.page === "glossaries" && <Glossaries key={route.query.toString()} query={route.query} />}
       {route.page === "subtitles" && <OpenSubtitles />}
@@ -154,6 +178,8 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "media" && route.step === "compare" && (
         <Compare key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "results" && <Results key={route.media} media={route.media} />}
+      {route.page === "media" && route.step === "audio" && <Audio key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "speakers" && <Speakers key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "find" && (
         <Find key={`${route.media} ${route.query.get("q")}`} media={route.media} query={route.query} />
@@ -172,6 +198,9 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
         <CaptionCheck key={route.media} media={route.media} query={route.query} />
       )}
       {route.page === "media" && route.step === "video" && <Video key={route.media} media={route.media} />}
+      {route.page === "media" && route.step === "dubbing" && (
+        <Dubbing key={route.media} media={route.media} query={route.query} />
+      )}
       {route.page === "library" && <LibraryPage query={route.query} />}
       {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -275,7 +304,9 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
   const sending = outside && (services?.find((one) => one.id === outside)?.name || text.providers.compatible);
   const fresh = useNotices(tasks, settings);
   const busy = tasks?.filter((task) => task.state === "running" || task.state === "waiting").length;
-  const working = !!tasks?.some((task) => task.state === "running") && settings.awake === "yes";
+  const recording = useRecording();
+  // A recording never lets the computer sleep, whatever was chosen for the tasks.
+  const working = !!recording || (!!tasks?.some((task) => task.state === "running") && settings.awake === "yes");
   const { library: core } = useDesk();
   useEffect(() => void core.keepAwake(working).catch(() => {}), [core, working]);
   const active = {
@@ -284,6 +315,9 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     model: "models",
     benchmark: "models",
     providers: "providers",
+    record: "home",
+    live: "live",
+    "live-end": "live",
     tasks: "tasks",
     task: "tasks",
     history: "history",
@@ -314,6 +348,10 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     model: () => text.nav.models,
     benchmark: () => `${text.nav.models} / ${text.sections.performance}`,
     providers: () => text.nav.providers,
+    record: () => text.record.title,
+    live: () => text.nav.live,
+    "live-end": () => (file ? `${text.nav.live} / ${file.name}` : text.nav.live),
+    floating: () => text.nav.live,
     history: () => text.nav.history,
     notices: () => text.notices.title,
     tasks: () => text.nav.tasks,
@@ -341,6 +379,7 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
       nav={[
         { id: "home", label: text.nav.home, icon: "home", href: hrefOf({ page: "home" }) },
         { id: "projects", label: text.nav.projects, icon: "folder", href: hrefOf({ page: "projects" }) },
+        { id: "live", label: text.nav.live, icon: "mic", href: hrefOf({ page: "live" }) },
         { id: "library", label: text.nav.library, icon: "book", href: hrefOf({ page: "library" }) },
         { id: "glossaries", label: text.nav.glossaries, icon: "tag", href: hrefOf({ page: "glossaries" }) },
         { id: "models", label: text.nav.models, icon: "cube", href: hrefOf({ page: "models" }) },
@@ -357,6 +396,14 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
       active={active ?? "projects"}
       tools={
         <>
+          {recording && !["live", "record"].includes(route.page) && (
+            <RecordingBadge
+              label={recording.beat.paused ? text.record.paused : text.record.recording}
+              time={recording.beat.at}
+              paused={recording.beat.paused}
+              href={hrefOf({ page: recording.live ? "live" : "record" })}
+            />
+          )}
           <SearchButton label={text.search.label} keys={keyNames("search")} onClick={() => setSearching(true)} />
           <IconButton
             icon="bell"
@@ -368,12 +415,16 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
       }
       external={sending || undefined}
       connected={Object.keys(live.models).length ? text.models.connected : undefined}
-      compact={project !== undefined || media !== undefined}
+      compact={project !== undefined || (media !== undefined && route.page !== "live-end")}
       location={where}
-      tabs={file && <Steps media={file} step={route.page === "media" ? route.step : "translation"} />}
+      tabs={
+        file &&
+        route.page !== "live-end" && <Steps media={file} step={route.page === "media" ? route.step : "translation"} />
+      }
       footer={<div ref={setFoot} />}
     >
       <Foot value={foot}>{children}</Foot>
+      <Closing />
       {searching && <SearchAll media={media} onClose={() => setSearching(false)} />}
       {over && route.page !== "import" && (
         <div className="over" aria-hidden="true">
@@ -393,9 +444,14 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
     <StepTabs
       label={text.steps.label}
       active={
-        { compare: "translation", find: "transcript", changes: "transcript", style: "captions", check: "captions" }[
-          step as string
-        ] ?? step
+        {
+          compare: "translation",
+          results: "transcript",
+          find: "transcript",
+          changes: "transcript",
+          style: "captions",
+          check: "captions",
+        }[step as string] ?? step
       }
       tabs={[
         {
@@ -403,12 +459,14 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
           label: text.steps.media,
           href: hrefOf({ page: "project", project: media.project }, { media: media.id }),
         },
+        ...(media.chosen ? [tab("audio")] : []),
         tab("transcript"),
         tab("speakers"),
         tab("translation"),
         tab("languages"),
         tab("captions"),
         ...(media.probe.video ? [tab("video")] : []),
+        ...(media.chosen ? [tab("dubbing")] : []),
         tab("export"),
       ]}
     >

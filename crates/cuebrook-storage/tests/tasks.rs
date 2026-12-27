@@ -36,7 +36,7 @@ fn library() -> (TempDir, Store, ProjectId, MediaId) {
 
 fn passage(from: u64, text: &str) -> Passage {
     let word = Word { text: text.into(), from, to: from + 900, confidence: 0.5 };
-    Passage { from, to: from + 1_000, text: text.into(), silence: 0.25, words: vec![word] }
+    Passage { from, to: from + 1_000, text: text.into(), silence: 0.25, words: vec![word], language: None }
 }
 
 #[test]
@@ -122,7 +122,10 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
     .unwrap();
     drop(old);
     let store = Store::open(dir.path()).unwrap();
-    assert_eq!((store.found_version(), store.version().unwrap()), (1, 4));
+    let new = tempfile::tempdir().unwrap();
+    let newest = Store::open(new.path()).unwrap().version().unwrap();
+    assert_eq!((store.found_version(), store.version().unwrap()), (1, newest));
+    assert!(newest > 1);
     assert_eq!(store.projects().unwrap()[0].project.name.as_str(), "Documentário do rio");
     assert!(store.tasks().unwrap().is_empty());
     assert_eq!(Store::backups(dir.path()).unwrap().len(), 1);
@@ -153,7 +156,7 @@ fn clearing_the_history_keeps_every_transcript_and_what_is_not_over() {
         store.move_task(id, &[TaskState::Running], state, Moment(3)).unwrap();
     }
     let layer = store.task(done).unwrap().layer.unwrap();
-    let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new() };
+    let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new(), language: None };
     store.save_passage(layer, &passage).unwrap();
     let waiting = add(&mut store);
     store.forget_finished().unwrap();
@@ -273,7 +276,10 @@ fn a_word_is_found_in_every_project_and_follows_each_change() {
     let task = store.add_task(media, "{}", 0, Moment(1)).unwrap();
     let layer = store.task(task).unwrap().layer.unwrap();
     let one = Segment::new(0, 900, "A comporta foi aberta duas vezes.", Origin::Machine);
-    let two = Segment::new(1_000, 1_900, "河流不会等城市做决定。", Origin::Machine);
+    let two = Segment {
+        language: Some("zh".into()),
+        ..Segment::new(1_000, 1_900, "河流不会等城市做决定。", Origin::Machine)
+    };
     store.add_segments(layer, &[one.clone(), two]).unwrap();
     let find = |store: &Store, text: &str| -> Vec<_> {
         store.search(text, None, 9).unwrap().into_iter().map(|found| found.segment.from).collect()
@@ -296,6 +302,9 @@ fn a_word_is_found_in_every_project_and_follows_each_change() {
     store.undo_text(layer, false).unwrap();
     assert_eq!(find(&store, "comporta"), [0]);
     assert_eq!(store.search("comporta", None, 9).unwrap()[0].media, media);
+    let whole = store.layers(media).unwrap()[0].language.clone();
+    let chinese = &store.search("城市", None, 9).unwrap()[0];
+    assert_eq!((&chinese.language, chinese.segment.language.as_deref()), (&whole, Some("zh")));
     store.move_to_bin(project, Moment(3)).unwrap();
     assert!(find(&store, "comporta").is_empty(), "what is in the bin is not searched");
     assert!(store.check().unwrap().is_empty());

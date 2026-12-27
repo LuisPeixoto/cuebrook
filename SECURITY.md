@@ -31,8 +31,16 @@ While the project is below 1.0, only the latest release receives security fixes.
 - **What an engine or a service answers is untrusted**: it is limited, parsed, and shown as text.
 - **Spending has a limit** for each service and month, checked before anything is sent.
 
+## Voices and recordings
+
+- **Nothing is recorded without a click**, a mark stays in sight while it happens, and the start asks if everyone knows.
+- **Recordings and live text** stay in the data folder and in the folder of the project. No sound goes to an outside service while it is recorded.
+- **Voice signatures** are off until a person turns them on for a project. They stay in the library of this computer, they are in no shared project, and one
+  button erases them. A backup of the whole library has them, as it has everything else.
+- **No voice is cloned.** Dubbing uses ready voices, and every file says in its metadata that a machine made the voice.
+- **A fake microphone** exists for the checks. It works only while the app checks itself, so a variable of the system cannot give a person's session another sound.
+
 ## What later phases must keep
 
 - **Speech is not an instruction.** Text inside a recording cannot give orders to a model that translates or reviews it (phases 4 and 9).
-- **Voices** of real people are cloned only with a recorded consent (phase 8).
 - **Plugins and the local API** have their own review before 1.0 (phase 10).

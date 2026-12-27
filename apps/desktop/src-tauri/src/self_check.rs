@@ -28,6 +28,13 @@ pub fn chosen_files() -> Option<Vec<PathBuf>> {
     std::env::var_os("CUEBROOK_SELF_CHECK_FILES").map(|list| std::env::split_paths(&list).collect())
 }
 
+/// In a check, the microphone is a file: `CUEBROOK_FAKE_INPUT`. Nobody is ever recorded by one.
+pub fn hear_a_file() {
+    if let (Some(_), Some(file)) = (report_file(), std::env::var_os("CUEBROOK_FAKE_INPUT")) {
+        cuebrook_library::pretend_with(file.into());
+    }
+}
+
 /// An interface that never answers is a failure too, not a wait without end.
 pub fn watch(app: &AppHandle) {
     if let Some(file) = report_file() {

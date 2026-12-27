@@ -7,11 +7,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState, Word};
+use cuebrook_core::{MediaId, Millis, Name, Passage, Preparation, TaskId, TaskState, Word};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
-    Acceleration, Amount, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers,
-    Vault,
+    Acceleration, Amount, Chosen, DubState, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem,
+    Providers, SoundFile, Vault,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, Task};
@@ -71,6 +71,8 @@ fn options() -> Options {
         prompt: String::new(),
         beam: 1,
         captions: None,
+        voices: None,
+        many: None,
     }
 }
 
@@ -132,7 +134,7 @@ impl Engine for Shared {
                 let (from, to) = (second * 1000, second * 1000 + 1000);
                 let text = format!(" {second}");
                 let words = vec![Word { text: text.clone(), from, to, confidence: 0.9 }];
-                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words }));
+                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words, language: None }));
                 let percent = (to - request.offset) * 100 / (total * 1000 - request.offset);
                 hear(Heard::Progress(u8::try_from(percent).unwrap()));
             }
@@ -427,6 +429,212 @@ fn a_stretch_is_heard_again_and_only_it_changes() {
     assert!(new.iter().all(|one| one.from >= 3_000 && one.to <= 5_000), "{new:?}");
     assert_eq!(library.undo_text(layer, false).unwrap().as_deref(), Some("rehear"));
     assert_eq!(library.store().segments(layer).unwrap(), said);
+}
+
+/// The engine that counts, with the real program of voices and the models that ship with the app.
+struct Hearing(Counting);
+
+impl Engines for Hearing {
+    fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
+        self.0.choose(options)
+    }
+
+    fn voices(&self) -> Result<cuebrook_voice::Voices, Problem> {
+        let shipped = |name: &str| here("apps/desktop/src-tauri/binaries").join(name);
+        Ok(cuebrook_voice::Voices {
+            program: program("cuebrook-voice"),
+            segments: shipped("voice-segments.onnx"),
+            clean: shipped("voice-clean.onnx"),
+            sounds: shipped("voice-sounds.onnx"),
+            labels: shipped("voice-sounds.csv"),
+        })
+    }
+}
+
+/// Eleven seconds of speech, four of a quiet room, and the speech again.
+fn talk_with_a_pause(dir: &Path) -> PathBuf {
+    let speech = fs::read(here("crates/cuebrook-engine/tests/fixtures/address.raw")).unwrap();
+    let room: Vec<u8> =
+        (0..64_000_i32).flat_map(|at| i16::try_from(at * 7_919 % 31 - 15).unwrap().to_le_bytes()).collect();
+    sound(dir, &[&speech[..], &room, &speech].concat())
+}
+
+fn hearing(home: &Path) -> Library {
+    open(home, Arc::new(Hearing(Counting(Arc::new(Counter::default())))), 1)
+}
+
+#[test]
+fn a_text_made_from_a_treated_sound_is_in_the_time_of_the_original() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let library = hearing(home.path());
+    let one = media(&library, &talk_with_a_pause(files.path()));
+    let how = |text| serde_json::from_str(text).unwrap();
+    assert!(matches!(library.treat_sound(one), Err(Problem::NothingToMake)));
+    library
+        .choose_sound(
+            one,
+            how(r#"{"treatment":{"silence":{"over":2500,"rest":300},"loudness":-16,"speed":1.25},"beforeText":true}"#),
+        )
+        .unwrap();
+    // The copy is made on the way, because the text asked for it.
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let layer = until(&library, task, TaskState::Done).layer.unwrap();
+    let view = library.sound_view(one, false).unwrap();
+    let treated = view.treated.unwrap();
+    assert!((treated.level.loudness.unwrap() + 16.0).abs() < 0.6, "{:?}", treated.level);
+    assert_eq!((treated.map.pieces.len(), treated.map.speed), (2, 1250), "{:?}", treated.map);
+    let (out, back) = (treated.map.pieces[0].to, treated.map.pieces[1].from);
+    assert!((10_500..11_800).contains(&out) && (14_300..15_400).contains(&back), "{:?}", treated.map);
+    let said = library.store().passages(layer).unwrap();
+    assert_eq!(said.len() as u64, view.treated_length.unwrap() / 1_000, "one for each second of what was heard");
+    assert!(said.windows(2).all(|pair| pair[0].to <= pair[1].from && pair[0].from < pair[0].to), "{said:?}");
+    // Each second of the treated sound is a second and a quarter of the original, and the last ones are after the pause.
+    assert_eq!((said[2].from, said[2].to), (2_500, 3_750));
+    let last = said.last().unwrap();
+    assert!(last.from > 22_000 && last.to <= 26_100 && last.words[0].to == last.to, "{last:?}");
+
+    // Without the choice, everything is as before.
+    library.choose_sound(one, how(r#"{"treatment":{"gain":3}}"#)).unwrap();
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let layer = until(&library, task, TaskState::Done).layer.unwrap();
+    assert_eq!(library.store().passages(layer).unwrap()[2].from, 2_000);
+}
+
+#[test]
+fn a_sound_is_listened_to_treated_and_taken_in_pieces() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let library = hearing(home.path());
+    let source = talk_with_a_pause(files.path());
+    let original = fs::read(&source).unwrap();
+    let one = media(&library, &source);
+    until(&library, library.listen_to(one).unwrap(), TaskState::Done);
+    let heard = library.sound_view(one, false).unwrap().heard.unwrap();
+    let pause = heard.silences.iter().max_by_key(|(from, to)| to - from).unwrap();
+    assert!((3_000..5_500).contains(&(pause.1 - pause.0)), "{:?}", heard.silences);
+    let spoken: u64 = heard.speech.iter().map(|(from, to)| to - from).sum();
+    assert!((12_000..23_000).contains(&spoken), "{:?}", heard.speech);
+    assert!(heard.level.loudness.unwrap() < -5.0 && heard.level.peak <= 0.0);
+
+    let treat = r#"{"treatment":{"noise":60,"channels":"stereo","equalizer":[0,0,0,2,2,0,0],"cuts":[[0,1000]]}}"#;
+    library.choose_sound(one, serde_json::from_str(treat).unwrap()).unwrap();
+    until(&library, library.treat_sound(one).unwrap(), TaskState::Done);
+    let view = library.sound_view(one, false).unwrap();
+    assert!(view.treated_length.unwrap().abs_diff(25_000) < 60, "{:?}", view.treated_length);
+    assert_eq!(library.treated_waveform(one, Millis(0), Millis(25_000), 40).unwrap().len(), 40);
+
+    let out = files.path().join("trecho, São João.mp3");
+    let piece =
+        |file: &Path| library.save_sound(one, &view.choice.treatment, (500, 4_000), file.to_owned(), SoundFile::Mp3);
+    until(&library, piece(&out).unwrap(), TaskState::Done);
+    until(&library, piece(&out).unwrap(), TaskState::Done);
+    assert!(
+        out.is_file() && files.path().join("trecho, São João 2.mp3").is_file(),
+        "a name is never taken from another"
+    );
+    library.start_import(vec![out], false).unwrap();
+    wait("the import", 60, || (!library.import_view().busy).then_some(()));
+    // From half a second to four, without the first second that was cut.
+    let length = serde_json::to_value(&library.import_view().files[0]).unwrap();
+    let length = length["found"]["probe"]["duration"].as_u64().unwrap_or_else(|| panic!("{length}"));
+    assert!(length.abs_diff(3_000) < 80, "{length:?}");
+
+    assert!(matches!(
+        library.save_sound(one, &view.choice.treatment, (5, 5), source.clone(), SoundFile::Wav),
+        Err(Problem::NothingToMake)
+    ));
+    library.drop_treated(one).unwrap();
+    assert!(library.sound_view(one, false).unwrap().treated.is_none());
+    assert_eq!(fs::read(&source).unwrap(), original, "the original is only read");
+    assert_eq!(fs::read_dir(home.path().join("temporary")).unwrap().count(), 0, "nothing is left on the way");
+}
+
+/// The model that says a text, from a folder with its files as they are published.
+struct Speaking(Hearing, PathBuf);
+
+impl Engines for Speaking {
+    fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
+        self.0.choose(options)
+    }
+
+    fn voices(&self) -> Result<cuebrook_voice::Voices, Problem> {
+        self.0.voices()
+    }
+
+    fn speaking(&self) -> Result<Vec<PathBuf>, Problem> {
+        let models =
+            ["duration_predictor", "text_encoder", "vector_estimator", "vocoder"].map(|name| format!("{name}.onnx"));
+        let names =
+            models.into_iter().chain(["tts.json", "unicode_indexer.json", "F1.json", "M1.json"].map(String::from));
+        Ok(names.map(|name| self.1.join(name)).collect())
+    }
+}
+
+#[test]
+#[ignore = "needs the model of CUEBROOK_TEST_SPEAKING"]
+fn a_translation_is_said_in_the_time_of_the_original_and_says_that_a_machine_made_it() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let model = PathBuf::from(std::env::var_os("CUEBROOK_TEST_SPEAKING").unwrap());
+    let library = open(home.path(), Arc::new(Speaking(Hearing(Counting(Arc::new(Counter::default()))), model)), 1);
+    let one = media(&library, &talk_with_a_pause(files.path()));
+    let layer = |store: &mut cuebrook_storage::Store, now| {
+        let new = cuebrook_storage::NewLayer {
+            media: one,
+            kind: cuebrook_core::LayerKind::Translation,
+            language: "pt-BR".into(),
+            source: None,
+            name: String::new(),
+            engine: String::new(),
+        };
+        let layer = store.add_layer(&new, now)?;
+        let line = |from, to, text| cuebrook_core::Segment::new(from, to, text, cuebrook_core::Origin::Machine);
+        let lines = [
+            line(500, 4_000, "Meus compatriotas americanos."),
+            line(
+                5_000,
+                6_000,
+                "Não perguntem o que o país pode fazer por vocês, e sim o que vocês podem fazer por ele.",
+            ),
+            line(7_000, 10_000, "Em 1987, 21 pessoas ouviram isto."),
+        ];
+        store.add_segments(layer, &lines)?;
+        Ok((layer, lines.map(|line| line.id)))
+    };
+    let (layer, ids) = library.change(layer).unwrap();
+    let languages = ["pt".to_owned()];
+    let view = || library.dub_view(one, layer, true, false, &languages).unwrap();
+    assert!(view().speaks && !view().mixed && view().lines.iter().all(|line| line.state == DubState::Waiting));
+    until(&library, library.make_dub(layer, &[]).unwrap(), TaskState::Done);
+    let first = view();
+    let states: Vec<_> = first.lines.iter().map(|line| line.state).collect();
+    println!(
+        "{:?}",
+        first.lines.iter().map(|line| (line.natural, line.length, line.room, line.speed)).collect::<Vec<_>>()
+    );
+    assert_eq!((states[0], states[1], first.mixed), (DubState::Fits, DubState::Long, true));
+    assert!(!first.lines[2].doubtful);
+
+    // A shorter text only for the dubbing. Nothing else is said again.
+    let mut choice = first.choice.clone();
+    choice.texts.insert(ids[1], "E vocês?".into());
+    library.choose_dub(layer, choice).unwrap();
+    assert!(!view().mixed && view().lines[1].state == DubState::Waiting && view().lines[0].state == DubState::Fits);
+    until(&library, library.make_dub(layer, &[]).unwrap(), TaskState::Done);
+    assert!(view().mixed && view().lines[1].state == DubState::Fits, "{:?}", view().lines[1]);
+    assert_eq!(view().lines[0].length, first.lines[0].length);
+
+    let out = files.path().join("dublado.mp3");
+    until(&library, library.save_dub(layer, out.clone(), SoundFile::Mp3).unwrap(), TaskState::Done);
+    let bytes = fs::read(&out).unwrap();
+    assert!(bytes.windows(23).any(|part| part == b"trainedAlgorithmicMedia"), "the file says what it is");
+    library.set_video_folder(files.path().to_owned());
+    let ask = serde_json::json!({
+        "media": one, "container": "wav", "how": "none", "hardware": false, "quality": "low", "name": "som", "languages": [],
+        "sound": [{ "dub": layer, "language": "pt", "title": "Dublagem" }],
+    });
+    let id = library.render(&serde_json::from_value(ask).unwrap()).unwrap()[0];
+    until(&library, id, TaskState::Done);
+    let bytes = fs::read(files.path().join("som.wav")).unwrap();
+    assert!(bytes.windows(23).any(|part| part == b"trainedAlgorithmicMedia"));
 }
 
 /// The choice of the user, that changes while tasks wait.

@@ -10,7 +10,8 @@ const dayOf = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 export function makeWords(language: Language, text: Messages, now = () => Date.now()) {
   const plural = new Intl.PluralRules(language);
   const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value);
+    // The hyphen of the keyboard is too short beside a number.
+    new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value).replace("-", "−");
   const clock = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", hour12: false });
   const long = new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric" });
   // "3 nov. 2026" and not "3 de nov. de 2026": the tables have no room for the prepositions.
@@ -54,6 +55,7 @@ export function makeWords(language: Language, text: Messages, now = () => Date.n
       return `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}\u00a0min`;
     },
     date,
+    /** "09:30". */ clock: (at: number) => clock.format(at),
     /** "Hoje, 14:20", "Ontem, 18:02", "3 de nov. de 2026". */
     when(at: number) {
       const days = Math.round((dayOf(now()) - dayOf(at)) / DAY);

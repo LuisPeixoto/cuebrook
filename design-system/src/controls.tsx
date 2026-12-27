@@ -127,6 +127,40 @@ export function Slider({
   );
 }
 
+export interface EqualizerProps {
+  label: string;
+  bands: { id: string; /** "60", "1k". */ label: string; /** In full, for who listens: "60 Hz". */ name: string }[];
+  /** In decibels, one for each band. */ values: number[];
+  onChange: (values: number[]) => void;
+  /** How far each band goes, up and down. */ range?: number;
+  format?: (v: number) => string;
+  disabled?: boolean;
+}
+/** One upright slider for each band. The arrow keys move the one that has the focus. */
+export function Equalizer({ label, bands, values, onChange, range = 12, format = String, disabled }: EqualizerProps) {
+  return (
+    <div className="cb-equalizer" role="group" aria-label={label}>
+      {bands.map((band, at) => (
+        <label key={band.id} title={format(values[at] ?? 0)}>
+          <input
+            type="range"
+            aria-label={band.name}
+            aria-orientation="vertical"
+            aria-valuetext={format(values[at] ?? 0)}
+            min={-range}
+            max={range}
+            step={0.5}
+            value={values[at] ?? 0}
+            disabled={disabled}
+            onChange={(e) => onChange(bands.map((_, i) => (i === at ? Number(e.target.value) : (values[i] ?? 0))))}
+          />
+          <span aria-hidden="true">{band.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export interface ToggleProps {
   label: string;
   checked: boolean;
