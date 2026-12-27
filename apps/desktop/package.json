@@ -13,6 +13,7 @@
     "test": "vitest run",
     "tauri": "tauri",
     "test:access": "node tests/access.mjs",
+    "test:editor": "node tests/editor.mjs",
     "test:likeness": "node tests/likeness.mjs"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
-// What the browser tests share: the built interface served locally, and one Chrome to open it.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+// What the browser tests share: the built interface served locally, and one browser to open it.
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
@@ -41,6 +42,14 @@ export const pages = [
   "/subtitles?empty=1",
   `/media/00000000-0000-7000-8000-00000000aced/transcript`,
   `/media/00000000-0000-7000-8000-00000000aced/translation`,
+  `/media/00000000-0000-7000-8000-00000000aced/speakers`,
+  `/media/00000000-0000-7000-8000-00000000aced/find?q=the`,
+  `/media/00000000-0000-7000-8000-00000000aced/changes`,
+  `/media/00000000-0000-7000-8000-00000000aced/export`,
+  "/library",
+  "/library?q=river",
+  "/backup",
+  "/backup?empty=1",
   `/media/00000000-0000-7000-8000-00000000aced/languages`,
   `/media/00000000-0000-7000-8000-00000000aced/compare`,
   `/media/00000000-0000-7000-8000-00000000aced/translate`,
@@ -53,10 +62,28 @@ export const pages = [
   "/transcribe?empty=1",
   `/task/${running}`,
   `/task/${done}`,
-  ...["general", "performance", "privacy", "diagnostics", "components", "about"].map(
+  ...["general", "shortcuts", "performance", "privacy", "diagnostics", "components", "about"].map(
     (section) => `/settings/${section}`,
   ),
 ];
+/** The light browser of Playwright, that has no window, when it is installed. Otherwise the Chrome of the computer. */
+function lightBrowser() {
+  const cache =
+    {
+      darwin: join(homedir(), "Library/Caches/ms-playwright"),
+      win32: join(process.env.LOCALAPPDATA ?? "", "ms-playwright"),
+    }[process.platform] ?? join(homedir(), ".cache/ms-playwright");
+  if (!existsSync(cache)) return { channel: "chrome" };
+  const shells = readdirSync(cache).filter((name) => name.startsWith("chromium_headless_shell"));
+  const files = shells.flatMap((name) =>
+    readdirSync(join(cache, name))
+      .filter((inner) => inner.startsWith("chrome-headless-shell"))
+      .map((inner) => join(cache, name, inner, `chrome-headless-shell${process.platform === "win32" ? ".exe" : ""}`)),
+  );
+  const executablePath = files.filter(existsSync).sort().at(-1);
+  return executablePath ? { executablePath } : { channel: "chrome" };
+}
+
 export const withQuery = (page, query) => `${page}${page.includes("?") ? "&" : "?"}${query}`;
 
 export async function start() {
@@ -67,7 +94,7 @@ export async function start() {
     preview: { port: 0, host: "127.0.0.1", strictPort: false },
   });
   const browser = await chromium.launch({
-    channel: "chrome",
+    ...lightBrowser(),
     args: ["--force-color-profile=srgb", "--font-render-hinting=none"],
   });
   return {
