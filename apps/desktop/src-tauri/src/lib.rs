@@ -9,6 +9,7 @@ mod settings;
 mod speech;
 mod text;
 mod video;
+mod voices;
 
 use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
 
@@ -142,6 +143,9 @@ pub fn run() {
             editor::new_speaker,
             editor::save_speaker,
             editor::merge_speakers,
+            voices::read_voices,
+            voices::find_speakers,
+            voices::forget_voices,
             editor::find_text,
             editor::find_files,
             editor::replace_text,
