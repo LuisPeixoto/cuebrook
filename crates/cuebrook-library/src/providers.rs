@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use cuebrook_language::Translator;
 
+use crate::speakers::Ears;
 use crate::{Amount, Chosen, Engines, Library, Local, Options, Problem, Result, Translation, lock, now};
 
 /// What the user decided about a service. The key is not here: only that there is one.
@@ -264,6 +265,10 @@ impl Engines for Motors {
                 Ok(Chosen { engine: Box::new(provider), model: PathBuf::new(), voice: None })
             }
         }
+    }
+
+    fn ears(&self) -> Result<Ears> {
+        self.local.ears()
     }
 
     fn translator(&self, options: &Translation, threads: usize) -> Result<Box<dyn Translator>> {

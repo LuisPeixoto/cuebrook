@@ -12,9 +12,11 @@ use cuebrook_engine::{Engine, EngineError, Heard, Request};
 use cuebrook_language::Translator;
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewTask, Store, Task, TaskKind};
+use cuebrook_voice::VoiceError;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, lock, now, work_dir};
+use crate::speakers::Ears;
+use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, VoicesAsk, lock, now, work_dir};
 
 /// What a person chooses for a transcription.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,6 +36,9 @@ pub struct Options {
     /// Makes the subtitles too, in this look, when the text is ready.
     #[serde(default)]
     pub captions: Option<cuebrook_subtitles::Style>,
+    /// Finds who speaks too.
+    #[serde(default)]
+    pub voices: Option<VoicesAsk>,
 }
 
 fn careful() -> usize {
@@ -61,6 +66,11 @@ pub trait Engines: Send + Sync {
 
     fn translator(&self, _options: &Translation, _threads: usize) -> Result<Box<dyn Translator>> {
         Err(Problem::ModelMissing)
+    }
+
+    /// The program that knows voices, and the model that tells one from another.
+    fn ears(&self) -> Result<Ears> {
+        Err(Problem::ToolsMissing)
     }
 
     /// What a service asks for this, by its published price, in millionths of a dollar.
@@ -267,6 +277,7 @@ impl Runner {
             TaskKind::Translate => self.translate(task, cancel),
             TaskKind::Rehear => self.rehear(task, cancel),
             TaskKind::Render => self.render(task, cancel),
+            TaskKind::Voices => self.voices(task, cancel),
         }
     }
 
@@ -276,13 +287,15 @@ impl Runner {
         let options: Options =
             serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
         let chosen = self.engines.choose(&options)?;
+        // Asked before the long work, so a model that is missing is said now and not at the end.
+        let ears = options.voices.as_ref().map(|_| self.engines.ears()).transpose()?;
         let audio = self.sound(task);
         let start = Instant::now();
         self.tools.raw_sound(&work_dir(&self.dir, entry.media.project, task.media), &audio, cancel)?;
         let total = fs::metadata(&audio)?.len() / 32;
         let request = Request {
             model: chosen.model,
-            audio,
+            audio: audio.clone(),
             voice: chosen.voice,
             language: options.language,
             prompt: options.prompt,
@@ -295,6 +308,8 @@ impl Runner {
             let spent = lock(&self.store).spent(service, self.engines.month_start())?;
             self.engines.allow(service, spent, self.engines.cost(service, Amount::Sound(total - request.offset)))?;
         }
+        // What is left of the way is for the voices.
+        let share = if ears.is_some() { 85 } else { 100 };
         let mut lost = None;
         let language = chosen.engine.transcribe(&request, cancel, &mut |heard| match heard {
             Heard::Ready => {}
@@ -307,7 +322,7 @@ impl Runner {
                     let spent = self.engines.cost(service, Amount::Sound(sent));
                     lost = lock(&self.store).set_sent(task.id, service, month, sent, spent).err().map(Problem::from);
                 }
-                (self.tell)(Event::Transcribing { task: task.id, done, total });
+                (self.tell)(Event::Transcribing { task: task.id, done: done * share / 100, total });
             }
             Heard::Passage(passage) => {
                 if lost.is_none() && !cancel.load(Ordering::Relaxed) {
@@ -328,6 +343,13 @@ impl Runner {
         }
         // From here on people can change the text. What was heard stays as it is.
         lock(&self.store).begin_text(layer)?;
+        if let (Some(ask), Some(ears)) = (&options.voices, &ears) {
+            let mut told = |percent: u8| {
+                let done = total * (share + (100 - share) * u64::from(percent) / 100) / 100;
+                (self.tell)(Event::Transcribing { task: task.id, done, total });
+            };
+            self.find_voices(ears, layer, &audio, ask, cancel, &mut told)?;
+        }
         if let Some(style) = &options.captions {
             match crate::captions::make(&self.store, layer, Some(style)) {
                 // A recording where nobody speaks has no subtitles, and that is not a failure.
@@ -344,6 +366,22 @@ impl Runner {
         lock(&self.store).save_passage(layer, passage)?;
         (self.tell)(Event::Passage { task });
         Ok(())
+    }
+}
+
+impl From<VoiceError> for Problem {
+    fn from(error: VoiceError) -> Self {
+        match error {
+            VoiceError::ProgramMissing => Self::ToolsMissing,
+            VoiceError::Cancelled => Self::Cancelled,
+            VoiceError::Model => Self::ModelDamaged,
+            VoiceError::Memory => Self::OutOfMemory,
+            VoiceError::Disk => Self::DiskFull,
+            VoiceError::Crashed => Self::EngineFailed,
+            VoiceError::TimedOut => Self::Unexpected("voices: too long".into()),
+            VoiceError::Audio => Self::Unexpected("voices: audio".into()),
+            VoiceError::Unexpected(what) => Self::Unexpected(format!("voices: {what}")),
+        }
     }
 }
 

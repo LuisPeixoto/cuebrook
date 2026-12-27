@@ -72,7 +72,7 @@ struct Rehear {
 /// Heard before and after a stretch, so its first and last words are whole.
 const MARGIN: u64 = 200;
 /// The colours of the design system. More people than this share them.
-const TONES: u8 = 6;
+pub(crate) const TONES: u8 = 6;
 
 impl Runner {
     pub(crate) fn rehear(&self, task: &Task, cancel: &AtomicBool) -> Result<()> {
@@ -495,6 +495,9 @@ impl Library {
                 self.change_text(layer.id, &Change::Speaker { ids: said, speaker: Some(into) })?;
             }
         }
-        self.change(|store, _| store.remove_speaker(from))
+        self.change(|store, _| {
+            store.move_turns(from, into)?;
+            store.remove_speaker(from)
+        })
     }
 }

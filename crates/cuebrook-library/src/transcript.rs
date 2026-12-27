@@ -113,7 +113,7 @@ fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
         project: project.id,
         project_name: project.name.into(),
         duration: media.probe.duration.map_or(0, |duration| duration.0),
-        model: asked.model,
+        model: if task.kind == TaskKind::Voices { crate::speakers::EARS.to_owned() } else { asked.model },
         service: asked.service,
         language,
         task,

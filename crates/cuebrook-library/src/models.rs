@@ -8,10 +8,12 @@ use std::time::{Duration, Instant};
 use cuebrook_engine::Worker;
 use cuebrook_language::{Family, LocalTranslator, Translator};
 use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue, family_of};
+use cuebrook_voice::Voices;
 use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
 use crate::hardware::{Hardware, hardware};
+use crate::speakers::{EARS, Ears};
 use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
 
 /// The models of this computer: what is here, what is arriving, and what fits.
@@ -229,6 +231,11 @@ impl Models {
         Ok(installed)
     }
 
+    /// The model that tells one voice from another is here.
+    pub fn knows_voices(&self) -> bool {
+        self.file(EARS).is_ok()
+    }
+
     /// The file of an installed model, of the catalogue or of the user.
     fn file(&self, id: &str) -> Result<PathBuf> {
         if let Ok(model) = find(id) {
@@ -291,6 +298,21 @@ impl Local {
         Ok(LocalTranslator { writer, model: file, family, threads })
     }
 
+    /// The program that knows voices, with the small models beside the detector of speech.
+    pub(crate) fn voices(&self) -> Result<Voices> {
+        let program = self.program.with_file_name(format!("cuebrook-voice{}", std::env::consts::EXE_SUFFIX));
+        let shipped = |name: &str| self.voice.with_file_name(name);
+        let voices = Voices {
+            program,
+            segments: shipped("voice-segments.onnx"),
+            clean: shipped("voice-clean.onnx"),
+            sounds: shipped("voice-sounds.onnx"),
+            labels: shipped("voice-sounds.csv"),
+        };
+        let all = [&voices.program, &voices.segments, &voices.clean, &voices.sounds, &voices.labels];
+        if all.iter().all(|path| path.is_file()) { Ok(voices) } else { Err(Problem::ToolsMissing) }
+    }
+
     fn sure(&self) -> Result<Worker> {
         // Without the detector, the model writes sentences where nobody speaks. Better no text than invented text.
         if !self.voice.is_file() || !self.program.is_file() {
@@ -320,6 +342,11 @@ impl Engines for Local {
         let model = self.models.file(&options.model)?;
         let engine = self.acceleration.engine(self.sure()?, &options.model, &model);
         Ok(Chosen { engine, model, voice: Some(self.voice.clone()) })
+    }
+
+    fn ears(&self) -> Result<Ears> {
+        let voices = self.voices()?;
+        Ok(Ears { voices, model: self.models.file(EARS)? })
     }
 }
 
@@ -362,6 +389,7 @@ mod tests {
             prompt: String::new(),
             beam: 5,
             captions: None,
+            voices: None,
         };
         let own = folder.join("own.bin");
         let journal = Arc::new(Journal::open(dir.path(), "test"));

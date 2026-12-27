@@ -71,6 +71,7 @@ fn options() -> Options {
         prompt: String::new(),
         beam: 1,
         captions: None,
+        voices: None,
     }
 }
 
