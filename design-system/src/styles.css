@@ -1470,6 +1470,7 @@ button.cb-drop {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.cb-table mark,
 .cb-found mark {
   background: var(--mark);
   color: inherit;
