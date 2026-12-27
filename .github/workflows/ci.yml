@@ -92,7 +92,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests of the core and of the shell
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - id: model
         name: The smallest model, for the tests of transcription
         uses: actions/cache@v4
