@@ -58,6 +58,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(automation::Automation::default())
         .manage(updates::Restart::default())
+        .manage(updates::Leaving::default())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
         .manage(editor::Asked::default())
@@ -301,6 +302,8 @@ pub fn run() {
             updates::bring_update,
             updates::bring_component,
             updates::install_update,
+            updates::read_leaving,
+            updates::uninstall,
         ])
         .on_window_event(|window, event| {
             // Closing the window would end the recording without a word. The interface asks what to do.
@@ -339,7 +342,9 @@ pub fn run() {
                 editor::close_sound(app);
                 automation::stop(app);
                 commands::close_library(app);
-                updates::finish(app);
+                if !updates::leave(app) {
+                    updates::finish(app);
+                }
             }
         }),
         Err(error) => {

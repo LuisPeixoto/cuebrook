@@ -152,7 +152,7 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
   useLock(settings.lockAfter);
   if (route.page === "settings") {
     return (
-      <SettingsPages section={route.section} settings={settings} onChange={onChange}>
+      <SettingsPages section={route.section} query={route.query} settings={settings} onChange={onChange}>
         <Suspense>
           <Components />
         </Suspense>

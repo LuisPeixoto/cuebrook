@@ -100,7 +100,7 @@ const say = (good, text) => {
   console.log(`${good ? "ok  " : "FAIL"} ${text}`);
 };
 const report = join(base, "report.txt");
-const open = (task) =>
+const open = (task, more = {}) =>
   new Promise((done) => {
     rmSync(report, { force: true });
     const child = spawn(program, {
@@ -113,6 +113,7 @@ const open = (task) =>
         CUEBROOK_SELF_CHECK_TASK: task,
         CUEBROOK_RELEASE_KEY: Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("base64"),
         CUEBROOK_RELEASE_PLACE: `${url}/`,
+        ...more,
       },
     });
     const said = () => (existsSync(report) ? readFileSync(report, "utf8").trim() : "it left by itself");
@@ -129,6 +130,17 @@ say(readdirSync(place).length === 1, "nothing was left beside it");
 say(readdirSync(join(home, "backups")).length > 0, "the library was copied before");
 const glossaryHere = join(home, "components/geopolitics.json");
 say(existsSync(glossaryHere), "a component was updated apart from the app");
+
+// And then it leaves, by its buttons. In the bin of a person that does not exist.
+mkdirSync(join(base, ".Trash"));
+const left = await open("leave", { HOME: base });
+say(left.status === 0 && !existsSync(app), `it uninstalls itself: ${left.text}`);
+if (mac) say(existsSync(join(base, ".Trash/Cuebrook.app")), "it is in the bin, and not lost");
+const stays = readdirSync(home).sort().join(" ");
+say(
+  !/projects|backups|components|logs/.test(stays) && stays.includes("settings.json"),
+  `only what was chosen stays: ${stays}`,
+);
 server.close();
 rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 process.exit(failed ? 1 : 0);

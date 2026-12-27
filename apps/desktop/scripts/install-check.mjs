@@ -34,6 +34,16 @@ function check(name, program, env = {}) {
   }
 }
 
+/** It finds a new version, puts it in its place, and leaves. On Windows the installer does the two things. */
+function updates(name, app) {
+  const { status, stdout } = spawnSync(process.execPath, [join(scripts, "update-check.mjs"), app], {
+    encoding: "utf8",
+  });
+  if (status !== 0) failed += 1;
+  console.log(`${status === 0 ? "ok  " : "FAIL"} ${name}, update and uninstall`);
+  if (status !== 0) console.log(stdout);
+}
+
 const systems = {
   darwin() {
     const place = mkdtempSync(join(tmpdir(), "cuebrook-install-"));
@@ -47,11 +57,13 @@ const systems = {
     const app = join(place, "Cuebrook.app");
     run("codesign", "--verify", "--deep", "--strict", app);
     check("dmg", join(app, "Contents/MacOS/cuebrook"));
+    updates("dmg", app);
     rmSync(place, { recursive: true, force: true });
   },
   linux() {
     run("sudo", "apt-get", "install", "-y", find("deb", ".deb"));
     check("deb", "/usr/bin/cuebrook");
+    updates("AppImage", "/usr/bin/cuebrook");
     run("sudo", "apt-get", "remove", "-y", "cuebrook");
     const image = find("appimage", ".AppImage");
     run("chmod", "+x", image);

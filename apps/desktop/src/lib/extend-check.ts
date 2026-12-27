@@ -116,3 +116,18 @@ export async function updateAll(library: Library): Promise<string> {
   const { app } = await library.readUpdates();
   return `ready=${app?.ready} waiting=${app?.waiting}`;
 }
+
+/** Leaves the computer, and keeps only the choices. The app closes at the end. */
+export async function leaveAll(): Promise<string> {
+  location.hash = "#/settings/privacy";
+  await press("Desinstalar");
+  await until("the choices", () => document.querySelectorAll("dialog[open] .cb-check").length === 5);
+  for (const name of ["Manter projetos", "Fazer um backup antes"])
+    [...document.querySelectorAll<HTMLElement>("dialog[open] label")]
+      .find((one) => one.textContent?.trim().startsWith(name))!
+      .click();
+  await until("the warning", () => document.querySelector("dialog[open]")?.textContent?.includes("para sempre"));
+  await press("Desinstalar", "dialog[open]");
+  await new Promise((resolve) => setTimeout(resolve, 20_000));
+  throw new Error("the app did not leave");
+}

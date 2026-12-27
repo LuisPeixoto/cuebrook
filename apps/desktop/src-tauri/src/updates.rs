@@ -2,13 +2,13 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{fs, thread};
 
 use base64::Engine as _;
-use cuebrook_library::{Models, Problem, Result, UpdatePlan, Updates, UpdatesView};
+use cuebrook_library::{Keep, Models, Parts, Problem, Result, UpdatePlan, Updates, UpdatesView};
 use cuebrook_plugins::Version;
 use cuebrook_storage::Store;
 use tauri::utils::config::BundleType;
@@ -94,6 +94,93 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
             thread::sleep(Duration::from_secs(15 * 60));
         }
     });
+}
+
+/// What stays when the app leaves, once the person decided it.
+#[derive(Default)]
+pub struct Leaving(Mutex<Option<Keep>>);
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeavingView {
+    parts: Parts,
+    home: PathBuf,
+    backup: Option<PathBuf>,
+    /// The app can take itself away. When it cannot, the system does, and the page says how.
+    itself: bool,
+    system: &'static str,
+}
+
+#[tauri::command(async)]
+pub fn read_leaving(shelf: crate::commands::Desk) -> Result<LeavingView> {
+    let library = shelf.get()?;
+    Ok(LeavingView {
+        parts: library.parts(),
+        home: settings::data_dir().ok_or(Problem::NoPermission)?,
+        backup: library.backup_plan().folder,
+        itself: place().is_some_and(|(_, kind)| kind != "msi"),
+        system: std::env::consts::OS,
+    })
+}
+
+/// Makes the backup, and closes the app. What does not stay is erased after the library is closed.
+#[tauri::command(async)]
+pub fn uninstall<R: Runtime>(
+    app: AppHandle<R>,
+    shelf: crate::commands::Desk,
+    leaving: State<'_, Leaving>,
+    keep: Keep,
+    backup: bool,
+) -> Result<()> {
+    let library = shelf.get()?;
+    if library.is_recording() {
+        return Err(Problem::AlreadyRecording);
+    }
+    if backup {
+        library.back_up()?;
+    }
+    drop(library);
+    // It would be a name in the terminal that goes nowhere.
+    crate::automation::set_command(false)?;
+    *leaving.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(keep);
+    app.exit(0);
+    Ok(())
+}
+
+/// The library is closed. Erases what does not stay, and takes the app away. Says whether it is leaving.
+pub fn leave<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(keep) = app.state::<Leaving>().0.lock().unwrap_or_else(PoisonError::into_inner).take() else {
+        return false;
+    };
+    if let Some(dir) = settings::data_dir()
+        && let Err(problem) = cuebrook_library::leave(&dir, keep, &crate::speech::vault())
+    {
+        eprintln!("Something of Cuebrook stayed: {problem}");
+    }
+    if let Some((place, kind)) = place()
+        && let Err(problem) = take_away(&place, kind)
+    {
+        eprintln!("The app stayed: {problem}");
+    }
+    true
+}
+
+fn take_away(place: &Path, kind: &str) -> Result<()> {
+    match kind {
+        "app" => {
+            // The bin of the person, where it can still be taken back from.
+            let home = PathBuf::from(std::env::var_os("HOME").ok_or(Problem::NoPermission)?);
+            let bin = cuebrook_library::free_name(&home.join(".Trash").join("Cuebrook.app"));
+            if fs::rename(place, bin).is_err() && crate::self_check::task().is_none() {
+                // The system does not let every app write there. The person sees it, and drags it.
+                Command::new("/usr/bin/open").arg("-R").arg(place).spawn()?;
+            }
+        }
+        "appimage" => fs::remove_file(place)?,
+        "exe" => drop(Command::new(place.join("uninstall.exe")).spawn()?),
+        _ => drop(Command::new("cmd").args(["/c", "start", "ms-settings:appsfeatures"]).spawn()?),
+    }
+    Ok(())
 }
 
 /// The library is closed. Puts the new version in the place of this one, when there is one that waits.

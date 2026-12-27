@@ -196,6 +196,14 @@ export function samplePlugins(empty: boolean, start: number, tell: (event: Libra
     },
     openPage: async () => {},
     readUpdates: async () => updates,
+    readLeaving: async () => ({
+      parts: { projects: 4.2e9, choices: 12e6, models: 14.6e9, rest: 4.8e9 },
+      home: "/Users/helena/Library/Application Support/Cuebrook",
+      backup: empty ? null : "/Volumes/Backup/Cuebrook",
+      itself: !empty,
+      system: "macos",
+    }),
+    uninstall: async () => {},
     async lookForUpdates() {
       updates = { ...updates, looked: Date.now() };
       tell({ kind: "updates" });

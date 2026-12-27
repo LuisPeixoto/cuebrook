@@ -95,6 +95,20 @@ export interface UpdatesView {
     /** It arrived, and is used the next time. */ ready: boolean;
   }[];
 }
+/** What stays in the computer when the app leaves. */
+export interface Keep {
+  projects: boolean;
+  /** Glossaries, styles, keys of the keyboard, plugins. */ choices: boolean;
+  models: boolean;
+  /** The keys of the services. */ keys: boolean;
+}
+export interface Leaving {
+  parts: { projects: number; choices: number; models: number; rest: number };
+  home: string;
+  backup: string | null;
+  /** The app can take itself away. */ itself: boolean;
+  system: string;
+}
 export type Page = "source" | "releases" | "plugins" | "command-line" | "local-api";
 
 export interface PluginLibrary {
@@ -125,6 +139,9 @@ export interface PluginLibrary {
   bringComponent(id: string): Promise<void>;
   /** Now closes the app and opens the new one. */
   installUpdate(now: boolean, on: boolean): Promise<void>;
+  readLeaving(): Promise<Leaving>;
+  /** The app closes, and goes. */
+  uninstall(keep: Keep, backup: boolean): Promise<void>;
 }
 
 export const pluginCore: PluginLibrary = {
@@ -150,6 +167,8 @@ export const pluginCore: PluginLibrary = {
   bringUpdate: () => invoke("bring_update"),
   bringComponent: (id) => invoke("bring_component", { id }),
   installUpdate: (now, on) => invoke("install_update", { now, on }),
+  readLeaving: () => invoke("read_leaving"),
+  uninstall: (keep, backup) => invoke("uninstall", { keep, backup }),
 };
 
 /** It is on, and has everything that it asks for. */
