@@ -9,3 +9,8 @@ node_modules/
 
 apps/desktop/src-tauri/binaries/
 ggml-*.bin
+
+# What tools/build-plugins.sh leaves
+plugins/dist
+plugins/*/plugin.wasm
+plugins/*/target

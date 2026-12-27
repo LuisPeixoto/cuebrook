@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "cuebrook": "0.2.0",
+  "protocol": 1,
+  "author": "Cuebrook",
+  "site": "https://github.com/LuisPeixoto/cuebrook",
+  "id": "com.cuebrook.final-cut",
+  "name": "Final Cut Pro",
+  "description": "Captions and markers in FCPXML",
+  "kinds": [
+    "export"
+  ],
+  "needs": [
+    "texts",
+    "output"
+  ],
+  "formats": [
+    {
+      "id": "fcpxml",
+      "name": "Final Cut Pro (FCPXML)",
+      "extension": "fcpxml"
+    }
+  ]
+}
