@@ -7,6 +7,7 @@ import type { ProjectSummary } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
+import { LeftRecordings } from "./Record.tsx";
 import { Star } from "./Star.tsx";
 
 export function Home() {
@@ -67,6 +68,7 @@ export function Home() {
           </>
         }
       />
+      <LeftRecordings projects={active} />
       <div className="actions">
         <ActionCard
           icon="wave"
@@ -74,12 +76,14 @@ export function Home() {
           hint={text.tasks.emptyBody}
           href={hrefOf({ page: "transcribe" })}
         />
+        <ActionCard icon="mic" title={text.live.title} hint={t.liveHint} href={hrefOf({ page: "live" })} />
         <ActionCard
           icon="captions"
           title={text.subtitles.title}
           hint={text.subtitles.description}
           href={hrefOf({ page: "subtitles" })}
         />
+        <ActionCard icon="wave" title={text.record.title} hint={t.recordHint} href={hrefOf({ page: "record" })} />
         <ActionCard icon="film" title={t.importMedia} hint={t.importHint} onClick={() => choose(false)} />
         <ActionCard icon="down" title={t.importFolder} hint={t.importFolderHint} onClick={() => choose(true)} />
         <ActionCard icon="plus" title={t.newProject} hint={t.newProjectHint} onClick={() => setCreating(true)} />

@@ -55,6 +55,7 @@ export function makeWords(language: Language, text: Messages, now = () => Date.n
       return `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}\u00a0min`;
     },
     date,
+    /** "09:30". */ clock: (at: number) => clock.format(at),
     /** "Hoje, 14:20", "Ontem, 18:02", "3 de nov. de 2026". */
     when(at: number) {
       const days = Math.round((dayOf(now()) - dayOf(at)) / DAY);

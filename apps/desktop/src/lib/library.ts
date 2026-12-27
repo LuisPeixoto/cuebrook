@@ -403,6 +403,80 @@ export interface SoundView {
   /** The model that separates a voice is here. */ separates: boolean;
 }
 export type SoundFile = "flac" | "wav" | "mp3";
+export type SoundFrom = "microphone" | "computer";
+export interface SoundDevice {
+  id: string;
+  name: string;
+  from: SoundFrom;
+  /** The one that the system uses. */ default: boolean;
+}
+export interface Wanted {
+  /** Empty is the one that the system uses. */ id: string;
+  from: SoundFrom;
+  /** In decibels. */ gain: number;
+}
+export interface LiveChoice {
+  model: string;
+  language: string | null;
+  prompt: string;
+  /** In milliseconds. */ interval: number;
+  to: string | null;
+  translator: string | null;
+  people: boolean;
+}
+export interface RecordAsk {
+  title: string;
+  project: string;
+  sources: Wanted[];
+  stereo: boolean;
+  /** 24 bits, and not 16. */ fine: boolean;
+  /** Pauses after this much silence, in milliseconds. */ pauseAfter: number | null;
+  live: LiveChoice | null;
+  /** What to transcribe with when it ends. */ after: TranscribeOptions | null;
+  /** Reduces the noise in a copy before that. */ clean: boolean;
+  names: { all: string; microphone: string; computer: string; person: string };
+}
+export interface Mark {
+  at: number;
+  note: string;
+}
+export interface LiveLine {
+  from: number;
+  to: number;
+  text: string;
+  /** By number, in the order in which they spoke. */ who: number | null;
+  translation: string | null;
+}
+export interface RecordingView {
+  title: string;
+  project: string;
+  sources: SoundFrom[];
+  live: LiveChoice | null;
+  beat: {
+    /** How long it is, without the pauses. */ at: number;
+    paused: boolean;
+    /** It paused by itself, and goes on when someone speaks. */ waiting: boolean;
+    /** The highest of each channel of each source, in decibels. */ levels: number[][];
+    /** The sources that left. */ lost: number[];
+    /** It could not write any more. */ failed: boolean;
+  };
+  marks: Mark[];
+  /** The ones after the number that was asked. */ lines: LiveLine[];
+  count: number;
+  /** What is being said now. */ now: LiveLine | null;
+  language: string | null;
+  /** How late the text is, in milliseconds. */ behind: number;
+  textProblem: Problem | null;
+}
+/** A recording that a fall left behind. */
+export interface LeftRecording {
+  id: string;
+  title: string;
+  started: number;
+  length: number;
+  lines: number;
+  project: string | null;
+}
 export interface Query {
   text: string;
   case: boolean;
@@ -636,6 +710,9 @@ export type LibraryEvent =
   | { kind: "library" }
   | { kind: "import" }
   | { kind: "preparing"; media: string; done: number }
+  | { kind: "recording" }
+  | { kind: "said" }
+  | { kind: "closing" }
   | { kind: "models" }
   | { kind: "arriving"; model: string; bytes: number }
   | { kind: "tasks" }
@@ -761,6 +838,28 @@ export interface Library {
   /** What one said becomes of the other, and the first one leaves. */
   mergeSpeakers(media: string, from: string, into: string): Promise<void>;
   readVoices(media: string): Promise<VoicesView>;
+  readDevices(): Promise<SoundDevice[]>;
+  /** Listens without keeping anything. With none, it stops. */ trySources(sources: Wanted[]): Promise<void>;
+  readLevels(): Promise<number[][]>;
+  startRecording(ask: RecordAsk): Promise<void>;
+  /** `after` is how many lines who asks already has. */ readRecording(after: number): Promise<RecordingView | null>;
+  pauseRecording(paused: boolean): Promise<void>;
+  setRecordingGain(source: number, gain: number): Promise<void>;
+  markRecording(at: number | null, note: string): Promise<void>;
+  /** Gives back the file that it became. */ finishRecording(): Promise<string>;
+  dropRecording(): Promise<void>;
+  /** Takes a recording out of its project, with the file that the app made. */ eraseRecording(
+    media: string,
+  ): Promise<void>;
+  readLeftRecordings(): Promise<LeftRecording[]>;
+  recoverRecording(id: string, project: string): Promise<string>;
+  forgetRecording(id: string): Promise<void>;
+  openCaptions(title: string): Promise<void>;
+  closeCaptions(): Promise<void>;
+  dragCaptions(): Promise<void>;
+  nudgeCaptions(x: number, y: number): Promise<void>;
+  fitCaptions(height: number): Promise<void>;
+  showMain(): Promise<void>;
   readSound(media: string): Promise<SoundView>;
   setSound(media: string, choice: SoundChoice): Promise<void>;
   listenToSound(media: string): Promise<string>;
@@ -961,6 +1060,26 @@ const core: Omit<Library, "listen"> = {
   saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
   mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
   readVoices: (media) => invoke("read_voices", { media }),
+  readDevices: () => invoke("read_devices"),
+  trySources: (sources) => invoke("try_sources", { sources }),
+  readLevels: () => invoke("read_levels"),
+  startRecording: (ask) => invoke("start_recording", { ask }),
+  readRecording: (after) => invoke("read_recording", { after }),
+  pauseRecording: (paused) => invoke("pause_recording", { paused }),
+  setRecordingGain: (source, gain) => invoke("set_recording_gain", { source, gain }),
+  markRecording: (at, note) => invoke("mark_recording", { at, note }),
+  finishRecording: () => invoke("finish_recording"),
+  dropRecording: () => invoke("drop_recording"),
+  eraseRecording: (media) => invoke("erase_recording", { media }),
+  readLeftRecordings: () => invoke("read_left_recordings"),
+  recoverRecording: (id, project) => invoke("recover_recording", { id, project }),
+  forgetRecording: (id) => invoke("forget_recording", { id }),
+  openCaptions: (title) => invoke("open_captions", { title }),
+  closeCaptions: () => invoke("close_captions"),
+  dragCaptions: () => invoke("drag_captions"),
+  nudgeCaptions: (x, y) => invoke("nudge_captions", { x, y }),
+  fitCaptions: (height) => invoke("fit_captions", { height }),
+  showMain: () => invoke("show_main"),
   readSound: (media) => invoke("read_sound", { media }),
   setSound: (media, choice) => invoke("set_sound", { media, choice }),
   listenToSound: (media) => invoke("listen_to_sound", { media }),

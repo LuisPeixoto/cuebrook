@@ -17,6 +17,7 @@ import type {
   Query,
   Rules,
   Segment,
+  RecordingView,
   SoundChoice,
   Speaker,
   Style,
@@ -138,6 +139,49 @@ interface Place {
 }
 
 /** Texts, translations and glossaries that live only in the page, for who builds the interface and for the checks. */
+/** The meeting of the drawings. */
+const sampleSession = (): RecordingView => {
+  const said: [number, number, string, string][] = [
+    [1618, 0, "The archive opens at nine tomorrow.", "O arquivo abre às nove amanhã."],
+    [1624, 1, "You will need a letter from the council.", "Vocês vão precisar de uma carta da câmara."],
+    [1631, 0, "We have the letter. It was signed on Monday.", "Temos a carta. Foi assinada na segunda-feira."],
+    [1639, 2, "Then room four, second floor.", "Então sala quatro, segundo andar."],
+    [1646, 1, "Some of the boxes were damaged by the flood.", "Algumas caixas foram danificadas pela enchente."],
+  ];
+  const lines = said.map(([at, who, text, translation]) => ({
+    from: at * 1000,
+    to: at * 1000 + 4000,
+    text,
+    who,
+    translation,
+  }));
+  return {
+    title: "Reunião com a prefeitura",
+    project: sampleProject,
+    sources: ["microphone", "computer"],
+    live: {
+      model: "whisper-base",
+      language: null,
+      prompt: "",
+      interval: 3000,
+      to: "pt-BR",
+      translator: "hy-mt3-1.8b",
+      people: true,
+    },
+    beat: { at: 1_661_000, paused: false, waiting: false, levels: [[-12], [-18]], lost: [], failed: false },
+    marks: [
+      { at: 492_000, note: "Horário do arquivo" },
+      { at: 1_639_000, note: "Sala quatro" },
+    ],
+    lines,
+    count: lines.length,
+    now: { from: 1_657_000, to: 1_660_000, text: "That is exactly what we want to", who: null, translation: null },
+    language: "en",
+    behind: 900,
+    textProblem: null,
+  };
+};
+
 export function sampleTexts({ empty, long, start, id, tell, changed, find, media }: Place) {
   const segment = (from: number, to: number, text: string, more: Partial<Segment> = {}): Segment => ({
     id: id(),
@@ -185,6 +229,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     return key;
   };
   let remembered = 0;
+  let session: RecordingView | null = /[?&]recording/.test(location.hash) ? sampleSession() : null;
   let sound: SoundChoice = { treatment: empty ? nothing : presets.outdoor, beforeText: !empty };
   let treatedWith = sound.treatment;
   let treatments: { id: string; name: string; treatment: Treatment }[] = [];
@@ -681,6 +726,55 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       if (last) tell({ kind: "sound", ...last, playing: false });
     },
     readSpeakers: async (key) => (key === sampleMedia ? speakers : []),
+    readDevices: async () =>
+      empty
+        ? []
+        : [
+            { id: "one", name: "Shure MV7", from: "microphone", default: true },
+            { id: "two", name: "MacBook Pro", from: "microphone", default: false },
+            { id: "computer", name: "", from: "computer", default: true },
+          ],
+    trySources: async () => {},
+    readLevels: async () => [[-22], [-34]],
+    async startRecording(ask) {
+      session = { ...sampleSession(), title: ask.title, live: ask.live, marks: [] };
+      return changed(undefined);
+    },
+    readRecording: async (after) =>
+      session && {
+        ...session,
+        lines: session.lines.slice(after),
+        count: session.lines.length,
+      },
+    async pauseRecording(paused) {
+      if (session) session = { ...session, beat: { ...session.beat, paused } };
+      tell({ kind: "recording" });
+    },
+    setRecordingGain: async () => {},
+    async markRecording(at, note) {
+      if (!session) return;
+      const mark = { at: at ?? session.beat.at, note };
+      session = { ...session, marks: [...session.marks.filter((one) => one.at !== mark.at), mark] };
+      tell({ kind: "said" });
+    },
+    async finishRecording() {
+      session = null;
+      return changed(sampleMedia);
+    },
+    async dropRecording() {
+      session = null;
+      tell({ kind: "recording" });
+    },
+    eraseRecording: async () => changed(undefined),
+    readLeftRecordings: async () => [],
+    recoverRecording: async () => sampleMedia,
+    forgetRecording: async () => {},
+    openCaptions: async () => {},
+    closeCaptions: async () => {},
+    dragCaptions: async () => {},
+    nudgeCaptions: async () => {},
+    fitCaptions: async () => {},
+    showMain: async () => {},
     async readSound(key) {
       const length = find(sampleProject)?.media.find((one) => one.id === key)?.probe.duration ?? 60_000;
       const part = (from: number, to: number): [number, number] => [Math.round(length * from), Math.round(length * to)];

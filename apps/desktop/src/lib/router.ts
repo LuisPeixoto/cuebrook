@@ -39,6 +39,10 @@ export type Place =
   | { page: "model"; model: string }
   | { page: "benchmark" }
   | { page: "providers" }
+  | { page: "record" }
+  | { page: "live" }
+  | { page: "live-end"; media: string }
+  | { page: "floating" }
   | { page: "history" }
   | { page: "notices" }
   | { page: "glossaries" }
@@ -74,8 +78,12 @@ export function parseRoute(address: string): Route {
     return { page, media: second, step: steps.includes(third as Step) ? (third as Step) : "transcript", query };
   }
   if (page === "task" && second) return { page, task: second, query };
+  if (page === "live" && second) return { page: "live-end", media: second, query };
   if (
     page === "projects" ||
+    page === "record" ||
+    page === "live" ||
+    page === "floating" ||
     page === "import" ||
     page === "welcome" ||
     page === "models" ||
@@ -107,6 +115,10 @@ export function hrefOf(place: Place, query: Record<string, string> = {}): string
     model: () => `/models/${encodeURIComponent((place as { model: string }).model)}`,
     benchmark: () => "/models/benchmark",
     providers: () => "/providers",
+    record: () => "/record",
+    live: () => "/live",
+    "live-end": () => `/live/${(place as { media: string }).media}`,
+    floating: () => "/floating",
     history: () => "/history",
     notices: () => "/notices",
     glossaries: () => "/glossaries",

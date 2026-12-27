@@ -167,6 +167,25 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-4);
 }
+.recording-now {
+  color: var(--accent);
+}
+.source {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.source .cb-meter {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.live-text {
+  height: calc(100vh - 340px);
+  min-height: 320px;
+  overflow-y: auto;
+}
 .treatments > div {
   display: grid;
   gap: var(--space-3);
