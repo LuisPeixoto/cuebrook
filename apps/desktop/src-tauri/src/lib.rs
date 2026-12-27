@@ -155,6 +155,7 @@ pub fn run() {
             recording::mark_recording,
             recording::finish_recording,
             recording::drop_recording,
+            recording::erase_recording,
             recording::read_left_recordings,
             recording::recover_recording,
             recording::forget_recording,

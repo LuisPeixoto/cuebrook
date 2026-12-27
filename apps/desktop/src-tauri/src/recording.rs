@@ -79,6 +79,12 @@ pub fn drop_recording<R: Runtime>(app: AppHandle<R>, shelf: Desk) -> Result<()> 
 }
 
 #[tauri::command(async)]
+pub fn erase_recording<R: Runtime>(app: AppHandle<R>, shelf: Desk, media: MediaId) -> Result<()> {
+    crate::editor::close_sound(&app);
+    shelf.get()?.erase_recording(media, &folder(&app)?)
+}
+
+#[tauri::command(async)]
 pub fn read_left_recordings(shelf: Desk) -> Result<Vec<LeftView>> {
     Ok(shelf.get()?.left_recordings())
 }

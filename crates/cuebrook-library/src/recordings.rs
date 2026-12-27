@@ -627,6 +627,22 @@ impl Library {
         self.keep_session(&dir, None, folder)
     }
 
+    /// Takes a recording out of its project, and its file out of the disk. Only a file that the app made, in its folder: any other is of the
+    /// user, and is never touched.
+    pub fn erase_recording(&self, media: MediaId, folder: &Path) -> Result<()> {
+        let path = PathBuf::from(self.store().one_media(media)?.media.path);
+        if path.parent() != Some(folder)
+            || !matches!(path.extension().and_then(|end| end.to_str()), Some("wav" | "mka"))
+        {
+            return Err(Problem::NoPermission);
+        }
+        self.remove_media(media)?;
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+
     /// Ends it, and nothing of it stays.
     pub fn drop_recording(&self) -> Result<()> {
         let one = lock(&self.recording).take().ok_or(Problem::NotFound)?;
