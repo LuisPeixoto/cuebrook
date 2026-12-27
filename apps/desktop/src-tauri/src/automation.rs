@@ -102,7 +102,21 @@ fn link(program: &Path, path: &Path) -> io::Result<()> {
 /// Windows only lets an administrator make a link, so there it is a small text that calls the program.
 #[cfg(windows)]
 fn link(program: &Path, path: &Path) -> io::Result<()> {
-    fs::write(path, format!("@\"{}\" %*\r\n", program.display()))
+    fs::write(path, call(&program.display().to_string(), std::env::var("LOCALAPPDATA").ok().as_deref()))
+}
+
+/// The terminal of Windows does not read this text as UTF-8, and the folder of a person can have an accent. So that folder is written by the name
+/// that the system gives it, and when there is still an accent somewhere the terminal is told how to read.
+#[cfg(any(windows, test))]
+fn call(program: &str, local: Option<&str>) -> String {
+    let escaped = |text: &str| text.replace('%', "%%");
+    let inside = local.filter(|local| !local.is_empty()).and_then(|local| program.strip_prefix(local));
+    let place = match inside {
+        Some(rest) if rest.starts_with('\\') => format!("%LOCALAPPDATA%{}", escaped(rest)),
+        _ => escaped(program),
+    };
+    let read = if place.is_ascii() { "" } else { "@chcp 65001 >nul\r\n" };
+    format!("{read}@\"{place}\" %*\r\n")
 }
 
 /// Whether what is there is ours. Another program with the same name is never touched.
@@ -343,6 +357,16 @@ mod tests {
         assert!(!is_there(&second.join(name())));
         assert_eq!(fs::read_to_string(first.join(name())).unwrap(), "a program of someone else");
         assert!(put_command(&places[..1], &program).is_err());
+    }
+
+    #[test]
+    fn the_command_of_windows_finds_a_folder_with_an_accent() {
+        let local = Some(r"C:\Users\João\AppData\Local");
+        let inside = call(r"C:\Users\João\AppData\Local\Cuebrook\cuebrook-cli.exe", local);
+        assert_eq!(inside, "@\"%LOCALAPPDATA%\\Cuebrook\\cuebrook-cli.exe\" %*\r\n");
+        let near = call(r"C:\Users\João\AppData\LocalLow\cuebrook-cli.exe", local);
+        assert_eq!(near, "@chcp 65001 >nul\r\n@\"C:\\Users\\João\\AppData\\LocalLow\\cuebrook-cli.exe\" %*\r\n");
+        assert_eq!(call(r"D:\100%\cuebrook-cli.exe", None), "@\"D:\\100%%\\cuebrook-cli.exe\" %*\r\n");
     }
 
     #[test]
