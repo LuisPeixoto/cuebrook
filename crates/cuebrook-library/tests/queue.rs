@@ -353,6 +353,26 @@ fn a_video_leaves_with_subtitles_drawn_in_tracks_and_without_its_sound() {
     assert!(!pack.contains(out.path().to_str().unwrap()));
 }
 
+/// A piece from the middle, in every codec that this computer writes, of a format that no window plays.
+#[test]
+fn a_piece_can_be_watched_before_whatever_the_format() {
+    let home = tempfile::tempdir().unwrap();
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, &here("apps/desktop/scripts/fixtures/address.avi"));
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let text = until(&library, task, TaskState::Done).layer.unwrap();
+    let stream = library.store().one_media(one).unwrap().media.probe.audio[0].stream;
+    for codec in library.video_view(one).unwrap().encoders.iter().map(|one| one.codec) {
+        let ask: cuebrook_library::RenderAsk = serde_json::from_value(serde_json::json!({
+            "media": one, "container": "mp4", "how": "burned", "hardware": true, "codec": codec, "name": "x",
+            "languages": [{ "text": text, "title": "English" }],
+            "sound": [{ "stream": stream, "language": "en", "title": "Áudio original" }],
+        }))
+        .unwrap();
+        library.render_sample(&ask, 990).unwrap_or_else(|problem| panic!("{codec:?}: {problem}"));
+    }
+}
+
 /// Two hours, in one go, with a subtitle for each second. The file comes from outside: it is too large to be kept.
 #[test]
 #[ignore = "needs a long video in CUEBROOK_TEST_VIDEO"]

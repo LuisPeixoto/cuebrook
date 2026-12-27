@@ -136,6 +136,7 @@ impl From<MediaError> for Problem {
             MediaError::Io(error) => error.into(),
             MediaError::TimedOut => Self::Unexpected("media: too long".into()),
             MediaError::TooMuchOutput => Self::Unexpected("media: too much output".into()),
+            MediaError::Encoder => Self::NoEncoder,
             MediaError::Failed(_) => Self::Unexpected("media: failed".into()),
         }
     }

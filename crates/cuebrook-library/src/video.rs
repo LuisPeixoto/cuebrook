@@ -266,11 +266,6 @@ impl Scene {
             if let Image::Encode { encoder: used, .. } = &mut self.render.image {
                 *used = encoder.clone();
             }
-            let mut moved = false;
-            let mut go = |at: Millis| {
-                moved = true;
-                progress(at);
-            };
             let answer = match (&self.burned, &mut drawer, area) {
                 (Some((cues, style, _)), Some(drawer), Some(area)) => {
                     let mut last = (usize::MAX, 0);
@@ -295,14 +290,14 @@ impl Scene {
                     };
                     let (x, y, wide, high) = area;
                     let over = Over { x, y, width: wide, height: high, rate, draw: &mut draw };
-                    tools.render(&self.render, self.look.as_ref(), Some(over), cancel, &mut go)
+                    tools.render(&self.render, self.look.as_ref(), Some(over), cancel, &mut progress)
                 }
-                _ => tools.render(&self.render, self.look.as_ref(), None, cancel, &mut go),
+                _ => tools.render(&self.render, self.look.as_ref(), None, cancel, &mut progress),
             };
             match answer {
                 Ok(()) => return Ok(Some(encoder.clone())),
-                // It gave up before the first picture, so another one can still do it.
-                Err(MediaError::Failed(_)) if !moved && index + 1 < encoders.len() => {}
+                // A card can be busy, or refuse a picture of this size. Another encoder can still do it.
+                Err(MediaError::Encoder) if index + 1 < encoders.len() => {}
                 Err(error) => return Err(error.into()),
             }
         }

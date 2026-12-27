@@ -256,9 +256,7 @@ async function renderAll(): Promise<string> {
   const way = await until("the media", () => document.querySelector<HTMLAnchorElement>('main a[href$="/translate"]'));
   location.hash = `#/media/${way.hash.split("/")[2]}/video`;
   await until("the drawing", () => document.querySelector(".overlay img"));
-  const [watch, queue] = [
-    ...document.querySelectorAll<HTMLElement>("main .cb-page-header button"),
-  ];
+  const [watch, queue] = [...document.querySelectorAll<HTMLElement>("main .cb-page-header button")];
   watch.click();
   const film = await until("the finished piece", () => {
     const film = document.querySelector<HTMLVideoElement>(".ready-film");
@@ -324,6 +322,9 @@ const counted = () =>
 export async function restartCheck(backend: Backend, task: string): Promise<void> {
   let passed = true;
   let extra = "";
+  /** What broke in the page. Without it, a white screen says nothing. */
+  const broken: string[] = [];
+  addEventListener("error", (event) => broken.push(event.message));
   try {
     for (let tries = 0; tries < 200 && !document.documentElement.dataset.ready; tries += 1) await pause(50);
     if (task === "choose") {
@@ -350,7 +351,9 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;
-    extra = error instanceof Error ? `${error.message}\n${error.stack}` : String(error);
+    extra = [...broken.slice(0, 3), error instanceof Error ? `${error.message}\n${error.stack}` : String(error)].join(
+      "\n",
+    );
   }
   await backend.finishSelfCheck(passed, `${extra || shown()}\n`);
 }

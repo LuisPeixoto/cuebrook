@@ -59,6 +59,12 @@ pub(crate) fn size_of(dir: &Path) -> u64 {
 }
 
 impl Library {
+    /// A file alone, with its tracks and whether it is still in its place.
+    pub fn media_view(&self, id: MediaId) -> Result<MediaView> {
+        let entry = self.store().one_media(id)?;
+        Ok(MediaView { source: state(&entry), media: entry.media, tracks: entry.tracks })
+    }
+
     pub fn project_view(&self, id: ProjectId) -> Result<ProjectView> {
         let (project, entries) = {
             let store = self.store();
