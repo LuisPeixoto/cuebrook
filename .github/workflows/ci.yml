@@ -55,6 +55,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+          # It has almost two gigabytes, and the project has ten. One for each branch would take the place of FFmpeg and of the engines, that take
+          # much longer to build.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
