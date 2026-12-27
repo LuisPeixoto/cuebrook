@@ -655,7 +655,10 @@ mod tests {
         assert!((40..60).contains(&(after * 100 / before)), "{before} and {after}");
         let beats = beats.lock().unwrap();
         assert!(beats.iter().any(|beat| beat.paused) && beats.iter().all(|beat| !beat.failed && beat.lost.is_empty()));
-        assert!(beats[5].levels[0][0] > beats[5].levels[1][0] + 15.0, "{:?}", beats[5]);
+        // Of the whole recording: in one beat alone, a busy computer can bring nothing.
+        let [voice, computer] =
+            [0, 1].map(|source| beats.iter().map(|beat| beat.levels[source][0]).fold(-100.0, f32::max));
+        assert!(voice > computer + 15.0 && computer > -100.0, "{voice} and {computer}");
         let all: usize = heard.iter().map(|piece: Speech| piece.samples.len()).sum();
         assert!((all as u64 / 16).abs_diff(length) < 300, "{all}");
     }
