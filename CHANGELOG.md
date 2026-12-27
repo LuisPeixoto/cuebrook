@@ -9,6 +9,14 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- Plugins of eight kinds, in a box with no files and no network, with permissions, signatures and versions, a page to discover them, a kit and three complete examples.
+- `cuebrook` in a terminal: transcribe, translate, tell who speaks, export, convert subtitles and bring models.
+- A folder where every new file is transcribed, and a local API with a password, both off by default.
+- Projects that only open with a password, that close by themselves, and shared files with a password. The format is the one of age.
+- Signed updates of the app and, apart from it, of its components. The library is copied before.
+- A full installation for computers without internet, with the models already in a folder.
+- Uninstalling from inside the app, with the choice of what stays.
+- The full text of every licence that ships, in the app.
 - Text review by a model of this computer: grammar, punctuation, misheard words and names, accepted one by one. What changes the meaning is never suggested.
 - Analysis: summary, titles, chapters, topics, quotes, questions and answers, minutes and notes, each one with its moment.
 - People and context: names, offices and terms underlined, and what each passage does.
@@ -66,6 +74,8 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Known limits
 
+- The installers have no certificate, so the system asks before the first opening.
+- Nobody from outside has reviewed the security of plugins, of the local API, of the updates and of the projects with a password.
 - The review and the analysis were measured with short texts made for the tests. The offices of the ready glossary come from Wikidata and were not checked one by one.
 - Recording was tried with a file in the place of the microphone, and not yet with real devices on every system.
 - With four people or more, speakers can be joined. Saying how many there are helps.
