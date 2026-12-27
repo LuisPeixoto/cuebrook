@@ -1,5 +1,6 @@
 //! The local database (docs/adr/0005-storage.md). One file for the whole library, one writer, no text for people.
 
+mod context;
 mod error;
 mod library;
 mod media;
@@ -14,6 +15,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
+pub use context::{Meaning, Near, Study};
 pub use error::{Result, StorageError};
 pub use library::{NewProject, ProjectEdit, ProjectSummary};
 pub use media::{MediaEntry, NewMedia, StoredTrack};

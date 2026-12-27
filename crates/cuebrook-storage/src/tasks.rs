@@ -20,6 +20,14 @@ pub enum TaskKind {
     Sound,
     /// A voice for each line of a translation.
     Dub,
+    /// Suggestions about the writing of a text.
+    Review,
+    /// What a text is about, and what is in it.
+    Study,
+    /// The meaning of each stretch, to look for it.
+    Index,
+    /// A translation that is looked at again and graded.
+    Cross,
 }
 
 /// A task to put in the queue. The layer it writes in is born with it.
