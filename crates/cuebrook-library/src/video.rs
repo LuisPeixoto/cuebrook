@@ -52,6 +52,9 @@ pub struct SoundAsk {
     /// The number of an added file.
     #[serde(default)]
     pub extra: Option<usize>,
+    /// The dubbing of this translation, already mixed.
+    #[serde(default)]
+    pub dub: Option<LayerId>,
     pub language: String,
     pub title: String,
 }
@@ -446,6 +449,7 @@ fn scene(
                 codec,
                 language: of.language.clone(),
                 title: of.title.clone(),
+                synthetic: of.dub.is_some(),
             }
         })
         .collect::<Vec<_>>();
@@ -549,6 +553,9 @@ impl Library {
         ask.sound
             .iter()
             .map(|one| {
+                if let Some(layer) = one.dub {
+                    return Ok((self.mixed_dub(ask.media, layer)?, 0, one.clone()));
+                }
                 if let Some(extra) = one.extra {
                     let path = (*mine.get(extra).ok_or(Problem::NotFound)?).clone();
                     // The first sound of the file, that is after the picture when it is a video.

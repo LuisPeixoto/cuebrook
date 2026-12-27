@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use cuebrook_core::{MediaId, Millis, Name, Passage, Preparation, TaskId, TaskState, Word};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
-    Acceleration, Amount, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers,
-    SoundFile, Vault,
+    Acceleration, Amount, Chosen, DubState, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem,
+    Providers, SoundFile, Vault,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, Task};
@@ -546,6 +546,95 @@ fn a_sound_is_listened_to_treated_and_taken_in_pieces() {
     assert!(library.sound_view(one, false).unwrap().treated.is_none());
     assert_eq!(fs::read(&source).unwrap(), original, "the original is only read");
     assert_eq!(fs::read_dir(home.path().join("temporary")).unwrap().count(), 0, "nothing is left on the way");
+}
+
+/// The model that says a text, from a folder with its files as they are published.
+struct Speaking(Hearing, PathBuf);
+
+impl Engines for Speaking {
+    fn choose(&self, options: &Options) -> Result<Chosen, Problem> {
+        self.0.choose(options)
+    }
+
+    fn voices(&self) -> Result<cuebrook_voice::Voices, Problem> {
+        self.0.voices()
+    }
+
+    fn speaking(&self) -> Result<Vec<PathBuf>, Problem> {
+        let models =
+            ["duration_predictor", "text_encoder", "vector_estimator", "vocoder"].map(|name| format!("{name}.onnx"));
+        let names =
+            models.into_iter().chain(["tts.json", "unicode_indexer.json", "F1.json", "M1.json"].map(String::from));
+        Ok(names.map(|name| self.1.join(name)).collect())
+    }
+}
+
+#[test]
+#[ignore = "needs the model of CUEBROOK_TEST_SPEAKING"]
+fn a_translation_is_said_in_the_time_of_the_original_and_says_that_a_machine_made_it() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let model = PathBuf::from(std::env::var_os("CUEBROOK_TEST_SPEAKING").unwrap());
+    let library = open(home.path(), Arc::new(Speaking(Hearing(Counting(Arc::new(Counter::default()))), model)), 1);
+    let one = media(&library, &talk_with_a_pause(files.path()));
+    let layer = |store: &mut cuebrook_storage::Store, now| {
+        let new = cuebrook_storage::NewLayer {
+            media: one,
+            kind: cuebrook_core::LayerKind::Translation,
+            language: "pt-BR".into(),
+            source: None,
+            name: String::new(),
+            engine: String::new(),
+        };
+        let layer = store.add_layer(&new, now)?;
+        let line = |from, to, text| cuebrook_core::Segment::new(from, to, text, cuebrook_core::Origin::Machine);
+        let lines = [
+            line(500, 4_000, "Meus compatriotas americanos."),
+            line(
+                5_000,
+                6_000,
+                "Não perguntem o que o país pode fazer por vocês, e sim o que vocês podem fazer por ele.",
+            ),
+            line(7_000, 10_000, "Em 1987, 21 pessoas ouviram isto."),
+        ];
+        store.add_segments(layer, &lines)?;
+        Ok((layer, lines.map(|line| line.id)))
+    };
+    let (layer, ids) = library.change(layer).unwrap();
+    let languages = ["pt".to_owned()];
+    let view = || library.dub_view(one, layer, true, false, &languages).unwrap();
+    assert!(view().speaks && !view().mixed && view().lines.iter().all(|line| line.state == DubState::Waiting));
+    until(&library, library.make_dub(layer, &[]).unwrap(), TaskState::Done);
+    let first = view();
+    let states: Vec<_> = first.lines.iter().map(|line| line.state).collect();
+    println!(
+        "{:?}",
+        first.lines.iter().map(|line| (line.natural, line.length, line.room, line.speed)).collect::<Vec<_>>()
+    );
+    assert_eq!((states[0], states[1], first.mixed), (DubState::Fits, DubState::Long, true));
+    assert!(!first.lines[2].doubtful);
+
+    // A shorter text only for the dubbing. Nothing else is said again.
+    let mut choice = first.choice.clone();
+    choice.texts.insert(ids[1], "E vocês?".into());
+    library.choose_dub(layer, choice).unwrap();
+    assert!(!view().mixed && view().lines[1].state == DubState::Waiting && view().lines[0].state == DubState::Fits);
+    until(&library, library.make_dub(layer, &[]).unwrap(), TaskState::Done);
+    assert!(view().mixed && view().lines[1].state == DubState::Fits, "{:?}", view().lines[1]);
+    assert_eq!(view().lines[0].length, first.lines[0].length);
+
+    let out = files.path().join("dublado.mp3");
+    until(&library, library.save_dub(layer, out.clone(), SoundFile::Mp3).unwrap(), TaskState::Done);
+    let bytes = fs::read(&out).unwrap();
+    assert!(bytes.windows(23).any(|part| part == b"trainedAlgorithmicMedia"), "the file says what it is");
+    library.set_video_folder(files.path().to_owned());
+    let ask = serde_json::json!({
+        "media": one, "container": "wav", "how": "none", "hardware": false, "quality": "low", "name": "som", "languages": [],
+        "sound": [{ "dub": layer, "language": "pt", "title": "Dublagem" }],
+    });
+    let id = library.render(&serde_json::from_value(ask).unwrap()).unwrap()[0];
+    until(&library, id, TaskState::Done);
+    let bytes = fs::read(files.path().join("som.wav")).unwrap();
+    assert!(bytes.windows(23).any(|part| part == b"trainedAlgorithmicMedia"));
 }
 
 /// The choice of the user, that changes while tasks wait.

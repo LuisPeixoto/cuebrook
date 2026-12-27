@@ -12,6 +12,7 @@ use cuebrook_voice::Voices;
 use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
+use crate::dub::VOICE;
 use crate::hardware::{Hardware, hardware};
 use crate::recordings::{LiveChoice, LiveEar, ask_of};
 use crate::sound::STEMS;
@@ -238,6 +239,12 @@ impl Models {
         self.file(EARS).is_ok()
     }
 
+    /// The model that says a text is here, and the languages that it speaks.
+    pub fn speaks(&self) -> (bool, Vec<String>) {
+        let languages = find(VOICE).ok().and_then(|model| model.languages.clone()).unwrap_or_default();
+        (self.file(VOICE).is_ok(), languages)
+    }
+
     /// The model that takes a voice out of everything else is here.
     pub fn separates_voices(&self) -> bool {
         self.file(STEMS).is_ok()
@@ -373,6 +380,10 @@ impl Engines for Local {
 
     fn stems(&self) -> Result<Vec<PathBuf>> {
         self.models.files(STEMS)
+    }
+
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        self.models.files(VOICE)
     }
 
     fn ears(&self) -> Result<Ears> {

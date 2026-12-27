@@ -285,6 +285,10 @@ impl Engines for Motors {
         self.local.stems()
     }
 
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        self.local.speaking()
+    }
+
     fn ears(&self) -> Result<Ears> {
         self.local.ears()
     }

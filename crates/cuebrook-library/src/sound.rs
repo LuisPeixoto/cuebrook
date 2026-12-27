@@ -377,7 +377,7 @@ impl Runner {
             Job::Save { treatment, from, to, file, kind } => self.bench(task.id, cancel, &told, |bench| {
                 let done = bench.treat(&source, track, &treatment, Some((from, to)))?;
                 let out = free_name(&file);
-                Ok(self.tools.write_sound(&done.raw, done.rate, &done.filters, kind, &out, cancel)?)
+                Ok(self.tools.write_sound(&done.raw, done.rate, &done.filters, kind, false, &out, cancel)?)
             }),
         };
         (self.tell)(Event::Library);
@@ -447,7 +447,7 @@ impl Runner {
         let done = self.bench(task, cancel, told, |bench| {
             let done = bench.treat(source, track, treatment, None)?;
             let whole = fresh.join(WHOLE);
-            self.tools.write_sound(&done.raw, done.rate, &done.filters, SoundFile::Flac, &whole, cancel)?;
+            self.tools.write_sound(&done.raw, done.rate, &done.filters, SoundFile::Flac, false, &whole, cancel)?;
             told(94);
             self.tools.prepare(&whole, 0, &fresh, cancel, |_| {})?;
             let sides = if treatment.channels == Channels::Stereo || done.raw.channels == 2 { 2 } else { 1 };

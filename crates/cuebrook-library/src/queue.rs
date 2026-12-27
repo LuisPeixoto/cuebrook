@@ -82,6 +82,11 @@ pub trait Engines: Send + Sync {
         Err(Problem::ModelMissing)
     }
 
+    /// The files of the model that says a text, in the order of the catalogue.
+    fn speaking(&self) -> Result<Vec<PathBuf>> {
+        Err(Problem::ModelMissing)
+    }
+
     /// The same program, and the model that tells one voice from another.
     fn ears(&self) -> Result<Ears> {
         Err(Problem::ToolsMissing)
@@ -313,6 +318,7 @@ impl Runner {
             TaskKind::Render => self.render(task, cancel),
             TaskKind::Voices => self.voices(task, cancel),
             TaskKind::Sound => self.sound_task(task, cancel),
+            TaskKind::Dub => self.dub(task, cancel),
         }
     }
 

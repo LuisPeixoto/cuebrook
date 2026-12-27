@@ -229,7 +229,11 @@ fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
         project: project.id,
         project_name: project.name.into(),
         duration: media.probe.duration.map_or(0, |duration| duration.0),
-        model: if task.kind == TaskKind::Voices { crate::speakers::EARS.to_owned() } else { asked.model },
+        model: match task.kind {
+            TaskKind::Voices => crate::speakers::EARS.to_owned(),
+            TaskKind::Dub => crate::dub::VOICE.to_owned(),
+            _ => asked.model,
+        },
         service: asked.service,
         language,
         task,

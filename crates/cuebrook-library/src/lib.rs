@@ -5,6 +5,7 @@
 
 mod acceleration;
 mod captions;
+mod dub;
 mod editor;
 mod export;
 mod film;
@@ -45,6 +46,7 @@ pub use cuebrook_media::SoundFile;
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
+pub use dub::{Accepted, DubChoice, DubLine, DubState, DubView};
 pub use editor::{Difference, Match, Named, Place};
 pub use export::{Batch, Export, FileFormat};
 pub use hardware::{Hardware, hardware};
