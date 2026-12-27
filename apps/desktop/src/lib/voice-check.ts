@@ -3,7 +3,8 @@ import type { Library } from "./library.ts";
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function until<T>(what: string, find: () => T | null | undefined | false, seconds = 90): Promise<T> {
-  for (let tries = 0; tries < seconds * 20; tries += 1) {
+  // By the clock: a window behind others has slow timers.
+  for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
     const found = find();
     if (found) return found;
     const trouble = document.querySelector("main .cb-notice--negative");
@@ -31,7 +32,7 @@ const step = async (media: string, name: string) => {
   await until(`the page ${name}`, () => document.documentElement.dataset.ready?.includes(`/${name}`));
 };
 const idle = async (library: Library) => {
-  for (let tries = 0; tries < 2400; tries += 1) {
+  for (const end = performance.now() + 240_000; performance.now() < end;) {
     const tasks = await library.readTasks();
     const failed = tasks.find((one) => one.state === "failed");
     if (failed) throw new Error(`the task ${failed.kind} failed: ${JSON.stringify(failed.problem)}`);

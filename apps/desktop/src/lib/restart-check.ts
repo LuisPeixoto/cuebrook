@@ -12,7 +12,8 @@ function shown(): string {
 }
 
 async function until<T>(what: string, find: () => T | null | undefined | false): Promise<T> {
-  for (let tries = 0; tries < 1200; tries += 1) {
+  // By the clock: a window behind others has slow timers, and counting them would wait for many minutes.
+  for (const end = performance.now() + 60_000; performance.now() < end;) {
     const found = find();
     if (found) return found;
     await pause(50);
@@ -177,7 +178,11 @@ async function editAll(): Promise<string> {
   await until("the passage of before", () => rows().length === count);
 
   step("speakers");
-  (await until("the way to name", () => document.querySelector<HTMLElement>("main .cb-button--primary"))).click();
+  (
+    await until("the way to name", () =>
+      [...document.querySelectorAll<HTMLButtonElement>("main .cb-empty button")].at(-1),
+    )
+  ).click();
   write(await until("the name", () => document.querySelector<HTMLInputElement>("dialog[open] input")), "Kennedy");
   document.querySelector<HTMLElement>("dialog[open] .cb-button--primary")!.click();
   const all = await until("the person", () =>
