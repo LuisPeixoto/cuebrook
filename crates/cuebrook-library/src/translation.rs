@@ -154,7 +154,8 @@ impl Runner {
             })
             .collect();
         let mut job = Job {
-            from: (from != "und").then_some(from),
+            // In a text with more than one language, the engine sees the one of each passage.
+            from: (from != "und" && segments.iter().all(|one| one.language.is_none())).then_some(from),
             to: options.to.clone(),
             lines: segments.iter().map(|one| one.text.clone()).collect(),
             done,
@@ -162,6 +163,14 @@ impl Runner {
             tone: options.tone,
             literal: options.literal,
         };
+        // What was already said in this language is not translated: it stays as it was said.
+        for (at, one) in segments.iter().enumerate() {
+            let same = one.language.as_deref().is_some_and(|language| language == base_language(&options.to));
+            if same && job.done[at].is_none() {
+                self.write_line(layer, one, there.get(&one.id), &one.text)?;
+                job.done[at] = Some(one.text.clone());
+            }
+        }
         let letters = |job: &Job| -> u64 {
             let missing = job.lines.iter().zip(&job.done).filter(|(_, done)| done.is_none());
             missing.map(|(line, _)| line.chars().count() as u64).sum()

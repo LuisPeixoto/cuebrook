@@ -86,6 +86,7 @@ impl Runner {
         let light = cuebrook_media::light_copy(&work_dir(&self.dir, entry.media.project, task.media));
         cut(&light, start, asked.to + MARGIN, &audio)?;
         let request = Request {
+            many: None,
             model: chosen.model,
             audio,
             voice: chosen.voice,

@@ -1,5 +1,6 @@
 //! The domain and the rules of Cuebrook. Nothing here opens a file, a connection or a window.
 
+pub mod compare;
 pub mod edit;
 mod error;
 pub mod find;

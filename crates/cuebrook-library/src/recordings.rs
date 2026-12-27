@@ -360,7 +360,7 @@ impl Writing {
             // What is being said is one line, however many the model sees in it.
             let text_of = said.iter().map(|one| one.passage.text.as_str()).collect::<String>();
             let (from, to) = (said[0].passage.from, said[said.len() - 1].passage.to);
-            let passage = Passage { from, to, text: text_of, silence: 0.0, words: Vec::new() };
+            let passage = Passage { from, to, text: text_of, silence: 0.0, words: Vec::new(), language: None };
             text.now = Some(LiveLine { passage, who: None, translation: None });
         }
         drop(text);
@@ -905,7 +905,14 @@ mod tests {
     fn a_text_that_was_cut_keeps_what_is_before_the_cut() {
         let dir = tempfile::tempdir().unwrap();
         let mut paper = Paper(File::create(dir.path().join(TEXT)).ok());
-        let passage = |text: &str| Passage { from: 0, to: 900, text: text.into(), silence: 0.0, words: Vec::new() };
+        let passage = |text: &str| Passage {
+            from: 0,
+            to: 900,
+            text: text.into(),
+            silence: 0.0,
+            words: Vec::new(),
+            language: None,
+        };
         paper.write(&Kept::Language("en".into()));
         for text in ["one", "two"] {
             paper.write(&Kept::Line(LiveLine { passage: passage(text), who: Some(1), translation: None }));

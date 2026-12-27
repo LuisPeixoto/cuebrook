@@ -72,6 +72,7 @@ fn options() -> Options {
         beam: 1,
         captions: None,
         voices: None,
+        many: None,
     }
 }
 
@@ -133,7 +134,7 @@ impl Engine for Shared {
                 let (from, to) = (second * 1000, second * 1000 + 1000);
                 let text = format!(" {second}");
                 let words = vec![Word { text: text.clone(), from, to, confidence: 0.9 }];
-                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words }));
+                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words, language: None }));
                 let percent = (to - request.offset) * 100 / (total * 1000 - request.offset);
                 hear(Heard::Progress(u8::try_from(percent).unwrap()));
             }

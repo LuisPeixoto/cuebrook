@@ -421,6 +421,7 @@ mod tests {
             beam: 5,
             captions: None,
             voices: None,
+            many: None,
         };
         let own = folder.join("own.bin");
         let journal = Arc::new(Journal::open(dir.path(), "test"));

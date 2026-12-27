@@ -329,7 +329,7 @@ mod tests {
                     })
                     .collect();
                 let (from, to) = (words[0].from, words[words.len() - 1].to);
-                let passage = Passage { from, to, text: (*line).to_owned(), silence: 0.0, words };
+                let passage = Passage { from, to, text: (*line).to_owned(), silence: 0.0, words, language: None };
                 self.store.save_passage(layer, &passage).unwrap();
             }
             self.store.begin_text(layer).unwrap();

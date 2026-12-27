@@ -90,13 +90,14 @@ fn read_segment(row: &Row<'_>) -> rusqlite::Result<Segment> {
         favorite: row.get("favorite")?,
         note: row.get("note")?,
         origin: from_word(row, "origin")?,
+        language: row.get("language")?,
     })
 }
 
 pub(crate) fn put(connection: &Connection, layer: LayerId, segments: &[Segment]) -> Result<()> {
     let mut statement = connection.prepare_cached(
         "INSERT INTO segments (id, layer, start, finish, text, words, source, source_text, speaker, reviewed, locked, favorite,
-           note, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+           note, origin, language) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
     )?;
     for one in segments {
         statement.execute(params![
@@ -114,6 +115,7 @@ pub(crate) fn put(connection: &Connection, layer: LayerId, segments: &[Segment])
             one.favorite,
             one.note,
             word(&one.origin)?,
+            one.language,
         ])?;
     }
     Ok(())
@@ -228,11 +230,13 @@ impl Store {
         if self.connection.query_row(started, [layer.to_string()], |row| row.get(0))? {
             return Ok(());
         }
+        let main = self.layer(layer)?.language;
         let segments: Vec<_> = self
             .passages(layer)?
             .into_iter()
             .map(|passage| Segment {
                 words: passage.words,
+                language: passage.language.filter(|language| *language != main),
                 ..Segment::new(passage.from, passage.to, &passage.text, Origin::Machine)
             })
             .collect();

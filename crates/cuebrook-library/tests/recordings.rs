@@ -51,7 +51,7 @@ impl LiveEar for Counter {
         let to = samples.len() as u64 / 16;
         let text = format!(" {to} ms");
         let words = vec![Word { text: text.clone(), from: 0, to, confidence: 0.9 }];
-        Ok((vec![Passage { from: 0, to, text, silence: 0.0, words }], "en".into()))
+        Ok((vec![Passage { from: 0, to, text, silence: 0.0, words, language: None }], "en".into()))
     }
 }
 

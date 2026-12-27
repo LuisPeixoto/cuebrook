@@ -223,6 +223,7 @@ impl Acceleration {
         let audio = Sample(self.scratch.join(format!("sample-{:?}.raw", std::thread::current().id())));
         fs::write(&audio.0, sound)?;
         let request = Request {
+            many: None,
             model: model.to_owned(),
             audio: audio.0.clone(),
             voice: Some(self.voice.clone()),

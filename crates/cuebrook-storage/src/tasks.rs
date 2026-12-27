@@ -282,14 +282,15 @@ impl Store {
         let words =
             serde_json::to_string(&passage.words).map_err(|error| StorageError::Unexpected(error.to_string()))?;
         self.connection.execute(
-            "INSERT INTO passages (layer, start, finish, text, silence, words) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO passages (layer, start, finish, text, silence, words, language) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 layer.to_string(),
                 signed(passage.from)?,
                 signed(passage.to)?,
                 passage.text,
                 f64::from(passage.silence),
-                words
+                words,
+                passage.language,
             ],
         )?;
         Ok(())
@@ -306,6 +307,7 @@ impl Store {
                 text: row.get("text")?,
                 silence: row.get::<_, f64>("silence")? as f32,
                 words: serde_json::from_str(&words).unwrap_or_default(),
+                language: row.get("language")?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

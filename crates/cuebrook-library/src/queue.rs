@@ -40,6 +40,9 @@ pub struct Options {
     /// Finds who speaks too.
     #[serde(default)]
     pub voices: Option<VoicesAsk>,
+    /// The file has more than one language: these, or any when there are none.
+    #[serde(default)]
+    pub many: Option<Vec<String>>,
 }
 
 fn careful() -> usize {
@@ -330,7 +333,8 @@ impl Runner {
             model: chosen.model,
             audio: audio.clone(),
             voice: chosen.voice,
-            language: options.language,
+            language: options.language.filter(|_| options.many.is_none()),
+            many: options.many,
             prompt: options.prompt,
             threads: self.threads(),
             beam: options.beam,

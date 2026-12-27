@@ -62,7 +62,7 @@ pub use sound::{SoundChoice, SoundView};
 pub use speakers::{Ears, VoicesAsk, VoicesView};
 pub use subtitles::{Kept, OpenedView};
 pub use text::Change;
-pub use transcript::{Doubt, Heard, TaskView, Transcript};
+pub use transcript::{Comparison, Doubt, Heard, ResultView, TaskView, Transcript};
 pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
 pub use video::{ExtraView, How, Quality, RenderAsk, Said, Sample, SoundAsk, VideoView};
 

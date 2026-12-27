@@ -36,7 +36,7 @@ fn library() -> (TempDir, Store, ProjectId, MediaId) {
 
 fn passage(from: u64, text: &str) -> Passage {
     let word = Word { text: text.into(), from, to: from + 900, confidence: 0.5 };
-    Passage { from, to: from + 1_000, text: text.into(), silence: 0.25, words: vec![word] }
+    Passage { from, to: from + 1_000, text: text.into(), silence: 0.25, words: vec![word], language: None }
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn clearing_the_history_keeps_every_transcript_and_what_is_not_over() {
         store.move_task(id, &[TaskState::Running], state, Moment(3)).unwrap();
     }
     let layer = store.task(done).unwrap().layer.unwrap();
-    let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new() };
+    let passage = Passage { from: 0, to: 900, text: "Said.".into(), silence: 0.0, words: Vec::new(), language: None };
     store.save_passage(layer, &passage).unwrap();
     let waiting = add(&mut store);
     store.forget_finished().unwrap();

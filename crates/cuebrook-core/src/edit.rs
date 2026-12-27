@@ -3,7 +3,7 @@
 use crate::{Origin, Segment, SegmentId, Word};
 
 /// The words of a text, each with the space before it, as the engines write them.
-fn tokens(text: &str) -> Vec<String> {
+pub(crate) fn tokens(text: &str) -> Vec<String> {
     text.split_whitespace().map(|word| format!(" {word}")).collect()
 }
 
@@ -15,7 +15,7 @@ fn same(a: &str, b: &str) -> bool {
 }
 
 /// The longest list of words that both texts have in the same order, as pairs of positions.
-fn common(old: &[Word], new: &[String]) -> Vec<(usize, usize)> {
+pub(crate) fn common(old: &[Word], new: &[String]) -> Vec<(usize, usize)> {
     let start = old.iter().zip(new).take_while(|(a, b)| same(&a.text, b)).count();
     let end = old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(a, b)| same(&a.text, b)).count();
     let (a, b) = (&old[start..old.len() - end], &new[start..new.len() - end]);
