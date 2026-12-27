@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # The second one is only here until this branch is green.
+    branches: [main, fix/three-systems]
   pull_request:
 
 concurrency:
