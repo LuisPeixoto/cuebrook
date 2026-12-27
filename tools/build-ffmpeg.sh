@@ -102,7 +102,7 @@ demuxers=mp3,wav,w64,aiff,flac,aac,ogg,asf,mov,matroska,avi,mpegps,mpegts,mpegvi
 audio=mp1,mp1float,mp2,mp2float,mp3,mp3float,aac,aac_latm,ac3,eac3,dca,flac,alac,opus,vorbis,wmav1,wmav2,wmapro,wmalossless,wmavoice,amrnb,amrwb,gsm_ms,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,pcm_alaw,pcm_mulaw,pcm_u8,pcm_s8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be,pcm_bluray,pcm_dvd
 video=h264,hevc,libdav1d,vp8,vp9,mpeg1video,mpeg2video,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,h263,wmv1,wmv2,wmv3,vc1,theora,mjpeg,prores,dnxhd,dvvideo,cinepak,indeo5,rawvideo
 parsers=aac,aac_latm,ac3,av1,dca,flac,h263,h264,hevc,mjpeg,mpeg4video,mpegaudio,mpegvideo,opus,vc1,vorbis,vp8,vp9
-encoders=flac,pcm_s16le,pcm_s24le,pcm_f32le,aac,libmp3lame,mjpeg,libsvtav1,rawvideo,mov_text,subrip,ass,ssa,webvtt
+encoders=flac,pcm_s16le,pcm_s24le,pcm_f32le,aac,libmp3lame,mjpeg,libsvtav1,rawvideo,movtext,subrip,ass,ssa,webvtt
 muxers=flac,wav,mp3,ipod,mp4,mov,matroska,webm,pcm_s16le,pcm_f32le,rawvideo,image2pipe,mjpeg,null
 picture=null,format,scale,fps,thumbnail,select,trim,setpts,setsar,overlay,transpose,hflip,vflip,rotate,crop,pad,split,concat
 sound=aresample,aformat,anull,pan,atrim,asetpts,volume,volumedetect,loudnorm,dynaudnorm,acompressor,alimiter,agate,equalizer,highpass,lowpass,afftdn,anlmdn,arnndn,deesser,adeclick,adeclip,silencedetect,silenceremove,amix,adelay,atempo,apad,afade,asplit,astats,ebur128,sidechaincompress,aloop
@@ -117,7 +117,7 @@ options=(
   --enable-protocol=file,pipe
   "--pkg-config-flags=--static" "--extra-cflags=-I$libs/include" "--extra-ldflags=-L$libs/lib"
   --enable-libdav1d --enable-libsvtav1 --enable-libmp3lame
-  "--enable-demuxer=$demuxers" "--enable-decoder=$audio,$video,subrip,ass,ssa,webvtt,mov_text" "--enable-parser=$parsers"
+  "--enable-demuxer=$demuxers" "--enable-decoder=$audio,$video,subrip,ass,ssa,webvtt,movtext" "--enable-parser=$parsers"
   "--enable-encoder=$encoders" "--enable-muxer=$muxers"
   --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,vp9_superframe,av1_metadata,h264_metadata,hevc_metadata,dump_extradata
   "--enable-filter=$picture,$sound"
