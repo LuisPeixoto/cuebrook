@@ -1207,6 +1207,77 @@ export const examples: Example[] = [
     ),
   ),
   e(
+    "RecordingBar",
+    "Speech and subtitles",
+    90,
+    "While something is recorded this is always in sight.",
+    [
+      "The colour is the one of the brand, and nothing else in the app has it.",
+      "Paused is a square, and says so in words.",
+    ],
+    '<RecordingBar label="Gravando" time={1661000} title="Reunião com a prefeitura" hint="Salvo no disco" />',
+    () => (
+      <Stack>
+        <U.RecordingBar label="Gravando" time={1_661_000} title="Reunião com a prefeitura" hint="Salvo no disco" />
+        <U.RecordingBar label="Pausada" time={1_661_000} title="Reunião com a prefeitura" paused />
+      </Stack>
+    ),
+  ),
+  e(
+    "RecordingBadge",
+    "Speech and subtitles",
+    70,
+    "The same, small, for the top of every other screen.",
+    ["A click goes back to the recording."],
+    '<RecordingBadge label="Gravando" time={1661000} href="#/live" />',
+    () => <U.RecordingBadge label="Gravando" time={1_661_000} href="#" />,
+  ),
+  e(
+    "LiveRow",
+    "Speech and subtitles",
+    200,
+    "A sentence of a live text, with its translation below.",
+    ["What is still being said is softer, because it can change."],
+    '<LiveRow time={1618000} speaker="Marina" text="The archive opens at nine." translation="O arquivo abre às nove." />',
+    () => (
+      <Stack>
+        <U.LiveRow
+          time={1_618_000}
+          speaker="Marina"
+          text="The archive opens at nine tomorrow."
+          translation="O arquivo abre às nove amanhã."
+        />
+        <U.LiveRow time={1_657_000} speaker="Falante 2" tone={2} text="That is exactly what we want to" pending />
+      </Stack>
+    ),
+  ),
+  e(
+    "FloatingCaption",
+    "Speech and subtitles",
+    260,
+    "Captions over any other app.",
+    [
+      "It has the same colours in both themes, because it is over anything.",
+      "It always says that a recording is happening.",
+    ],
+    '<FloatingCaption label="Gravando" time={1661000} controls={buttons} above={original} text={translation} size="medium" />',
+    () => (
+      <U.FloatingCaption
+        label="Gravando"
+        time={1_661_000}
+        size="small"
+        controls={
+          <>
+            <button type="button">A−</button>
+            <button type="button">A+</button>
+          </>
+        }
+        above="Some of the boxes were damaged by the flood."
+        text="Algumas caixas foram danificadas pela enchente."
+      />
+    ),
+  ),
+  e(
     "LevelMeter",
     "Speech and subtitles",
     90,
