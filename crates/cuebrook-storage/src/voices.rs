@@ -1,6 +1,6 @@
-//! The voices of a recording: who speaks when, and what tells one from another.
+//! The voices and the sound of a recording: who speaks when, what tells one voice from another, and what was chosen for the sound.
 
-use cuebrook_core::{MediaId, ProjectId, Speaker, SpeakerId, Turn};
+use cuebrook_core::{MediaId, Moment, ProjectId, Speaker, SpeakerId, Turn};
 use rusqlite::{Connection, params};
 
 use crate::library::{from_word, parsed};
@@ -99,5 +99,43 @@ impl Store {
         let sql = "DELETE FROM signatures WHERE speaker IN
              (SELECT s.id FROM speakers s JOIN media m ON m.id = s.media WHERE m.project = ?1)";
         Ok(self.connection.execute(sql, [project.to_string()])?)
+    }
+
+    /// What was chosen for the sound of a file, as who asked wrote it.
+    pub fn sound_choice(&self, media: MediaId) -> Result<String> {
+        let sql = "SELECT sound FROM media WHERE id = ?1";
+        Ok(self.connection.query_row(sql, [media.to_string()], |row| row.get(0))?)
+    }
+
+    pub fn set_sound_choice(&mut self, media: MediaId, choice: &str) -> Result<()> {
+        let changed = self
+            .connection
+            .execute("UPDATE media SET sound = ?2 WHERE id = ?1", [media.to_string(), choice.to_owned()])?;
+        if changed == 1 { Ok(()) } else { Err(StorageError::NotFound) }
+    }
+
+    /// The treatments that were saved: id, name and what is in it.
+    pub fn treatments(&self) -> Result<Vec<(String, String, String)>> {
+        let mut statement =
+            self.connection.prepare_cached("SELECT id, name, treatment FROM treatments ORDER BY name, id")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Saves a treatment. One with the same name gives its place.
+    pub fn save_treatment(&mut self, name: &str, treatment: &str, now: Moment) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute("DELETE FROM treatments WHERE name = ?1", [name])?;
+        transaction.execute(
+            "INSERT INTO treatments (id, name, treatment, changed) VALUES (?1, ?2, ?3, ?4)",
+            params![uuid::Uuid::now_v7().hyphenated().to_string(), name, treatment, now.0],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_treatment(&mut self, id: &str) -> Result<()> {
+        self.connection.execute("DELETE FROM treatments WHERE id = ?1", [id])?;
+        Ok(())
     }
 }

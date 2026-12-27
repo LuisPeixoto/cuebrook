@@ -170,6 +170,12 @@ impl Library {
         Ok(Some(columns.into_iter().map(|peak| [peak.low, peak.high]).collect()))
     }
 
+    /// The waveform of the treated copy, in its own time.
+    pub fn treated_waveform(&self, id: MediaId, from: Millis, to: Millis, width: usize) -> Result<Vec<[i8; 2]>> {
+        let columns = Peaks::read(&self.treated_dir(id)?)?.columns(from, to, width.min(8_192));
+        Ok(columns.into_iter().map(|peak| [peak.low, peak.high]).collect())
+    }
+
     /// Examines a file again, for the screen that explains what is wrong with it.
     pub fn check_media(&self, id: MediaId) -> Result<cuebrook_core::Check> {
         let entry = self.store().one_media(id)?;

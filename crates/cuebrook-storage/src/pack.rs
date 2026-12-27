@@ -24,7 +24,7 @@ const TABLES: &[(&str, &str)] = &[
     ("segments", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     ("edits", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     // What made a file knows the folder where it went, that is nobody else's business.
-    ("tasks", "kind <> 'render' AND media IN (SELECT id FROM media WHERE project = ?1)"),
+    ("tasks", "kind NOT IN ('render', 'sound') AND media IN (SELECT id FROM media WHERE project = ?1)"),
     ("glossaries", "id IN (SELECT glossary FROM glossary_projects WHERE project = ?1)"),
     ("glossary_projects", "project = ?1"),
     ("terms", "glossary IN (SELECT glossary FROM glossary_projects WHERE project = ?1)"),

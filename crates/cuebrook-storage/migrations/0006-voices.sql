@@ -13,3 +13,14 @@ CREATE TABLE signatures (
   speaker TEXT PRIMARY KEY REFERENCES speakers(id) ON DELETE CASCADE,
   signature TEXT NOT NULL
 ) STRICT;
+
+-- What a person chose to do to the sound of a file, and whether the text is made from what comes out. Written by who asks.
+ALTER TABLE media ADD COLUMN sound TEXT NOT NULL DEFAULT '{}';
+
+-- The treatments that a person saved, for any project.
+CREATE TABLE treatments (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  treatment TEXT NOT NULL,
+  changed INTEGER NOT NULL
+) STRICT;

@@ -7,16 +7,16 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
-use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState};
+use cuebrook_core::{LayerId, MediaId, Moment, Passage, TaskId, TaskState, TimeMap};
 use cuebrook_engine::{Engine, EngineError, Heard, Request};
 use cuebrook_language::Translator;
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewTask, Store, Task, TaskKind};
-use cuebrook_voice::VoiceError;
+use cuebrook_voice::{VoiceError, Voices};
 use serde::{Deserialize, Serialize};
 
 use crate::speakers::Ears;
-use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, VoicesAsk, lock, now, work_dir};
+use crate::{Event, Journal, Library, Note, Problem, Result, Tell, Translation, VoicesAsk, lock, now};
 
 /// What a person chooses for a transcription.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,7 +68,17 @@ pub trait Engines: Send + Sync {
         Err(Problem::ModelMissing)
     }
 
-    /// The program that knows voices, and the model that tells one from another.
+    /// The program that knows voices.
+    fn voices(&self) -> Result<Voices> {
+        Err(Problem::ToolsMissing)
+    }
+
+    /// The two files of the model that takes a voice out of everything else.
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        Err(Problem::ModelMissing)
+    }
+
+    /// The same program, and the model that tells one voice from another.
     fn ears(&self) -> Result<Ears> {
         Err(Problem::ToolsMissing)
     }
@@ -278,6 +288,7 @@ impl Runner {
             TaskKind::Rehear => self.rehear(task, cancel),
             TaskKind::Render => self.render(task, cancel),
             TaskKind::Voices => self.voices(task, cancel),
+            TaskKind::Sound => self.sound_task(task, cancel),
         }
     }
 
@@ -291,7 +302,8 @@ impl Runner {
         let ears = options.voices.as_ref().map(|_| self.engines.ears()).transpose()?;
         let audio = self.sound(task);
         let start = Instant::now();
-        self.tools.raw_sound(&work_dir(&self.dir, entry.media.project, task.media), &audio, cancel)?;
+        let (heard, map) = self.sound_of(task.id, &entry, cancel)?;
+        self.tools.raw_sound(&heard, &audio, cancel)?;
         let total = fs::metadata(&audio)?.len() / 32;
         let request = Request {
             model: chosen.model,
@@ -302,7 +314,7 @@ impl Runner {
             threads: self.threads(),
             beam: options.beam,
             // Right after the last passage that is saved. Zero is the start, and everything else is going on.
-            offset: task.saved.min(total),
+            offset: map.as_ref().map_or(task.saved, |map| map.treated(task.saved)).min(total),
         };
         if let Some(service) = &options.service {
             let spent = lock(&self.store).spent(service, self.engines.month_start())?;
@@ -326,7 +338,7 @@ impl Runner {
             }
             Heard::Passage(passage) => {
                 if lost.is_none() && !cancel.load(Ordering::Relaxed) {
-                    lost = self.save(task.id, layer, &passage).err();
+                    lost = self.save(task.id, layer, &in_original(passage, map.as_ref())).err();
                     if lost.is_some() {
                         // Without a place to write, every minute more is lost work.
                         cancel.store(true, Ordering::Relaxed);
@@ -348,7 +360,7 @@ impl Runner {
                 let done = total * (share + (100 - share) * u64::from(percent) / 100) / 100;
                 (self.tell)(Event::Transcribing { task: task.id, done, total });
             };
-            self.find_voices(ears, layer, &audio, ask, cancel, &mut told)?;
+            self.find_voices(ears, layer, (&audio, map.as_ref()), ask, cancel, &mut told)?;
         }
         if let Some(style) = &options.captions {
             match crate::captions::make(&self.store, layer, Some(style)) {
@@ -367,6 +379,18 @@ impl Runner {
         (self.tell)(Event::Passage { task });
         Ok(())
     }
+}
+
+/// What was heard in a treated sound, in the time of the original.
+fn in_original(mut passage: Passage, map: Option<&TimeMap>) -> Passage {
+    if let Some(map) = map {
+        let place = |from: &mut u64, to: &mut u64| {
+            (*from, *to) = (map.original(*from), map.original_end(*to).max(map.original(*from)))
+        };
+        place(&mut passage.from, &mut passage.to);
+        passage.words.iter_mut().for_each(|word| place(&mut word.from, &mut word.to));
+    }
+    passage
 }
 
 impl From<VoiceError> for Problem {

@@ -7,7 +7,8 @@ use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use cuebrook_core::{
-    Layer, LayerId, LayerKind, MediaId, ProjectId, Role, Segment, Speaker, SpeakerId, TaskId, Together, Turn, voices,
+    Layer, LayerId, LayerKind, MediaId, ProjectId, Role, Segment, Speaker, SpeakerId, TaskId, TimeMap, Together, Turn,
+    voices,
 };
 use cuebrook_storage::{NewTask, Store, Task, TaskKind};
 use cuebrook_voice::{People, SAME, Search, Voices, alike};
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::editor::TONES;
 use crate::queue::Runner;
-use crate::{Event, Library, Note, Problem, Result, lock, now, work_dir};
+use crate::{Event, Library, Note, Problem, Result, lock, now};
 
 /// The model of the catalogue that tells one voice from another.
 pub(crate) const EARS: &str = "titanet-small";
@@ -64,9 +65,10 @@ impl Runner {
         let ears = self.engines.ears()?;
         let entry = lock(&self.store).one_media(task.media)?;
         let audio = self.sound(task);
-        self.tools.raw_sound(&work_dir(&self.dir, entry.media.project, task.media), &audio, cancel)?;
+        let (heard, map) = self.sound_of(task.id, &entry, cancel)?;
+        self.tools.raw_sound(&heard, &audio, cancel)?;
         let total = fs::metadata(&audio)?.len() / 32;
-        self.find_voices(&ears, layer, &audio, &ask, cancel, &mut |percent| {
+        self.find_voices(&ears, layer, (&audio, map.as_ref()), &ask, cancel, &mut |percent| {
             (self.tell)(Event::Transcribing { task: task.id, done: total * u64::from(percent) / 100, total });
         })
     }
@@ -75,7 +77,7 @@ impl Runner {
         &self,
         ears: &Ears,
         layer: LayerId,
-        audio: &Path,
+        (audio, map): (&Path, Option<&TimeMap>),
         ask: &VoicesAsk,
         cancel: &AtomicBool,
         told: &mut dyn FnMut(u8),
@@ -95,7 +97,13 @@ impl Runner {
             signatures: ask.remember,
             threads: self.threads(),
         };
-        let found = ears.voices.people(&search, cancel, told)?;
+        let mut found = ears.voices.people(&search, cancel, told)?;
+        if let Some(map) = map {
+            for turn in &mut found.turns {
+                (turn.from, turn.to) = (map.original(turn.from), map.original_end(turn.to));
+            }
+            found.turns.retain(|turn| turn.from < turn.to);
+        }
         let people = found.count();
         let touched = put_people(&mut lock(&self.store), layer, &found, ask)?;
         for layer in touched {

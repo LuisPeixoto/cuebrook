@@ -290,6 +290,10 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
         faces.insert(speaker.id, copy.id);
         crate::text::save_speaker(transaction, to, &copy, created)?;
     }
+    transaction.execute(
+        "UPDATE media SET sound = (SELECT sound FROM media WHERE id = ?1) WHERE id = ?2",
+        [from.to_string(), to.to_string()],
+    )?;
     let turns = crate::voices::turns(transaction, from)?;
     let turns: Vec<_> =
         turns.into_iter().filter_map(|turn| Some(Turn { speaker: *faces.get(&turn.speaker)?, ..turn })).collect();

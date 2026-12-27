@@ -267,6 +267,14 @@ impl Engines for Motors {
         }
     }
 
+    fn voices(&self) -> Result<cuebrook_voice::Voices> {
+        self.local.voices()
+    }
+
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        self.local.stems()
+    }
+
     fn ears(&self) -> Result<Ears> {
         self.local.ears()
     }

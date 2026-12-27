@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
 use crate::hardware::{Hardware, hardware};
+use crate::sound::STEMS;
 use crate::speakers::{EARS, Ears};
 use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
 
@@ -236,6 +237,17 @@ impl Models {
         self.file(EARS).is_ok()
     }
 
+    /// The model that takes a voice out of everything else is here.
+    pub fn separates_voices(&self) -> bool {
+        self.file(STEMS).is_ok()
+    }
+
+    /// Every file of a model of the catalogue that is here whole.
+    fn files(&self, id: &str) -> Result<Vec<PathBuf>> {
+        self.file(id)?;
+        Ok(self.folder.paths(find(id)?))
+    }
+
     /// The file of an installed model, of the catalogue or of the user.
     fn file(&self, id: &str) -> Result<PathBuf> {
         if let Ok(model) = find(id) {
@@ -299,7 +311,7 @@ impl Local {
     }
 
     /// The program that knows voices, with the small models beside the detector of speech.
-    pub(crate) fn voices(&self) -> Result<Voices> {
+    fn voice_program(&self) -> Result<Voices> {
         let program = self.program.with_file_name(format!("cuebrook-voice{}", std::env::consts::EXE_SUFFIX));
         let shipped = |name: &str| self.voice.with_file_name(name);
         let voices = Voices {
@@ -344,8 +356,16 @@ impl Engines for Local {
         Ok(Chosen { engine, model, voice: Some(self.voice.clone()) })
     }
 
+    fn voices(&self) -> Result<Voices> {
+        self.voice_program()
+    }
+
+    fn stems(&self) -> Result<Vec<PathBuf>> {
+        self.models.files(STEMS)
+    }
+
     fn ears(&self) -> Result<Ears> {
-        let voices = self.voices()?;
+        let voices = self.voice_program()?;
         Ok(Ears { voices, model: self.models.file(EARS)? })
     }
 }
