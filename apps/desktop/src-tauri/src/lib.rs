@@ -3,6 +3,7 @@
 mod awake;
 mod captions;
 mod commands;
+mod context;
 mod dub;
 mod editor;
 mod recording;
@@ -166,6 +167,27 @@ pub fn run() {
             recording::nudge_captions,
             recording::fit_captions,
             recording::show_main,
+            context::review_text,
+            context::read_review,
+            context::judge_suggestions,
+            context::study_text,
+            context::read_analysis,
+            context::read_context,
+            context::use_name,
+            context::keep_name,
+            context::read_idioms,
+            context::cross_review,
+            context::read_cross,
+            context::read_uneven,
+            context::read_ready_glossary,
+            context::add_ready_glossary,
+            context::find_meaning,
+            context::read_index,
+            context::update_index,
+            context::read_themes,
+            context::read_searches,
+            context::save_search,
+            context::remove_search,
             dub::read_dub,
             dub::set_dub,
             dub::make_dub,
