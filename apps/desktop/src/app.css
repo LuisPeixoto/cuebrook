@@ -154,7 +154,7 @@ body {
 .with-side > .stack {
   gap: var(--space-4);
 }
-.end {
+.level {
   margin: 0;
   text-align: end;
 }

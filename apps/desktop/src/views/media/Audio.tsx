@@ -244,7 +244,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
       <div className="with-side">
         <div className="stack">
           <Panel>
-            {heard && <p className="end quiet text-small">{level(heard.level)}</p>}
+            {heard && <p className="level quiet text-small">{level(heard.level)}</p>}
             <SpanTrack label={t.original} from={0} to={duration}>
               <Waveform
                 label={t.original}
@@ -258,7 +258,7 @@ function Bench(props: { media: string; name: string; duration: number; view: Sou
                 onSelect={choose}
               />
             </SpanTrack>
-            {treated && <p className="end quiet text-small">{level(treated.level)}</p>}
+            {treated && <p className="level quiet text-small">{level(treated.level)}</p>}
             <SpanTrack label={t.treated} from={0} to={duration}>
               {treated ? (
                 <Waveform
