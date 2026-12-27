@@ -651,6 +651,16 @@ impl Library {
         if file.is_file() { Ok(file) } else { Err(Problem::SoundNotReady) }
     }
 
+    /// The translations of a file whose dubbing is mixed.
+    pub(crate) fn mixed_dubs(&self, media: MediaId) -> Result<Vec<LayerId>> {
+        let (entry, layers) = {
+            let store = self.store();
+            (store.one_media(media)?, store.layers(media)?)
+        };
+        let ready = |layer: &LayerId| self.dub_dir(&entry, *layer).join(MIX).is_file();
+        Ok(layers.into_iter().map(|layer| layer.id).filter(ready).collect())
+    }
+
     /// The light copy of the mixed sound, to be heard with the video.
     pub fn light_dub(&self, media: MediaId, layer: LayerId) -> Result<PathBuf> {
         let entry = self.store().one_media(media)?;

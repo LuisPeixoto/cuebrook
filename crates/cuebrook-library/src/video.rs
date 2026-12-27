@@ -134,6 +134,8 @@ pub struct VideoView {
     pub folder: Option<String>,
     pub free: Option<u64>,
     pub extras: Vec<ExtraView>,
+    /// The translations that have a dubbing ready to go in a video.
+    pub dubs: Vec<LayerId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -518,6 +520,7 @@ impl Library {
             encoders,
             free: folder.as_deref().and_then(cuebrook_models::free_space),
             folder: folder.map(|folder| folder.to_string_lossy().into_owned()),
+            dubs: self.mixed_dubs(media)?,
             extras: studio.extras.iter().filter(|(of, ..)| *of == media).map(|(.., view)| view.clone()).collect(),
         })
     }
