@@ -191,11 +191,13 @@ impl Library {
     }
 
     /// What is near in meaning to a question, in any language.
-    pub fn find_meaning(&self, sense: &Sense, text: &str) -> Result<Vec<NearView>> {
+    pub fn find_meaning(&self, text: &str) -> Result<Vec<NearView>> {
         let text: String = text.trim().chars().take(500).collect();
         if text.is_empty() {
             return Ok(Vec::new());
         }
+        let queue = self.queue.as_ref().ok_or(Problem::ToolsMissing)?;
+        let sense = queue.engines().sense(queue.threads())?;
         let asked = format!("task: search result | query: {text}");
         let vector = sense.read(&[asked], &AtomicBool::new(false), &mut |_| {})?.pop().unwrap_or_default();
         let found = self.store().nearest(&vector, 40, LEAST)?;

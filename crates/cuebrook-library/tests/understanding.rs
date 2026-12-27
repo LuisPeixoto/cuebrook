@@ -481,13 +481,34 @@ fn a_question_finds_what_was_said_in_other_words_and_in_another_language() {
     }
     let after = here.library.index_view().unwrap();
     assert!(after.ready == 1 && after.bytes > 0 && here.library.update_index().unwrap().is_empty());
-    let sense = sense(4).unwrap();
     for (question, start) in
         [("unsigned order", "Eu achei"), ("receita de bolo", "A receita"), ("futebol", "O campeonato")]
     {
-        let found = here.library.find_meaning(&sense, question).unwrap();
+        let found = here.library.find_meaning(question).unwrap();
         println!("{question}: {:?}", found.iter().map(|one| (one.near, &one.text)).collect::<Vec<_>>());
         assert!(found[0].text.starts_with(start) && found[0].near != Nearness::Related, "{question}");
     }
-    assert!(here.library.find_meaning(&sense, "  ").unwrap().is_empty());
+    assert!(here.library.find_meaning("  ").unwrap().is_empty());
+}
+
+#[test]
+fn a_text_with_paragraphs_is_exported_in_them_and_what_was_heard_is_still_there() {
+    use cuebrook_core::Passage;
+    let here = here(&["The river rose.", "Nobody slept.", "Years later, we came back."]);
+    let heard =
+        Passage { from: 0, to: 900, text: " the river rows".into(), silence: 0.0, words: Vec::new(), language: None };
+    {
+        let mut store = here.library.store();
+        store.save_passage(here.source, &heard).unwrap();
+        let old = store.segments(here.source).unwrap()[2].clone();
+        let new = Segment { paragraph: true, ..old.clone() };
+        store.change_text(here.source, "review", &[old.id], &[new], Moment(3)).unwrap();
+    }
+    let text = |verbatim: bool, format: &str| {
+        let ask = serde_json::json!({ "layer": here.source, "format": format, "verbatim": verbatim });
+        here.library.text_of(&serde_json::from_value(ask).unwrap()).unwrap()
+    };
+    assert_eq!(text(false, "txt"), "The river rose. Nobody slept.\nYears later, we came back.\n");
+    assert_eq!(text(true, "txt"), "the river rows\n");
+    assert_eq!(text(false, "srt").matches("-->").count(), 3, "a subtitle is not a paragraph");
 }
