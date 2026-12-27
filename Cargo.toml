@@ -23,11 +23,13 @@ cuebrook-library = { path = "crates/cuebrook-library" }
 cuebrook-media = { path = "crates/cuebrook-media" }
 cuebrook-models = { path = "crates/cuebrook-models" }
 cuebrook-network = { path = "crates/cuebrook-network" }
+cuebrook-plugins = { path = "crates/cuebrook-plugins" }
 cuebrook-process = { path = "crates/cuebrook-process" }
 cuebrook-providers = { path = "crates/cuebrook-providers" }
 cuebrook-storage = { path = "crates/cuebrook-storage" }
 cuebrook-subtitles = { path = "crates/cuebrook-subtitles" }
 cuebrook-voice = { path = "crates/cuebrook-voice" }
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "alloc"] }
 base64 = "0.22"
 chardetng = "1"
 cosmic-text = "0.19"
@@ -51,6 +53,8 @@ tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 tiny-skia = "0.12"
 unicode-script = "0.5"
+wasmi = "2"
+wat = "1"
 whatlang = "0.16"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["serde", "v7"] }

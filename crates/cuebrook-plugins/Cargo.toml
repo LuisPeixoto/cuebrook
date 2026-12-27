@@ -1,0 +1,27 @@
+[package]
+name = "cuebrook-plugins"
+description = "Plugins: what they are, where they live, what they may do, and the box where they run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
+cuebrook-process.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+wasmi.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wat.workspace = true
+
+[lints]
+workspace = true
