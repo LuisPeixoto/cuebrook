@@ -2485,6 +2485,9 @@ export const en: Messages = {
     queued: { one: "{count} video in the queue.", other: "{count} videos in the queue." },
     backToPreview: "Back to the preview",
     isReady: "A piece of the final file",
+    unplayable: "The piece is ready, but this system does not play its format here.",
+    unplayableBody:
+      "The final video does not change. To watch it on this page, install the video codecs of the system.",
     same: "Preview identical to the final file",
     tracks: "Tracks of the file",
     addTrack: "Add audio track",
