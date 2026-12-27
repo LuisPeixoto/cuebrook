@@ -654,6 +654,11 @@ fn a_closed_project_leaves_nothing_to_read_and_comes_back_as_it_was() {
             .unwrap()
             .iter_mut()
             .for_each(|row| drop(row.as_object_mut().unwrap().remove("id")));
+        // An open project prepares its files again at once, and this one is nowhere, so how far that went is of the moment.
+        for row in all["tables"]["media"].as_array_mut().unwrap() {
+            assert!(["waiting", "failed"].contains(&row["preparation"].as_str().unwrap()), "{row}");
+            row["preparation"] = serde_json::Value::Null;
+        }
     }
     assert_eq!(before, after);
     let query = serde_json::from_value(serde_json::json!({ "text": "drawbridge" })).unwrap();
