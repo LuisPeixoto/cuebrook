@@ -100,6 +100,9 @@ pub enum Note {
         seconds: u64,
         took: u64,
     },
+    Recorded {
+        seconds: u64,
+    },
     PeopleFound {
         people: usize,
         took: u64,
@@ -147,6 +150,7 @@ impl Note {
             | Self::Rendered { .. }
             | Self::Transcribed { .. }
             | Self::PeopleFound { .. }
+            | Self::Recorded { .. }
             | Self::NotTranscribed { .. }
             | Self::TasksRecovered { .. } => Module::Tasks,
             Self::Imported { .. } => Module::Import,

@@ -70,6 +70,11 @@ pub enum Problem {
     NotAProject,
     /// A table without a column of terms.
     NotAGlossary,
+    /// There is no microphone, or the one that was chosen left.
+    NoDevice,
+    /// The system did not let the app hear.
+    NotAllowed,
+    AlreadyRecording,
     /// The engine ended without an answer.
     EngineFailed,
     Cancelled,

@@ -180,9 +180,10 @@ pub struct Speech {
 }
 
 impl Recorder {
-    /// Starts to record in a folder that exists. `tell` hears how it is, and `speech` gets the sound for the models.
+    /// Starts to record in a folder that exists. `tell` hears how it is, and `speech` gets the sound for the models. Without a folder nothing is
+    /// written: it is to see that the sound arrives.
     pub fn start(
-        dir: &Path,
+        dir: Option<&Path>,
         order: &Order,
         tell: impl Fn(Beat) + Send + 'static,
         speech: Option<Sender<Speech>>,
@@ -197,11 +198,14 @@ impl Recorder {
             gains: order.sources.iter().map(|source| AtomicI32::new(source.gain)).collect(),
         });
         let (opened, answer) = channel();
-        let (dir, order, shared) = (dir.to_owned(), order.clone(), Arc::clone(&control));
+        let (dir, order, shared) = (dir.map(Path::to_owned), order.clone(), Arc::clone(&control));
         // The streams of some systems can only live in the thread that opened them.
         let thread = thread::spawn(move || {
-            let lines: Result<Vec<_>, _> =
-                made.iter().zip(&order.sources).map(|(track, wanted)| Line::open(&dir, track, wanted)).collect();
+            let lines: Result<Vec<_>, _> = made
+                .iter()
+                .zip(&order.sources)
+                .map(|(track, wanted)| Line::open(dir.as_deref(), track, wanted))
+                .collect();
             match lines {
                 Ok(lines) => {
                     let _ = opened.send(Ok(()));
@@ -270,7 +274,7 @@ struct Line {
     given: usize,
     full: Resampler,
     speech: Resampler,
-    file: BufWriter<File>,
+    file: Option<BufWriter<File>>,
     channels: usize,
     fine: bool,
     /// Frames that are in the file.
@@ -281,10 +285,10 @@ struct Line {
 }
 
 impl Line {
-    fn open(dir: &Path, track: &Track, wanted: &Wanted) -> Result<Self, SoundError> {
+    fn open(dir: Option<&Path>, track: &Track, wanted: &Wanted) -> Result<Self, SoundError> {
         let inlet = Arc::new(Inlet::default());
         let (tap, rate, given) = listen(wanted, &inlet)?;
-        let file = File::create(dir.join(&track.file)).map_err(|_| SoundError::Missing)?;
+        let file = dir.map(|dir| File::create(dir.join(&track.file))).transpose().map_err(|_| SoundError::Missing)?;
         Ok(Self {
             wanted: wanted.clone(),
             tap: Some(tap),
@@ -292,7 +296,7 @@ impl Line {
             given,
             full: Resampler::new(rate, RECORDED, track.channels),
             speech: Resampler::new(RECORDED, SPEECH, 1),
-            file: BufWriter::with_capacity(1 << 18, file),
+            file: file.map(|file| BufWriter::with_capacity(1 << 18, file)),
             channels: track.channels,
             fine: track.fine,
             done: 0,
@@ -355,18 +359,29 @@ impl Line {
     }
 
     fn save(&mut self) -> io::Result<()> {
+        self.done += (self.ready.len() / self.channels) as u64;
+        let Some(file) = &mut self.file else {
+            self.ready.clear();
+            return Ok(());
+        };
         if self.fine {
             for value in &self.ready {
-                self.file.write_all(&value.to_le_bytes())?;
+                file.write_all(&value.to_le_bytes())?;
             }
         } else {
             for value in &self.ready {
-                self.file.write_all(&whole(*value).to_le_bytes())?;
+                file.write_all(&whole(*value).to_le_bytes())?;
             }
         }
-        self.done += (self.ready.len() / self.channels) as u64;
         self.ready.clear();
-        self.file.flush()
+        file.flush()
+    }
+
+    /// What was given to the system goes to the disk.
+    fn sync(&mut self) -> io::Result<()> {
+        let Some(file) = &mut self.file else { return Ok(()) };
+        file.flush()?;
+        file.get_ref().sync_data()
     }
 
     fn peaks(&self) -> Vec<f32> {
@@ -430,7 +445,7 @@ fn write(
             failed = lines.iter_mut().any(|line| line.save().is_err());
             if synced.elapsed() > Duration::from_secs(1) {
                 synced = Instant::now();
-                failed |= lines.iter().any(|line| line.file.get_ref().sync_data().is_err());
+                failed |= lines.iter_mut().any(|line| line.sync().is_err());
             }
         } else {
             lines.iter_mut().for_each(|line| line.ready.clear());
@@ -439,8 +454,7 @@ fn write(
         tell(Beat { at, paused: paused || waiting, waiting, levels, lost, failed });
         if over || failed {
             for line in &mut lines {
-                let _ = line.file.flush();
-                let _ = line.file.get_ref().sync_all();
+                let _ = line.sync();
             }
             return at;
         }
@@ -568,7 +582,7 @@ mod tests {
             given: 1,
             full: Resampler::new(RECORDED, RECORDED, channels),
             speech: Resampler::new(RECORDED, SPEECH, 1),
-            file: BufWriter::new(File::create(dir.join("line")).unwrap()),
+            file: Some(BufWriter::new(File::create(dir.join("line")).unwrap())),
             channels,
             fine: false,
             done: 0,
@@ -617,7 +631,8 @@ mod tests {
         let beats = Arc::new(Mutex::new(Vec::new()));
         let (kept, (speech, heard)) = (Arc::clone(&beats), channel());
         let recorder =
-            Recorder::start(dir.path(), &order, move |beat| kept.lock().unwrap().push(beat), Some(speech)).unwrap();
+            Recorder::start(Some(dir.path()), &order, move |beat| kept.lock().unwrap().push(beat), Some(speech))
+                .unwrap();
         thread::sleep(Duration::from_millis(1_500));
         // Whoever reads the file now finds everything but the last instant, as after a fall.
         let there = samples(&dir.path().join(&made[0].file)).len();

@@ -5,14 +5,15 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use cuebrook_engine::Worker;
-use cuebrook_language::{Family, LocalTranslator, Translator};
+use cuebrook_engine::{Listener, Worker};
+use cuebrook_language::{Family, LiveTranslator, LocalTranslator, Translator};
 use cuebrook_models::{Folder, Installed, Model, ModelError, Network, State, catalogue, family_of};
 use cuebrook_voice::Voices;
 use serde::Serialize;
 
 use crate::acceleration::{Acceleration, Measure, Trial};
 use crate::hardware::{Hardware, hardware};
+use crate::recordings::{LiveChoice, LiveEar, ask_of};
 use crate::sound::STEMS;
 use crate::speakers::{EARS, Ears};
 use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
@@ -354,6 +355,16 @@ impl Engines for Local {
         let model = self.models.file(&options.model)?;
         let engine = self.acceleration.engine(self.sure()?, &options.model, &model);
         Ok(Chosen { engine, model, voice: Some(self.voice.clone()) })
+    }
+
+    fn live_ear(&self, live: &LiveChoice, threads: usize, cancel: &AtomicBool) -> Result<Box<dyn LiveEar>> {
+        let model = self.models.file(&live.model)?;
+        let worker = self.acceleration.worker(self.sure()?, &live.model);
+        Ok(Box::new(Listener::start(&worker, &ask_of(live, model, threads), cancel)?))
+    }
+
+    fn live_translator(&self, model: &str, threads: usize) -> Result<LiveTranslator> {
+        Ok(self.language_model(model, threads)?.open()?)
     }
 
     fn voices(&self) -> Result<Voices> {
