@@ -17,6 +17,8 @@ struct Seen(Mutex<Vec<Call>>);
 impl Fetch for Seen {
     fn fetch(&self, _: &Manifest, call: &Call) -> Result<Reply, String> {
         self.0.lock().unwrap().push(call.clone());
+        // A slow network: who said everything at once already left when the reply comes, and its answer still counts.
+        std::thread::sleep(Duration::from_millis(500));
         Ok(Reply { status: 200, body: b"{\"ok\":true}".to_vec() })
     }
 }

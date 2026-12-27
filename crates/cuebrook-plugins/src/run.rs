@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -129,7 +130,11 @@ impl Runner {
         let say = |talk: &mut Talk, line: &Value| -> Result<()> {
             let mut bytes = serde_json::to_vec(line).map_err(|_| PluginError::Failed("a request".into()))?;
             bytes.push(b'\n');
-            talk.give(&bytes).map_err(gone)
+            match talk.give(&bytes) {
+                // It left without waiting for this. What it said before is still to be heard, and may be the whole answer.
+                Err(ProcessError::Io(error)) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
+                given => given.map_err(gone),
+            }
         };
         say(&mut talk, ask)?;
         let (mut heard, mut calls) = (Instant::now(), 0);
@@ -208,7 +213,7 @@ fn gone(error: ProcessError) -> PluginError {
     match error {
         ProcessError::Cancelled => PluginError::Cancelled,
         ProcessError::TimedOut => PluginError::TimedOut,
-        ProcessError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => PluginError::Io(error),
+        ProcessError::Io(error) if error.kind() == ErrorKind::NotFound => PluginError::Io(error),
         _ => PluginError::Failed("it ended before it answered".into()),
     }
 }
