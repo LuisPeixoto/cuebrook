@@ -31,13 +31,24 @@ pub struct Device {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase", tag = "kind")]
-enum Line {
+pub(crate) enum Line {
     Ready,
     Device(Device),
-    Progress { percent: u8 },
+    Progress {
+        percent: u8,
+    },
     Passage(Passage),
-    End { language: Option<String> },
-    Problem { code: String },
+    /// A piece of something live was heard.
+    Heard {
+        id: u32,
+        language: String,
+    },
+    End {
+        language: Option<String>,
+    },
+    Problem {
+        code: String,
+    },
 }
 
 impl Engine for Worker {
@@ -105,6 +116,18 @@ impl Worker {
     }
 }
 
+pub(crate) fn problem_of(code: &str) -> EngineError {
+    match code {
+        "model" => EngineError::Model,
+        "audio" => EngineError::Audio,
+        "voice" => EngineError::Voice,
+        "language" => EngineError::Language,
+        "memory" => EngineError::Memory,
+        "inference" => EngineError::Unexpected("inference"),
+        _ => EngineError::Unexpected("the program refused"),
+    }
+}
+
 /// Puts the pieces back in lines. The first thing that is not understood ends the conversation.
 #[derive(Default)]
 struct Reader {
@@ -137,17 +160,10 @@ impl Reader {
             Ok(Line::Device(device)) => self.devices.push(device),
             Ok(Line::Progress { percent }) => hear(Heard::Progress(percent.min(100))),
             Ok(Line::Passage(passage)) => hear(Heard::Passage(passage)),
+            Ok(Line::Heard { .. }) => {}
             Ok(Line::End { language }) => self.end = Some(language),
             Ok(Line::Problem { code }) => {
-                self.problem = Some(match code.as_str() {
-                    "model" => EngineError::Model,
-                    "audio" => EngineError::Audio,
-                    "voice" => EngineError::Voice,
-                    "language" => EngineError::Language,
-                    "memory" => EngineError::Memory,
-                    "inference" => EngineError::Unexpected("inference"),
-                    _ => EngineError::Unexpected("the program refused"),
-                });
+                self.problem = Some(problem_of(&code));
             }
             Err(_) => self.problem = Some(EngineError::Unexpected("a line that is not ours")),
         }

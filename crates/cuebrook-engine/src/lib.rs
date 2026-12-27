@@ -3,6 +3,7 @@
 
 mod accuracy;
 mod careful;
+mod live;
 mod names;
 mod worker;
 
@@ -14,6 +15,7 @@ pub use cuebrook_core::{Passage, Word};
 
 pub use accuracy::{proves, word_errors};
 pub use careful::Careful;
+pub use live::{Cutter, Listener, LiveAsk, Piece};
 pub use names::context;
 pub use worker::{Device, Worker};
 

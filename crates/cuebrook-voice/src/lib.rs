@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use cuebrook_process::{Limits, ProcessError, stream};
+use cuebrook_process::{Limits, ProcessError, Talk, stream};
 use serde::Deserialize;
 
 pub type Result<T> = std::result::Result<T, VoiceError>;
@@ -97,6 +97,7 @@ pub struct Search<'a> {
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase", tag = "kind")]
 enum Line {
+    Ready,
     Progress { percent: u8 },
     Turn(Said),
     Voice { who: usize, signature: Vec<f32> },
@@ -239,6 +240,89 @@ impl Voices {
     }
 }
 
+/// The program open while people speak, to know who each voice is.
+pub struct Knower {
+    talk: Talk,
+    next: u32,
+}
+
+impl Voices {
+    pub fn know(&self, model: &Path, threads: usize) -> Result<Knower> {
+        if !self.program.is_file() {
+            return Err(VoiceError::ProgramMissing);
+        }
+        let list: Vec<_> =
+            [pair("--voices", model), pair("--threads", threads.to_string())].into_iter().flatten().collect();
+        let words: Vec<_> = std::iter::once("know".into()).chain(list).collect();
+        let talk =
+            Talk::start(&self.program, &words).map_err(|_| VoiceError::Unexpected("the program did not start"))?;
+        let knower = Knower { talk, next: 0 };
+        match knower.line()? {
+            Line::Ready => Ok(knower),
+            _ => Err(VoiceError::Unexpected("a line that is not ours")),
+        }
+    }
+}
+
+impl Knower {
+    fn line(&self) -> Result<Line> {
+        let line = self.talk.line(Duration::from_secs(60)).map_err(|_| VoiceError::Crashed)?;
+        match serde_json::from_slice(&line.ok_or(VoiceError::TimedOut)?) {
+            Ok(Line::Problem { .. }) => Err(VoiceError::Model),
+            Ok(line) => Ok(line),
+            Err(_) => Err(VoiceError::Unexpected("a line that is not ours")),
+        }
+    }
+
+    /// The signature of who speaks in this piece: 16 kHz, one channel. None is that it is too short to know.
+    pub fn signature(&mut self, samples: &[i16]) -> Result<Option<Vec<f32>>> {
+        self.next = self.next.wrapping_add(1);
+        let count = u32::try_from(samples.len()).map_err(|_| VoiceError::Audio)?;
+        let mut bytes: Vec<u8> =
+            [0x4C45_5543, self.next, count, 0].iter().flat_map(|number: &u32| number.to_le_bytes()).collect();
+        bytes.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+        self.talk.give(&bytes).map_err(|_| VoiceError::Crashed)?;
+        loop {
+            if let Line::Voice { who, signature } = self.line()?
+                && who == self.next as usize
+            {
+                return Ok(
+                    Some(signature).filter(|list| !list.is_empty() && list.iter().all(|value| value.is_finite()))
+                );
+            }
+        }
+    }
+}
+
+/// The people of something live. Each voice is one that was already heard, or someone new.
+#[derive(Debug, Default)]
+pub struct Faces {
+    /// The sum of what was heard of each one.
+    known: Vec<Vec<f32>>,
+}
+
+/// A piece of one sentence says less of a voice than minutes of it, so less is asked.
+const NEAR: f32 = 0.45;
+
+impl Faces {
+    pub fn who(&mut self, signature: &[f32]) -> usize {
+        let near = self.known.iter().map(|one| alike(one, signature)).enumerate();
+        let best = near.max_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, how)| *how >= NEAR);
+        // More than this many people in a room is one voice that was not understood.
+        let place = match best {
+            Some((place, _)) => place,
+            None if self.known.len() < 12 => {
+                self.known.push(vec![0.0; signature.len()]);
+                self.known.len() - 1
+            }
+            None => return 0,
+        };
+        let size = signature.iter().map(|value| value * value).sum::<f32>().sqrt().max(1e-6);
+        self.known[place].iter_mut().zip(signature).for_each(|(sum, value)| *sum += value / size);
+        place
+    }
+}
+
 fn pair(name: &str, value: impl Into<OsString>) -> [OsString; 2] {
     [name.into(), value.into()]
 }
@@ -308,6 +392,13 @@ mod tests {
         assert!(alike(&[1.0, 2.0], &[2.0, 4.0]) > 0.999);
         assert!(alike(&[1.0, 0.0], &[0.0, 1.0]).abs() < 0.001);
         assert_eq!((alike(&[], &[]), alike(&[1.0], &[1.0, 2.0]), alike(&[0.0], &[1.0])), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_voice_that_comes_back_is_the_same_person() {
+        let mut faces = Faces::default();
+        let (ana, rui) = ([1.0, 0.1, 0.0], [0.0, 1.0, 0.2]);
+        assert_eq!([faces.who(&ana), faces.who(&rui), faces.who(&[0.8, 0.3, 0.1]), faces.who(&rui)], [0, 1, 0, 1]);
     }
 
     #[test]

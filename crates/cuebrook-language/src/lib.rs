@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 
 pub use frame::Family;
 pub use lines::{Block, Request, blocks, read_lines, request};
-pub use local::LocalTranslator;
+pub use local::{LiveTranslator, LocalTranslator};
 pub use terms::{Missing, find, missing, prefer};
-pub use writer::{Ask, Part, Reply, Room, Writer};
+pub use writer::{Ask, OpenWriter, Part, Reply, Room, Writer};
 
 /// How a translation should sound.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
