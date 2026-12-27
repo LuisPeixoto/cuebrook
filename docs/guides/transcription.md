@@ -73,7 +73,7 @@ test sends no sound.
 - **Before anything is sent**, a question says what goes, to whom and for how much.
 - **The limit of the month** starts at ten dollars for each service. A task that would pass it stops before it sends. The numbers are estimates made with the
   published prices of 2026-12-25; the bill of the service is what counts. A compatible service has no known price, so it has no limit.
-- **What is sent** is the sound of the parts that are not silent, the language and the expected names. Never the video, the name of the file or of the project.
+- **What is sent** is the sound of the parts that are not silent, the language and the expected names, with the ones of the glossaries of the project. Never the video, the name of the file or of the project.
 
 OpenAI gives no times, so its subtitles come in pieces of up to 28 seconds.
 

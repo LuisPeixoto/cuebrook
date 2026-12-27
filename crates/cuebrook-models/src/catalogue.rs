@@ -17,6 +17,8 @@ pub enum ModelKind {
     Sound,
     /// It says a text.
     Speaking,
+    /// It knows what a text means, to find it without its words.
+    Meaning,
 }
 
 /// One of the files of a model.

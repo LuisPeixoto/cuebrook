@@ -48,16 +48,16 @@ pub struct Found {
 /// How many changes of a layer can be undone. The older ones are forgotten first.
 const EDITS_KEPT: i64 = 5_000;
 
-fn json<T: Serialize>(value: &T) -> Result<String> {
+pub(crate) fn json<T: Serialize>(value: &T) -> Result<String> {
     serde_json::to_string(value).map_err(|error| StorageError::Unexpected(error.to_string()))
 }
 
-fn from_json<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
+pub(crate) fn from_json<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
     serde_json::from_str(&row.get::<_, String>(column)?)
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
 }
 
-fn signed(value: u64) -> Result<i64> {
+pub(crate) fn signed(value: u64) -> Result<i64> {
     i64::try_from(value).map_err(|_| StorageError::Unexpected(value.to_string()))
 }
 
@@ -91,13 +91,15 @@ fn read_segment(row: &Row<'_>) -> rusqlite::Result<Segment> {
         note: row.get("note")?,
         origin: from_word(row, "origin")?,
         language: row.get("language")?,
+        paragraph: row.get("paragraph")?,
     })
 }
 
 pub(crate) fn put(connection: &Connection, layer: LayerId, segments: &[Segment]) -> Result<()> {
     let mut statement = connection.prepare_cached(
         "INSERT INTO segments (id, layer, start, finish, text, words, source, source_text, speaker, reviewed, locked, favorite,
-           note, origin, language) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+           note, origin, language, paragraph)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
     )?;
     for one in segments {
         statement.execute(params![
@@ -116,6 +118,7 @@ pub(crate) fn put(connection: &Connection, layer: LayerId, segments: &[Segment])
             one.note,
             word(&one.origin)?,
             one.language,
+            one.paragraph,
         ])?;
     }
     Ok(())
@@ -389,6 +392,14 @@ impl Store {
                             translations: from_json(row, "translations")?,
                             wrong: from_json(row, "wrong")?,
                             note: row.get("note")?,
+                            category: row
+                                .get::<_, Option<String>>("category")?
+                                .map(|_| from_word(row, "category"))
+                                .transpose()?,
+                            office: row
+                                .get::<_, Option<String>>("office")?
+                                .map(|_| from_json(row, "office"))
+                                .transpose()?,
                         })
                     })?
                     .collect::<rusqlite::Result<_>>()?;
@@ -415,7 +426,8 @@ impl Store {
         }
         for term in &glossary.terms {
             transaction.execute(
-                "INSERT INTO terms (id, glossary, text, rule, translations, wrong, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO terms (id, glossary, text, rule, translations, wrong, note, category, office)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     term.id.to_string(),
                     id,
@@ -423,7 +435,9 @@ impl Store {
                     word(&term.rule)?,
                     json(&term.translations)?,
                     json(&term.wrong)?,
-                    term.note
+                    term.note,
+                    term.category.as_ref().map(word).transpose()?,
+                    term.office.as_ref().map(json).transpose()?
                 ],
             )?;
         }

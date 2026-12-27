@@ -220,6 +220,12 @@ impl Store {
         Ok(())
     }
 
+    /// The name in the project. The file of the person keeps its own.
+    pub fn rename_media(&mut self, id: MediaId, name: &Name) -> Result<()> {
+        let sql = "UPDATE media SET name = ?2 WHERE id = ?1";
+        one(self.connection.execute(sql, params![id.to_string(), name.as_str()])?)
+    }
+
     /// A copy with its own ids, active and out of the bin. Working files are prepared again for it.
     pub fn duplicate_project(&mut self, id: ProjectId, name: &Name, now: Moment) -> Result<ProjectId> {
         let entries = self.media(id)?;

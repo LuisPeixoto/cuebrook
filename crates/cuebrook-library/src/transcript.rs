@@ -216,12 +216,19 @@ struct Asked {
     service: Option<String>,
     language: Option<String>,
     to: Option<String>,
+    /// Who reads a text. Of a cross review, the first of the two.
+    #[serde(alias = "second")]
+    mind: Option<crate::Mind>,
 }
 
 fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
     let media = store.one_media(task.media)?.media;
     let project = store.project(media.project)?;
-    let asked: Asked = serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
+    let mut asked: Asked =
+        serde_json::from_str(&task.options).map_err(|_| Problem::Unexpected("task: options".into()))?;
+    if let Some(mind) = asked.mind.take() {
+        (asked.model, asked.service) = (mind.model, mind.service);
+    }
     let written = task.layer.map(|layer| store.layer_language(layer)).transpose()?.flatten();
     let language = written.filter(|language| language != "und").or(asked.to).or(asked.language);
     Ok(TaskView {
@@ -232,6 +239,7 @@ fn view(store: &cuebrook_storage::Store, task: Task) -> Result<TaskView> {
         model: match task.kind {
             TaskKind::Voices => crate::speakers::EARS.to_owned(),
             TaskKind::Dub => crate::dub::VOICE.to_owned(),
+            TaskKind::Index => crate::meaning::SENSE.to_owned(),
             _ => asked.model,
         },
         service: asked.service,

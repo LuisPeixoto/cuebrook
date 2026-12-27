@@ -1,0 +1,129 @@
+category	en	pt-BR	es	fr
+acronym	NATO	OTAN	OTAN	OTAN
+acronym	UN	ONU	ONU	ONU
+acronym	EU	UE	UE	UE
+acronym	WHO	OMS	OMS	OMS
+acronym	WTO	OMC	OMC	OMC
+acronym	IMF	FMI	FMI	FMI
+acronym	ILO	OIT	OIT	OIT
+acronym	OAS	OEA	OEA	OEA
+acronym	AU	UA	UA	UA
+acronym	ICC	TPI	CPI	CPI
+acronym	ICJ	CIJ	CIJ	CIJ
+acronym	IAEA	AIEA	OIEA	AIEA
+acronym	UNHCR	ACNUR	ACNUR	HCR
+acronym	OPEC	OPEP	OPEP	OPEP
+acronym	OECD	OCDE	OCDE	OCDE
+acronym	OSCE	OSCE	OSCE	OSCE
+acronym	IPCC	IPCC	IPCC	GIEC
+acronym	ECB	BCE	BCE	BCE
+acronym	IDB	BID	BID	BID
+acronym	GDP	PIB	PIB	PIB
+acronym	VAT	IVA	IVA	TVA
+acronym	NGO	ONG	ONG	ONG
+acronym	WMD	ADM	ADM	ADM
+acronym	ICBM	ICBM	ICBM	ICBM
+acronym	UNICEF	Unicef	Unicef	Unicef
+acronym	UNESCO	Unesco	Unesco	Unesco
+acronym	ASEAN	ASEAN	ASEAN	ASEAN
+acronym	BRICS	BRICS	BRICS	BRICS
+acronym	MSF	MSF	MSF	MSF
+acronym	ICRC	CICV	CICR	CICR
+institution	Security Council	Conselho de Segurança	Consejo de Seguridad	Conseil de sécurité
+institution	UN Security Council	Conselho de Segurança da ONU	Consejo de Seguridad de la ONU	Conseil de sécurité de l’ONU
+institution	General Assembly	Assembleia Geral	Asamblea General	Assemblée générale
+institution	European Commission	Comissão Europeia	Comisión Europea	Commission européenne
+institution	European Parliament	Parlamento Europeu	Parlamento Europeo	Parlement européen
+institution	European Council	Conselho Europeu	Consejo Europeo	Conseil européen
+institution	European Central Bank	Banco Central Europeu	Banco Central Europeo	Banque centrale européenne
+institution	White House	Casa Branca	Casa Blanca	Maison-Blanche
+institution	State Department	Departamento de Estado	Departamento de Estado	département d’État
+institution	Pentagon	Pentágono	Pentágono	Pentagone
+institution	Supreme Court	Suprema Corte	Corte Suprema	Cour suprême
+institution	House of Representatives	Câmara dos Representantes	Cámara de Representantes	Chambre des représentants
+institution	House of Commons	Câmara dos Comuns	Cámara de los Comunes	Chambre des communes
+institution	Federal Reserve	Federal Reserve	Reserva Federal	Réserve fédérale
+institution	Ministry of Foreign Affairs	Ministério das Relações Exteriores	Ministerio de Asuntos Exteriores	ministère des Affaires étrangères
+institution	Ministry of Defence	Ministério da Defesa	Ministerio de Defensa	ministère de la Défense
+institution	Ministry of Finance	Ministério da Fazenda	Ministerio de Hacienda	ministère des Finances
+institution	Ministry of Justice	Ministério da Justiça	Ministerio de Justicia	ministère de la Justice
+institution	Ministry of the Interior	Ministério do Interior	Ministerio del Interior	ministère de l’Intérieur
+institution	Public Prosecutor’s Office	Ministério Público	Fiscalía	parquet
+institution	central bank	banco central	banco central	banque centrale
+institution	Holy See	Santa Sé	Santa Sede	Saint-Siège
+institution	Revolutionary Guard	Guarda Revolucionária	Guardia Revolucionaria	gardiens de la révolution
+institution	Kremlin	Kremlin	Kremlin	Kremlin
+diplomacy	ceasefire	cessar-fogo	alto el fuego	cessez-le-feu
+diplomacy	truce	trégua	tregua	trêve
+diplomacy	armistice	armistício	armisticio	armistice
+diplomacy	peace talks	negociações de paz	conversaciones de paz	pourparlers de paix
+diplomacy	peace treaty	tratado de paz	tratado de paz	traité de paix
+diplomacy	two-state solution	solução de dois Estados	solución de dos Estados	solution à deux États
+diplomacy	ambassador	embaixador	embajador	ambassadeur
+diplomacy	embassy	embaixada	embajada	ambassade
+diplomacy	consulate	consulado	consulado	consulat
+diplomacy	chargé d’affaires	encarregado de negócios	encargado de negocios	chargé d’affaires
+diplomacy	special envoy	enviado especial	enviado especial	envoyé spécial
+diplomacy	summit	cúpula	cumbre	sommet
+diplomacy	resolution	resolução	resolución	résolution
+diplomacy	veto	veto	veto	veto
+diplomacy	sovereignty	soberania	soberanía	souveraineté
+diplomacy	territorial integrity	integridade territorial	integridad territorial	intégrité territoriale
+diplomacy	annexation	anexação	anexión	annexion
+diplomacy	safe conduct	salvo-conduto	salvoconducto	sauf-conduit
+diplomacy	asylum seeker	solicitante de asilo	solicitante de asilo	demandeur d’asile
+diplomacy	refugee	refugiado	refugiado	réfugié
+diplomacy	internally displaced person	deslocado interno	desplazado interno	déplacé interne
+diplomacy	humanitarian corridor	corredor humanitário	corredor humanitario	couloir humanitaire
+diplomacy	war crime	crime de guerra	crimen de guerra	crime de guerre
+diplomacy	crime against humanity	crime contra a humanidade	crimen de lesa humanidad	crime contre l’humanité
+diplomacy	arms embargo	embargo de armas	embargo de armas	embargo sur les armes
+diplomacy	no-fly zone	zona de exclusão aérea	zona de exclusión aérea	zone d’exclusion aérienne
+diplomacy	buffer zone	zona-tampão	zona de amortiguación	zone tampon
+diplomacy	memorandum of understanding	memorando de entendimento	memorando de entendimiento	protocole d’accord
+military	brigadier	brigadeiro	brigadier	général de brigade
+military	major general	general de divisão	general de división	général de division
+military	lieutenant colonel	tenente-coronel	teniente coronel	lieutenant-colonel
+military	chief of staff	chefe do Estado-Maior	jefe del Estado Mayor	chef d’état-major
+military	commander-in-chief	comandante em chefe	comandante en jefe	commandant en chef
+military	airstrike	ataque aéreo	ataque aéreo	frappe aérienne
+military	drone strike	ataque com drone	ataque con dron	frappe de drone
+military	ballistic missile	míssil balístico	misil balístico	missile balistique
+military	cruise missile	míssil de cruzeiro	misil de crucero	missile de croisière
+military	air defence	defesa aérea	defensa aérea	défense aérienne
+military	front line	linha de frente	línea del frente	ligne de front
+military	armoured vehicle	veículo blindado	vehículo blindado	véhicule blindé
+military	landmine	mina terrestre	mina terrestre	mine terrestre
+military	cluster munition	munição de fragmentação	munición de racimo	arme à sous-munitions
+military	conscription	alistamento obrigatório	reclutamiento obligatorio	conscription
+military	peacekeepers	forças de paz	cascos azules	casques bleus
+military	insurgency	insurgência	insurgencia	insurrection
+military	coup d’état	golpe de Estado	golpe de Estado	coup d’État
+military	martial law	lei marcial	ley marcial	loi martiale
+military	friendly fire	fogo amigo	fuego amigo	tir ami
+military	collateral damage	dano colateral	daño colateral	dommage collatéral
+military	deterrence	dissuasão	disuasión	dissuasion
+military	military intelligence	inteligência militar	inteligencia militar	renseignement militaire
+military	occupied territory	território ocupado	territorio ocupado	territoire occupé
+economy	sovereign debt	dívida soberana	deuda soberana	dette souveraine
+economy	public debt	dívida pública	deuda pública	dette publique
+economy	budget deficit	déficit orçamentário	déficit presupuestario	déficit budgétaire
+economy	trade balance	balança comercial	balanza comercial	balance commerciale
+economy	trade war	guerra comercial	guerra comercial	guerre commerciale
+economy	tariff	tarifa	arancel	droit de douane
+economy	economic sanctions	sanções econômicas	sanciones económicas	sanctions économiques
+economy	supply chain	cadeia de suprimentos	cadena de suministro	chaîne d’approvisionnement
+economy	interest rate	taxa de juros	tipo de interés	taux d’intérêt
+economy	exchange rate	taxa de câmbio	tipo de cambio	taux de change
+economy	foreign reserves	reservas internacionais	reservas internacionales	réserves de change
+economy	bailout	resgate financeiro	rescate financiero	plan de sauvetage
+economy	default	calote	impago	défaut de paiement
+economy	austerity	austeridade	austeridad	austérité
+economy	stimulus package	pacote de estímulo	paquete de estímulo	plan de relance
+economy	money laundering	lavagem de dinheiro	blanqueo de capitales	blanchiment d’argent
+economy	tax haven	paraíso fiscal	paraíso fiscal	paradis fiscal
+economy	commodity	commodity	materia prima	matière première
+economy	rare earths	terras raras	tierras raras	terres rares
+economy	free trade agreement	acordo de livre comércio	tratado de libre comercio	accord de libre-échange
+economy	recession	recessão	recesión	récession
+economy	subsidy	subsídio	subsidio	subvention

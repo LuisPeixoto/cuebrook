@@ -4,6 +4,7 @@ mod frame;
 mod lines;
 mod local;
 mod terms;
+pub mod think;
 mod writer;
 
 use std::sync::atomic::AtomicBool;
@@ -14,7 +15,8 @@ use serde::{Deserialize, Serialize};
 pub use frame::Family;
 pub use lines::{Block, Request, blocks, read_lines, request};
 pub use local::{LiveTranslator, LocalTranslator};
-pub use terms::{Missing, find, missing, prefer};
+pub use terms::{Looked, Missing, find, missing, prefer};
+pub use think::{Question, Thinker};
 pub use writer::{Ask, OpenWriter, Part, Reply, Room, Writer};
 
 /// How a translation should sound.

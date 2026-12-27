@@ -227,6 +227,24 @@ body {
   overflow-wrap: anywhere;
   user-select: text;
 }
+.library-page {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: var(--space-4);
+}
+@container frame (max-width: 1200px) {
+  .library-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.as-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  text-align: start;
+  text-decoration: underline;
+}
 .plain-list {
   display: grid;
   gap: var(--space-3);
@@ -1058,4 +1076,21 @@ body {
   aspect-ratio: 16 / 9;
   border-radius: var(--radius);
   background: var(--stage);
+}
+.summary {
+  line-height: 1.6;
+}
+.plain-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+.reading {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 72ch;
+}
+.pre-line {
+  white-space: pre-line;
 }

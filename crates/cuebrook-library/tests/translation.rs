@@ -275,6 +275,8 @@ fn a_term_of_the_glossary_that_did_not_come_out_is_listed() {
             .collect::<BTreeMap<_, _>>(),
         wrong: Vec::new(),
         note: String::new(),
+        category: None,
+        office: None,
     };
     let glossary = Glossary {
         id: GlossaryId::new(),

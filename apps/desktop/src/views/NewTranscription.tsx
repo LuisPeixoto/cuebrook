@@ -78,7 +78,10 @@ function Form(props: {
   const [picked, setPicked] = useState<string | null>(null);
   const [language, setLanguage] = useState("");
   const [beam, setBeam] = useState(5);
-  const [prompt, setPrompt] = useState("");
+  // What the project always expects is there from the start, and can be changed for this time.
+  const expected = useRead((library) => library.readChoices(props.project), `choices ${props.project}`).value?.expected;
+  const [typed, setPrompt] = useState<string | null>(null);
+  const prompt = typed ?? expected ?? "";
   const [warned, setWarned] = useState(false);
   const [outside, setOutside] = useState(false);
   const [asked, setAsked] = useState(false);

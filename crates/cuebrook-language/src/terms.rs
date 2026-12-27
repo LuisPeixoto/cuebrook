@@ -19,26 +19,56 @@ fn joined(c: char) -> bool {
     matches!(u32::from(c), 0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF | 0x3040..=0x30FF | 0x3400..=0x9FFF | 0xAC00..=0xD7AF)
 }
 
+/// A text ready to be looked in many times.
+pub struct Looked<'a> {
+    text: &'a str,
+    letters: Vec<(usize, char)>,
+}
+
+impl<'a> Looked<'a> {
+    pub fn new(text: &'a str) -> Self {
+        Self { text, letters: lower(text) }
+    }
+
+    /// Every place where a term is said, as whole words and with any capitals.
+    pub fn all(&self, term: &str) -> Vec<(usize, usize)> {
+        let term: Vec<char> = term.trim().to_lowercase().chars().collect();
+        let (mut out, mut from) = (Vec::new(), 0);
+        while let Some(start) = self.next(&term, from) {
+            let end = start + term.len();
+            out.push((self.letters[start].0, self.letters.get(end).map_or(self.text.len(), |(at, _)| *at)));
+            from = end;
+        }
+        out
+    }
+
+    fn next(&self, term: &[char], from: usize) -> Option<usize> {
+        let first = *term.first()?;
+        let letters = &self.letters;
+        let edge =
+            |a: Option<char>, b: char| a.is_none_or(|a| !a.is_alphanumeric() || !b.is_alphanumeric() || joined(b));
+        (from..(letters.len() + 1).checked_sub(term.len())?).find(|start| {
+            if letters[*start].1 != first {
+                return false;
+            }
+            let end = start + term.len();
+            letters[*start..end].iter().map(|(_, c)| c).eq(term.iter())
+                && edge(start.checked_sub(1).map(|at| letters[at].1), first)
+                && edge(letters.get(end).map(|(_, c)| *c), term[term.len() - 1])
+        })
+    }
+}
+
 /// Where a term is said, as whole words and with any capitals.
 pub fn find(text: &str, term: &str) -> Option<(usize, usize)> {
-    let term: Vec<char> = term.trim().to_lowercase().chars().collect();
-    let letters = lower(text);
-    let edge = |a: Option<char>, b: char| a.is_none_or(|a| !a.is_alphanumeric() || !b.is_alphanumeric() || joined(b));
-    (!term.is_empty()).then_some(())?;
-    (0..(letters.len() + 1).checked_sub(term.len())?).find_map(|start| {
-        let end = start + term.len();
-        let same = letters[start..end].iter().map(|(_, c)| c).eq(term.iter());
-        let before = start.checked_sub(1).map(|at| letters[at].1);
-        let after = letters.get(end).map(|(_, c)| *c);
-        (same && edge(before, term[0]) && edge(after, term[term.len() - 1]))
-            .then(|| (letters[start].0, letters.get(end).map_or(text.len(), |(at, _)| *at)))
-    })
+    Looked::new(text).all(term).into_iter().next()
 }
 
 /// The terms of the glossary that were said and did not come out as they should. An inflection of the term is accepted when it starts
 /// the same way, because languages change the end of the words.
 pub fn missing(source: &str, translation: &str, pairs: &[Pair]) -> Vec<Missing> {
     let written = translation.to_lowercase();
+    let said = Looked::new(source);
     let there = |to: &str| {
         let to = to.trim().to_lowercase();
         let letters = to.chars().count();
@@ -47,7 +77,7 @@ pub fn missing(source: &str, translation: &str, pairs: &[Pair]) -> Vec<Missing> 
     };
     pairs
         .iter()
-        .filter(|pair| find(source, &pair.from).is_some() && !there(&pair.to))
+        .filter(|pair| !said.all(&pair.from).is_empty() && !there(&pair.to))
         .map(|pair| Missing { from: pair.from.clone(), to: pair.to.clone() })
         .collect()
 }

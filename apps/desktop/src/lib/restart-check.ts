@@ -1,6 +1,6 @@
 import type { Backend } from "./backend.ts";
 import type { Library } from "./library.ts";
-import { dubAll, liveAll, voiceAll } from "./voice-check.ts";
+import { dubAll, liveAll, understandAll, voiceAll } from "./voice-check.ts";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -359,11 +359,13 @@ export async function restartCheck(backend: Backend, library: Library, task: str
     if (task === "voices") extra = await voiceAll(library);
     if (task === "live") extra = await liveAll(library);
     if (task === "dub") extra = await dubAll(library);
+    if (task === "understand") extra = await understandAll(library);
   } catch (error) {
     passed = false;
-    extra = [...broken.slice(0, 3), error instanceof Error ? `${error.message}\n${error.stack}` : String(error)].join(
-      "\n",
-    );
+    extra = [
+      ...broken.slice(0, 3),
+      error instanceof Error ? `${error.message}\n${error.stack}` : JSON.stringify(error),
+    ].join("\n");
   }
   await backend.finishSelfCheck(passed, `${extra || shown()}\n`);
 }

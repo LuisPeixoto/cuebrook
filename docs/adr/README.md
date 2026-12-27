@@ -16,6 +16,7 @@ Each record says what was decided, why, and what it costs. A decision is changed
 | [0010](0010-video.md) | Video is written by the encoders of each system, with AV1 as the free one | 7 |
 | [0011](0011-voices.md) | Voices are heard by a program of their own, over sherpa-onnx | 8 |
 | [0012](0012-dubbing.md) | Dubbing speaks with ready voices, and imitates nobody | 8 |
+| [0013](0013-understanding.md) | A model of this computer reads a text, and rules decide what it may change | 9 |
 
 ## Still open
 

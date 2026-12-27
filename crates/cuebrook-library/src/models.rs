@@ -14,10 +14,11 @@ use serde::Serialize;
 use crate::acceleration::{Acceleration, Measure, Trial};
 use crate::dub::VOICE;
 use crate::hardware::{Hardware, hardware};
+use crate::meaning::SENSE;
 use crate::recordings::{LiveChoice, LiveEar, ask_of};
 use crate::sound::STEMS;
 use crate::speakers::{EARS, Ears};
-use crate::{Chosen, Engines, Event, Journal, Note, Options, Problem, Result, Tell, lock};
+use crate::{Chosen, Engines, Event, Journal, Mind, Note, Options, Problem, Result, Sense, Tell, lock};
 
 /// The models of this computer: what is here, what is arriving, and what fits.
 pub struct Models {
@@ -380,6 +381,20 @@ impl Engines for Local {
 
     fn stems(&self) -> Result<Vec<PathBuf>> {
         self.models.files(STEMS)
+    }
+
+    fn thinker(&self, mind: &Mind, threads: usize) -> Result<Box<dyn cuebrook_language::Thinker>> {
+        // One that only translates cannot answer about a text.
+        let known = catalogue().iter().find(|one| one.id == mind.model);
+        if known.is_some_and(|one| one.kind != cuebrook_models::ModelKind::Language) {
+            return Err(Problem::ModelMissing);
+        }
+        Ok(Box::new(self.language_model(&mind.model, threads)?))
+    }
+
+    fn sense(&self, threads: usize) -> Result<Sense> {
+        let model = self.language_model(SENSE, threads)?;
+        Ok(Sense { writer: model.writer, model: model.model, threads })
     }
 
     fn speaking(&self) -> Result<Vec<PathBuf>> {

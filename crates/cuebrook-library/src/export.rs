@@ -78,6 +78,9 @@ pub struct Export {
     /// The names of the columns of a table, in the language of who exports: start, end, speaker, text and the text beside.
     #[serde(default)]
     pub columns: Option<[String; 5]>,
+    /// What the engine heard, with nothing that a person or a review changed.
+    #[serde(default)]
+    pub verbatim: bool,
 }
 
 /// Many files at once.
@@ -105,6 +108,7 @@ pub struct BatchHow {
     pub to: Option<u64>,
     pub only: Vec<SegmentId>,
     pub columns: Option<[String; 5]>,
+    pub verbatim: bool,
 }
 
 fn line(text: &str) -> String {
@@ -131,6 +135,11 @@ impl Library {
         if !segments.is_empty() {
             return Ok(segments);
         }
+        Self::heard(&store, layer)
+    }
+
+    /// What was heard, as it was. Who spoke comes from the text, that is where people say it.
+    fn heard(store: &cuebrook_storage::Store, layer: LayerId) -> Result<Vec<Segment>> {
         let heard = store.passages(layer)?;
         let new = |from, to, text: &str| Segment::new(from, to, text, cuebrook_core::Origin::Machine);
         Ok(heard.into_iter().map(|one| new(one.from, one.to, &one.text)).collect())
@@ -144,6 +153,9 @@ impl Library {
 
     /// The subtitles of a text, for the formats that are subtitles, when they were made.
     fn captions_for(&self, export: &Export) -> Result<Option<Vec<Shown>>> {
+        if export.verbatim {
+            return Ok(None);
+        }
         let store = self.store();
         let layer = store.layer(export.layer)?;
         let id = if layer.kind == LayerKind::Subtitles {
@@ -183,7 +195,19 @@ impl Library {
 
     fn rows(&self, export: &Export) -> Result<Vec<Row>> {
         let layer = self.store().layer(export.layer)?;
-        let segments = self.current(export.layer)?;
+        let mut segments = self.current(export.layer)?;
+        if export.verbatim {
+            let mut heard = Self::heard(&self.store(), export.layer)?;
+            for one in &mut heard {
+                let middle = (one.from + one.to) / 2;
+                let same = segments.iter().find(|now| now.from <= middle && middle <= now.to);
+                one.speaker = same.and_then(|now| now.speaker);
+            }
+            // A text that came from a file was never heard.
+            if !heard.is_empty() {
+                segments = heard;
+            }
+        }
         let mut under: HashMap<_, Vec<String>> = HashMap::new();
         if let Some(beside) = export.beside {
             let is_source = layer.source == Some(beside);
@@ -207,10 +231,14 @@ impl Library {
             let picked = only.is_empty() || only.contains(&one.id) || one.source.is_some_and(|id| only.contains(&id));
             picked && export.from.is_none_or(|from| one.to > from) && export.to.is_none_or(|to| one.from < to)
         };
-        Ok(segments
-            .iter()
-            .filter(|one| !one.text.trim().is_empty() && inside(one))
-            .map(|one| Row {
+        // Where a text to be read has paragraphs, its passages are together in them.
+        let together = matches!(export.format, FileFormat::Txt | FileFormat::Docx | FileFormat::Pdf)
+            && export.beside.is_none()
+            && segments.iter().any(|one| one.paragraph);
+        let mut last = None;
+        let mut rows: Vec<Row> = Vec::new();
+        for one in segments.iter().filter(|one| !one.text.trim().is_empty() && inside(one)) {
+            let row = Row {
                 from: one.from,
                 // A subtitle of no time is not read by some players.
                 to: one.to.max(one.from + 1),
@@ -221,8 +249,17 @@ impl Library {
                     .unwrap_or_default(),
                 text: line(&one.text),
                 beside: under.get(&one.id).map(|texts| texts.join(" ")),
-            })
-            .collect())
+            };
+            match rows.last_mut() {
+                Some(open) if together && !one.paragraph && last == Some(one.speaker) => {
+                    open.to = row.to;
+                    open.text = format!("{} {}", open.text, row.text);
+                }
+                _ => rows.push(row),
+            }
+            last = Some(one.speaker);
+        }
+        Ok(rows)
     }
 
     pub fn bytes_of(&self, export: &Export) -> Result<Vec<u8>> {
@@ -370,6 +407,7 @@ impl Library {
                         format: *format,
                         times: how.times,
                         speakers: how.speakers,
+                        verbatim: how.verbatim,
                         from: how.from,
                         to: how.to,
                         only: how.only,

@@ -35,7 +35,10 @@ async function start() {
       <App initial={settings} problem={problem} library={library} />
     </StrictMode>,
   );
-  if (task === "views") await selfCheck(backend, views);
+  // "views:analysis|library" measures only some of them, while a screen is being made.
+  const [kind, some] = task?.split(":") ?? [];
+  if (kind === "views")
+    await selfCheck(backend, some ? views.filter((view) => new RegExp(some).test(view.route)) : views);
   else if (task) await restartCheck(backend, library, task);
 }
 void start();

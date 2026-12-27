@@ -83,6 +83,18 @@ pub enum Note {
         lines: usize,
         took: u64,
     },
+    Reviewed {
+        suggestions: usize,
+        took: u64,
+    },
+    Understood {
+        passages: usize,
+        took: u64,
+    },
+    Compared {
+        passages: usize,
+        took: u64,
+    },
     BackedUp,
     Rendered {
         seconds: u64,
@@ -146,7 +158,10 @@ impl Note {
             | Self::CheckedLibrary { .. } => Module::Library,
             Self::ModelArrived { .. } | Self::ModelNotArrived { .. } => Module::Models,
             Self::CardTried { .. } | Self::CardFell => Module::Models,
-            Self::Translated { .. }
+            Self::Reviewed { .. }
+            | Self::Understood { .. }
+            | Self::Compared { .. }
+            | Self::Translated { .. }
             | Self::Rendered { .. }
             | Self::Transcribed { .. }
             | Self::PeopleFound { .. }

@@ -64,6 +64,9 @@ export function makeWords(language: Language, text: Messages, now = () => Date.n
       return date(at);
     },
     exact: (at: number) => `${date(at)}, ${new Date(at).toLocaleTimeString(language, { hour12: false })}`,
+    /** What a record has for the language of the interface, or for the nearest one. */
+    inLanguage: (record: Record<string, string>) =>
+      record[language] ?? record[language.split("-")[0]] ?? record.en ?? Object.values(record)[0] ?? "",
     language(code: string) {
       try {
         const name = languages.of(code) ?? code;

@@ -309,3 +309,76 @@ fn a_word_is_found_in_every_project_and_follows_each_change() {
     assert!(find(&store, "comporta").is_empty(), "what is in the bin is not searched");
     assert!(store.check().unwrap().is_empty());
 }
+
+#[test]
+fn what_was_understood_stays_apart_from_the_text_and_goes_with_its_project() {
+    use cuebrook_core::review::{Fix, Piece, Suggestion, Verdict};
+    use cuebrook_storage::{Meaning, Study};
+    let (_dir, mut store, project, media) = library();
+    let task = store.add_task(media, "{}", 0, Moment(1)).unwrap();
+    let layer = store.task(task).unwrap().layer.unwrap();
+    let said = Segment::new(0, 900, "a comporta abriu", Origin::Machine);
+    store.add_segments(layer, std::slice::from_ref(&said)).unwrap();
+    let suggest = |fix| Suggestion {
+        id: cuebrook_core::SuggestionId::new(),
+        segment: said.id,
+        fix,
+        pieces: vec![Piece { from: 0, to: 1, text: "A".into() }],
+        before: said.text.clone(),
+        detail: String::new(),
+        verdict: Verdict::Open,
+    };
+    let (one, two) = (suggest(Fix::Punctuation), suggest(Fix::Name));
+    store.suggest(layer, &[(0, one.clone()), (1, two)]).unwrap();
+    store.judge(&[one.id], Verdict::Accepted).unwrap();
+    let again = suggest(Fix::Grammar);
+    store.suggest(layer, &[(0, again.clone())]).unwrap();
+    let left: Vec<_> = store.suggestions(layer).unwrap().iter().map(|one| (one.id, one.verdict)).collect();
+    assert_eq!(left, [(one.id, Verdict::Accepted), (again.id, Verdict::Open)], "only what nobody decided leaves");
+    assert_eq!(store.suggestion(again.id).unwrap(), (layer, again.clone()));
+    assert_eq!(store.segments(layer).unwrap(), std::slice::from_ref(&said), "the text is as it was");
+
+    let study = |body: &str| Study {
+        part: "facts".into(),
+        body: body.into(),
+        stamp: "1".into(),
+        engine: "gemma".into(),
+        language: "pt-BR".into(),
+        created: Moment(5),
+    };
+    store.save_study(layer, &study("[]")).unwrap();
+    store.save_study(layer, &study(&format!("[\"{}\"]", said.id))).unwrap();
+    store.keep_name(project, "Elena Barga").unwrap();
+    store.keep_name(project, "Elena Barga").unwrap();
+    assert_eq!((store.studies(layer).unwrap().len(), store.kept_names(project).unwrap().len()), (1, 1));
+    assert_eq!(store.every_study("facts").unwrap().len(), 1);
+
+    let place = |vector: Vec<i8>, from| Meaning { segment: said.id, from, to: from + 9, vector };
+    store
+        .set_meanings(layer, &[place(vec![127, 0, 0], 0), place(vec![90, 90, 0], 10), place(vec![0, 0, -127], 20)])
+        .unwrap();
+    let near = store.nearest(&[127, 0, 0], 0.5, 5, 0.05).unwrap();
+    assert_eq!(near.iter().map(|one| one.from).collect::<Vec<_>>(), [0, 10]);
+    // The middle of 1, 0.707, 0 and twenty times 0.5 is 0.509.
+    assert!((near[0].near - 0.491).abs() < 0.01 && (near[1].near - 0.198).abs() < 0.01, "{near:?}");
+    assert_eq!(store.nearest(&[127, 0, 0], 0.5, 1, 0.05).unwrap().len(), 1);
+
+    let pack = store.pack(project).unwrap();
+    let (copy, _) = store.unpack(&pack, Moment(9)).unwrap();
+    let other = store.layers(store.media(copy).unwrap()[0].media.id).unwrap()[0].id;
+    let segment = store.segments(other).unwrap()[0].id;
+    let (theirs, body) = (store.suggestions(other).unwrap(), store.study(other, "facts").unwrap().unwrap().body);
+    assert!(
+        theirs.len() == 2 && theirs.iter().all(|one| one.segment == segment) && body.contains(&segment.to_string())
+    );
+    store.move_to_bin(project, Moment(10)).unwrap();
+    assert!(
+        store.nearest(&[127, 0, 0], 0.5, 5, 0.3).unwrap().is_empty() && store.every_study("facts").unwrap().len() == 1
+    );
+
+    store.save_search("a ordem sem assinatura", Moment(1)).unwrap();
+    store.save_search("o sino", Moment(2)).unwrap();
+    store.remove_search("nothing").unwrap();
+    assert_eq!(store.searches().unwrap(), ["o sino", "a ordem sem assinatura"]);
+    assert!(store.check().unwrap().is_empty());
+}

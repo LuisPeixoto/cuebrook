@@ -60,6 +60,8 @@ pub struct ProviderView {
     pub text_model: String,
     pub transcribes: bool,
     pub translates: bool,
+    /// It answers about a text, and does not only translate.
+    pub writes: bool,
     pub address: String,
     pub limit: u64,
     /// Millionths of a dollar for a minute, when the service publishes it.
@@ -229,6 +231,7 @@ impl Library {
                     },
                     transcribes: service.transcribes(),
                     translates: service.translates(),
+                    writes: service.writes(),
                     model: if config.model.is_empty() { service.model().to_owned() } else { config.model },
                     address: config.address,
                     limit: config.limit,
@@ -283,6 +286,24 @@ impl Engines for Motors {
 
     fn stems(&self) -> Result<Vec<PathBuf>> {
         self.local.stems()
+    }
+
+    fn thinker(&self, mind: &crate::Mind, threads: usize) -> Result<Box<dyn cuebrook_language::Thinker>> {
+        match &mind.service {
+            None => self.local.thinker(mind, threads),
+            Some(id) => {
+                let service = service(id)?;
+                if service.writes() {
+                    Ok(Box::new(self.providers.writer(service)?))
+                } else {
+                    Err(Problem::ServiceRefused)
+                }
+            }
+        }
+    }
+
+    fn sense(&self, threads: usize) -> Result<crate::Sense> {
+        self.local.sense(threads)
     }
 
     fn speaking(&self) -> Result<Vec<PathBuf>> {

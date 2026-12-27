@@ -69,6 +69,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
   const [both, setBoth] = useState(false);
   const [speakers, setSpeakers] = useState(true);
   const [times, setTimes] = useState(true);
+  const [verbatim, setVerbatim] = useState(false);
   const [range, setRange] = useState(mine ? "picked" : "all");
   const [from, setFrom] = useState("00:00:00");
   const [to, setTo] = useState(() => formatTime(Math.ceil(duration / 1000) * 1000));
@@ -100,6 +101,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
     to: range === "between" ? end : null,
     only: range === "picked" ? (mine?.ids ?? []) : [],
     columns: t.columns,
+    verbatim,
   };
   const names = useRead(
     async (library) => (batch.layers.length && batch.formats.length ? library.batchNames(batch) : []),
@@ -168,6 +170,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
         times,
         speakers,
         only: batch.only,
+        verbatim,
       });
       await navigator.clipboard.writeText(all);
       setSaid(t.copied);
@@ -263,6 +266,7 @@ function Form(props: { media: string; name: string; duration: number; layers: La
               options={(["alone", "both"] as const).map((value) => ({ value, label: t.texts[value] }))}
             />
             <Checkbox label={t.speakers} checked={speakers} onChange={setSpeakers} />
+            <Checkbox label={t.verbatim} hint={t.verbatimHint} checked={verbatim} onChange={setVerbatim} />
             <Checkbox label={t.times} hint={t.timesHint} checked={times} onChange={setTimes} />
             <Segmented
               label={t.range}
