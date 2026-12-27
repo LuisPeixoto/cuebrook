@@ -86,9 +86,7 @@
     "sha256": "ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26",
     "memory": 2200000000,
     "accuracy": 5,
-    "languages": [
-      "en"
-    ],
+    "languages": ["en"],
     "licence": "MIT",
     "version": "2025-03-19"
   },
