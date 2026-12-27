@@ -12,6 +12,7 @@ repository = "https://github.com/LuisPeixoto/cuebrook"
 publish = false
 
 [workspace.dependencies]
+unicode-normalization = "0.1"
 cuebrook-audio = { path = "crates/cuebrook-audio" }
 cuebrook-core = { path = "crates/cuebrook-core" }
 cuebrook-documents = { path = "crates/cuebrook-documents" }

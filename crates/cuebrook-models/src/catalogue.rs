@@ -15,6 +15,8 @@ pub enum ModelKind {
     Voices,
     /// It separates what is in a sound.
     Sound,
+    /// It says a text.
+    Speaking,
 }
 
 /// One of the files of a model.

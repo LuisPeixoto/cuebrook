@@ -15,6 +15,7 @@ CED tiny, by Xiaomi (weights)                                     Apache-2.0  ht
 
 Models that are downloaded only when a person asks:
 
+Supertonic 3, by Supertone                                        OpenRAIL-M  https://huggingface.co/Supertone/supertonic-3
 TitaNet small, by NVIDIA                                          Apache-2.0  https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/titanet_small
 Spleeter, two stems, by Deezer                                    MIT         https://github.com/deezer/spleeter
 

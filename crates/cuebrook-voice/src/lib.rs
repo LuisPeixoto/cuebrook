@@ -1,6 +1,8 @@
 //! The program that knows voices (docs/adr/0011-voices.md): who speaks when, a voice without noise, a voice without music, and what else
 //! is heard. It only takes files and answers with lines, so what it does wrong stays in it.
 
+mod say;
+
 use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -9,6 +11,8 @@ use std::time::Duration;
 
 use cuebrook_process::{Limits, ProcessError, Talk, stream};
 use serde::Deserialize;
+
+pub use say::{SAID, Sayer, doubtful, spoken};
 
 pub type Result<T> = std::result::Result<T, VoiceError>;
 
@@ -102,6 +106,7 @@ enum Line {
     Turn(Said),
     Voice { who: usize, signature: Vec<f32> },
     Event(Noise),
+    Spoken { id: u32, length: u64 },
     End,
     Problem { code: String },
 }

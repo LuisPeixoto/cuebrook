@@ -6,19 +6,25 @@
 //   cuebrook-voice separate --voice MODEL --rest MODEL --audio FILE --out FILE --out-rest FILE
 //   cuebrook-voice listen   --model MODEL --labels FILE --audio FILE
 //   cuebrook-voice know     --voices MODEL
+//   cuebrook-voice speak    --duration MODEL --text MODEL --shape MODEL --wave MODEL --out FOLDER --rate 44100 --hop 3072 --latent 144
 //
 // `turns` and `listen` read 16 kHz, one channel, 16 bits. `clean` reads and writes 48 kHz, one channel, 32-bit floats. `separate` reads and
 // writes 44.1 kHz, two channels, 32-bit floats. `know` reads pieces of speech by the standard input while someone speaks, as `cuebrook-worker --live`
-// does, and answers with the signature of the voice of each one.
+// does, and answers with the signature of the voice of each one. `speak` says texts with the four models of Supertonic. It takes them by the standard
+// input too, already as the numbers of their letters, and leaves each one in the folder as 32-bit floats, one channel.
 #include "sherpa-onnx/c-api/cxx-api.h"
+
+#include "onnxruntime_cxx_api.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <map>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -430,6 +436,107 @@ void know(const Options &options, int threads) {
     }
 }
 
+/// A model of ONNX that is run by hand.
+class Part {
+  public:
+    Part(Ort::Env &env, const Ort::SessionOptions &how, const std::string &path, std::vector<const char *> takes, const char *gives)
+        : session(env, std::filesystem::u8path(path).c_str(), how), takes(std::move(takes)), gives(gives) {}
+
+    std::vector<float> run(std::vector<Ort::Value> &given, std::vector<int64_t> *shape = nullptr) {
+        auto out = session.Run(Ort::RunOptions{nullptr}, takes.data(), given.data(), given.size(), &gives, 1);
+        const auto info = out[0].GetTensorTypeAndShapeInfo();
+        if (shape) *shape = info.GetShape();
+        const float *data = out[0].GetTensorData<float>();
+        return {data, data + info.GetElementCount()};
+    }
+
+  private:
+    Ort::Session session;
+    std::vector<const char *> takes;
+    const char *gives;
+};
+
+/// Each request is six numbers of 32 bits ("CUEL", its name, how many letters, how many steps, the speed in thousandths, and zero), the numbers of the
+/// letters, and the two parts of the voice: 12800 and 128 floats. With no steps, only its length is said.
+void speak(const Options &options, int threads) {
+    const size_t rate = size_t(number(options, "rate", 44100)), hop = size_t(number(options, "hop", 3072)), latent = size_t(number(options, "latent", 144));
+    if (rate < 8000 || hop < 1 || latent < 1 || latent > 4096) fail("options");
+    Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "speak");
+    Ort::SessionOptions how;
+    how.SetIntraOpNumThreads(threads);
+    how.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+    Part duration(env, how, asked(options, "duration"), {"text_ids", "style_dp", "text_mask"}, "duration");
+    Part text(env, how, asked(options, "text"), {"text_ids", "style_ttl", "text_mask"}, "text_emb");
+    Part shape(env, how, asked(options, "shape"), {"noisy_latent", "text_emb", "style_ttl", "text_mask", "latent_mask", "total_step", "current_step"},
+               "denoised_latent");
+    Part wave(env, how, asked(options, "wave"), {"latent"}, "wav_tts");
+    const auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    const auto floats = [&](std::vector<float> &data, const std::vector<int64_t> &size) {
+        return Ort::Value::CreateTensor<float>(memory, data.data(), data.size(), size.data(), size.size());
+    };
+    put("{\"kind\":\"ready\"}");
+    std::vector<float> style(12800), pace(128);
+    const std::vector<int64_t> style_size{1, 50, 256}, pace_size{1, 8, 16};
+    for (uint32_t head[6]; std::fread(head, 1, sizeof head, stdin) == sizeof head;) {
+        const size_t count = head[2];
+        if (head[0] != 0x4C455543u || count == 0 || count > 4000 || head[3] > 64 || head[4] < 250 || head[4] > 4000) fail("options");
+        std::vector<int32_t> letters(count);
+        if (std::fread(letters.data(), 4, count, stdin) != count || std::fread(style.data(), 4, style.size(), stdin) != style.size() ||
+            std::fread(pace.data(), 4, pace.size(), stdin) != pace.size())
+            fail("options");
+        std::vector<int64_t> ids(letters.begin(), letters.end());
+        const std::vector<int64_t> ids_size{1, int64_t(count)}, mask_size{1, 1, int64_t(count)};
+        std::vector<float> mask(count, 1.0f);
+        const auto numbers = [&] { return Ort::Value::CreateTensor<int64_t>(memory, ids.data(), ids.size(), ids_size.data(), ids_size.size()); };
+
+        std::vector<Ort::Value> given;
+        given.push_back(numbers());
+        given.push_back(floats(pace, pace_size));
+        given.push_back(floats(mask, mask_size));
+        const double seconds = duration.run(given).at(0) * 1000.0 / head[4];
+        // More than a minute for one sentence is a model that lost itself.
+        if (!(seconds > 0.0 && seconds < 90.0)) fail("model");
+        const auto length = size_t(seconds * double(rate));
+        if (head[3] > 0) {
+            given.clear();
+            given.push_back(numbers());
+            given.push_back(floats(style, style_size));
+            given.push_back(floats(mask, mask_size));
+            std::vector<int64_t> meaning_size;
+            auto meaning = text.run(given, &meaning_size);
+            const size_t frames = (length + hop - 1) / hop;
+            const std::vector<int64_t> sound_size{1, int64_t(latent), int64_t(frames)}, frames_size{1, 1, int64_t(frames)}, one{1};
+            // The same text gives the same sound, so a sentence that was approved is never another one the next time.
+            std::mt19937 chance(uint32_t(count) * 2654435761u + uint32_t(letters[count / 2]));
+            std::normal_distribution<float> noise(0.0f, 1.0f);
+            std::vector<float> sound(latent * frames), here(frames, 1.0f), steps{float(head[3])}, step{0.0f};
+            for (auto &value : sound) value = noise(chance);
+            for (uint32_t at = 0; at < head[3]; ++at) {
+                step[0] = float(at);
+                given.clear();
+                given.push_back(floats(sound, sound_size));
+                given.push_back(floats(meaning, meaning_size));
+                given.push_back(floats(style, style_size));
+                given.push_back(floats(mask, mask_size));
+                given.push_back(floats(here, frames_size));
+                given.push_back(floats(steps, one));
+                given.push_back(floats(step, one));
+                sound = shape.run(given);
+                if (sound.size() != latent * frames) fail("model");
+            }
+            given.clear();
+            given.push_back(floats(sound, sound_size));
+            auto said = wave.run(given);
+            said.resize(std::min(said.size(), length));
+            auto out = open(asked(options, "out") + "/" + std::to_string(head[1]) + ".f32", std::ios::out, "disk");
+            write(out, said, said.size());
+            out.close();
+            if (!out) fail("disk");
+        }
+        put("{\"kind\":\"spoken\",\"id\":" + std::to_string(head[1]) + ",\"length\":" + std::to_string(std::llround(seconds * 1000)) + "}");
+    }
+}
+
 int run(const std::vector<std::string> &words) {
     if (words.size() < 2 || words.size() % 2 != 0) fail("options");
     Options options;
@@ -444,6 +551,7 @@ int run(const std::vector<std::string> &words) {
         else if (words[1] == "separate") separate(options, threads);
         else if (words[1] == "listen") listen(options, threads);
         else if (words[1] == "know") know(options, threads);
+        else if (words[1] == "speak") speak(options, threads);
         else fail("options");
     } catch (const std::bad_alloc &) {
         fail("memory");

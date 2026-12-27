@@ -45,6 +45,14 @@ source="https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v$version"
 get "$from/v$version/$name.tar.bz2" "$name.tar.bz2" "$sum"
 get "$source/sherpa-onnx/c-api/c-api.h" c-api.h 584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b
 get "$source/sherpa-onnx/c-api/cxx-api.h" cxx-api.h 2eb0ac8a50dc008fa352fb3c428c35d8e3459222aa9cbc5bdb1235add0d83e99
+# The same version that is inside the libraries.
+session=https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/include/onnxruntime/core/session
+get "$session/onnxruntime_c_api.h" onnxruntime_c_api.h b69a133143c0da61782b2b02cc8a620d21ac139231fd211719776d10385135c1
+get "$session/onnxruntime_cxx_api.h" onnxruntime_cxx_api.h c6bf005e4063b7db911d0a6b030452bcb9d4fc5e87530a39d94c4a5fcd311b61
+get "$session/onnxruntime_cxx_inline.h" onnxruntime_cxx_inline.h 97f960b1bc4a372918893ef4c77102dee725ccfce0d76607f4570b03e7e28325
+get "$session/onnxruntime_float16.h" onnxruntime_float16.h 88b242845d25981633a0bbd1c148e273cf8bfb016ea3f57c4af41a06530f72b0
+get "$session/onnxruntime_ep_c_api.h" onnxruntime_ep_c_api.h db86df0f846b8d3bdbf429a5c76c5805293196575ca3c475878612591cd18e51
+get "$session/onnxruntime_error_code.h" onnxruntime_error_code.h 5ce3b054e798eced8d14f5b86e98692fd33470463f96194ce0700a2d53dd8721
 get "$from/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2" segments.tar.bz2 24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488
 get "$from/speech-enhancement-models/dpdfnet2_48khz_hr.onnx" clean.onnx 0b399f8a58dc4d70d8cd97541f5c39869406145193b957d00a03b66070944928
 get "$from/audio-tagging-models/sherpa-onnx-ced-tiny-audio-tagging-2024-04-19.tar.bz2" sounds.tar.bz2 84baf315b57d61aa69480c4fee878dab54cbc7be3e877db334e65d8b087e23c3
@@ -58,6 +66,7 @@ tar -xjf "$work/$name.tar.bz2" -C "$build"
 tar -xjf "$work/segments.tar.bz2" -C "$build/models"
 tar -xjf "$work/sounds.tar.bz2" -C "$build/models"
 cp "$work/c-api.h" "$work/cxx-api.h" "$build/include/sherpa-onnx/c-api/"
+cp "$work"/onnxruntime_*.h "$build/include/"
 cmake -S "$root/voice" -B "$build/out" "-DVOICE_LIBS=$build/$name/lib" "-DVOICE_HEADERS=$build/include" "${options[@]}" >"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cmake --build "$build/out" --config Release --parallel "${CUEBROOK_BUILD_JOBS:-4}" >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cp "$(find "$build/out" -name "cuebrook-voice$exe" -type f | head -1)" "$out/cuebrook-voice-$target$exe"
