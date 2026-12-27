@@ -190,7 +190,9 @@ function Search({ asked }: { asked: string }) {
                         <IconButton
                           icon="play"
                           label={t.listen}
-                          onClick={() => run(() => library.playSound(one.media, one.segment.from, one.segment.to, 1))}
+                          onClick={() =>
+                            run(() => library.playSound(one.media, one.segment.from, one.segment.to, 1, false))
+                          }
                         />
                       }
                     />

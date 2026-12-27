@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear" | "render" | "voices";
+  kind: "transcribe" | "translate" | "rehear" | "render" | "voices" | "sound";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -361,6 +361,48 @@ export interface VoicesView {
   /** Voices of this project that are kept. */ remembered: number;
   /** The model that tells voices apart is here. */ ready: boolean;
 }
+/** What is done to a sound. What is null is off. */
+export interface Treatment {
+  /** From 1 to 100. */ noise: number | null;
+  reverb: boolean;
+  /** In decibels. Null is silence. */ stems: { voice: number | null; rest: number | null } | null;
+  silence: { over: number; rest: number } | null;
+  /** In LUFS. */ loudness: number | null;
+  gain: number | null;
+  equalizer: number[] | null;
+  speed: number | null;
+  /** In half tones. */ pitch: number | null;
+  channels: "keep" | "mono" | "stereo";
+  /** Stretches of the original that a person took out. */ cuts: [number, number][];
+}
+export interface SoundChoice {
+  treatment: Treatment;
+  /** The text is made from the treated sound. */ beforeText: boolean;
+}
+export interface SoundLevel {
+  peak: number;
+  loudness: number | null;
+}
+/** Where each moment of a treated sound is in the original. */
+export interface TimeMap {
+  pieces: { from: number; to: number; at: number }[];
+  /** In thousandths. */ speed: number;
+}
+export interface SoundView {
+  choice: SoundChoice;
+  heard: {
+    level: SoundLevel;
+    silences: [number, number][];
+    speech: [number, number][];
+    noises: { kind: string; places: [number, number][]; hertz?: number }[];
+  } | null;
+  treated: { treatment: Treatment; map: TimeMap; level: SoundLevel } | null;
+  treatedLength: number | null;
+  channels: number;
+  saved: { id: string; name: string; treatment: Treatment }[];
+  /** The model that separates a voice is here. */ separates: boolean;
+}
+export type SoundFile = "flac" | "wav" | "mp3";
 export interface Query {
   text: string;
   case: boolean;
@@ -600,7 +642,7 @@ export type LibraryEvent =
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
   | { kind: "text"; layer: string }
-  | { kind: "sound"; media: string; at: number; playing: boolean }
+  | { kind: "sound"; media: string; treated: boolean; at: number; playing: boolean }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -710,7 +752,8 @@ export interface Library {
   keepSubtitles(project: string, media: string | null, language: string): Promise<{ media: string; layer: string }>;
   convertSubtitles(format: SubtitleFormat, title: string): Promise<boolean>;
   /** Plays from a moment until another one or the end. Where it is comes by the events of kind "sound". */
-  playSound(media: string, from: number, until: number | null, speed: number): Promise<void>;
+  /** `treated` plays the treated copy, in its own time. */
+  playSound(media: string, from: number, until: number | null, speed: number, treated: boolean): Promise<void>;
   pauseSound(): Promise<void>;
   readSpeakers(media: string): Promise<Speaker[]>;
   newSpeaker(media: string, name: string): Promise<string>;
@@ -718,6 +761,22 @@ export interface Library {
   /** What one said becomes of the other, and the first one leaves. */
   mergeSpeakers(media: string, from: string, into: string): Promise<void>;
   readVoices(media: string): Promise<VoicesView>;
+  readSound(media: string): Promise<SoundView>;
+  setSound(media: string, choice: SoundChoice): Promise<void>;
+  listenToSound(media: string): Promise<string>;
+  treatSound(media: string): Promise<string>;
+  dropTreated(media: string): Promise<void>;
+  /** Writes stretches of the original. Says how many files are on their way, and none when no place was chosen. */
+  saveSound(
+    media: string,
+    treatment: Treatment,
+    parts: [number, number][],
+    kind: SoundFile,
+    title: string,
+  ): Promise<number>;
+  saveTreatment(name: string, treatment: Treatment): Promise<void>;
+  removeTreatment(id: string): Promise<void>;
+  readTreatedWaveform(id: string, from: number, to: number, width: number): Promise<[number, number][]>;
   findSpeakers(layer: string, ask: VoicesAsk): Promise<string>;
   forgetVoices(project: string): Promise<void>;
   findText(where: Where, query: Query): Promise<Match[]>;
@@ -892,14 +951,25 @@ const core: Omit<Library, "listen"> = {
   openedSubtitles: () => invoke("opened_subtitles"),
   keepSubtitles: (project, media, language) => invoke("keep_subtitles", { project, media, language }),
   convertSubtitles: (format, title) => invoke("convert_subtitles", { format, title }),
-  playSound: (media, from, until, speed) =>
-    invoke("play_sound", { media, from: Math.round(from), until: until === null ? null : Math.round(until), speed }),
+  playSound: (media, from, until, speed, treated) =>
+    invoke("play_sound", {
+      play: { media, treated, from: Math.round(from), until: until === null ? null : Math.round(until), speed },
+    }),
   pauseSound: () => invoke("pause_sound"),
   readSpeakers: (media) => invoke("read_speakers", { media }),
   newSpeaker: (media, name) => invoke("new_speaker", { media, name }),
   saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
   mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
   readVoices: (media) => invoke("read_voices", { media }),
+  readSound: (media) => invoke("read_sound", { media }),
+  setSound: (media, choice) => invoke("set_sound", { media, choice }),
+  listenToSound: (media) => invoke("listen_to_sound", { media }),
+  treatSound: (media) => invoke("treat_sound", { media }),
+  dropTreated: (media) => invoke("drop_treated", { media }),
+  saveSound: (media, treatment, parts, kind, title) => invoke("save_sound", { media, treatment, parts, kind, title }),
+  saveTreatment: (name, treatment) => invoke("save_treatment", { name, treatment }),
+  removeTreatment: (id) => invoke("remove_treatment", { id }),
+  readTreatedWaveform: (id, from, to, width) => invoke("read_treated_waveform", { id, from, to, width }),
   findSpeakers: (layer, ask) => invoke("find_speakers", { layer, ask }),
   forgetVoices: (project) => invoke("forget_voices", { project }),
   findText: (where, query) => invoke("find_text", { place: where, query }),
@@ -960,7 +1030,7 @@ export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]>
   const tell = (event: LibraryEvent) => [...ears].forEach((hear) => hear(event));
   await Promise.all([
     subscribe<LibraryEvent>("cuebrook", (event) => tell(event.payload)),
-    subscribe<{ media: string; at: number; playing: boolean }>("cuebrook-sound", (event) =>
+    subscribe<{ media: string; treated: boolean; at: number; playing: boolean }>("cuebrook-sound", (event) =>
       tell({ kind: "sound", ...event.payload }),
     ),
     subscribe<boolean>("cuebrook-drag", (event) => tell({ kind: "over", over: event.payload })),

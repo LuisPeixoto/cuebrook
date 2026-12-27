@@ -2,29 +2,32 @@ import type {
   Backups,
   Batch,
   Change,
-  Edit,
-  Match,
-  Query,
-  Drawn,
-  Rules,
-  Speaker,
-  Style,
-  StyleView,
-  Warning,
-  Where,
   Choices,
+  Drawn,
+  Edit,
   Glossary,
   Layer,
   LayerView,
   Library,
   LibraryEvent,
+  Match,
   Media,
   OpenedSubtitles,
   ProjectView,
+  Query,
+  Rules,
   Segment,
+  SoundChoice,
+  Speaker,
+  Style,
+  StyleView,
   Term,
   TextLine,
+  Treatment,
+  Warning,
+  Where,
 } from "./library.ts";
+import { nothing, presets } from "./treatment.ts";
 import { readingSpeed } from "@cuebrook/ui";
 import { captionColors } from "./caption-colors.ts";
 import { sampleMedia, sampleProject, sampleText } from "./sample-ids.ts";
@@ -182,6 +185,9 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     return key;
   };
   let remembered = 0;
+  let sound: SoundChoice = { treatment: empty ? nothing : presets.outdoor, beforeText: !empty };
+  let treatedWith = sound.treatment;
+  let treatments: { id: string; name: string; treatment: Treatment }[] = [];
   let speakers: Speaker[] = empty
     ? []
     : [
@@ -380,7 +386,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     const y = { top: edge, middle: (height - canvas.height) / 2, bottom: height - edge - canvas.height }[look.spot];
     return { x: (width - canvas.width) / 2, y, width: canvas.width, height: canvas.height, image: canvas.toDataURL() };
   };
-  let last: { media: string; at: number } | null = null;
+  let last: { media: string; treated: boolean; at: number } | null = null;
   let playing: ReturnType<typeof setInterval> | undefined;
   let backups: Backups = {
     plan: { folder: empty ? null : "/Volumes/Backup/Cuebrook", daily: !empty, keep: 14 },
@@ -659,15 +665,15 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       return changed({ media: sampleMedia, layer: sampleText });
     },
     convertSubtitles: async () => true,
-    async playSound(key, from, until, speed) {
+    async playSound(key, from, until, speed, treated) {
       clearInterval(playing);
       let at = from;
       playing = setInterval(() => {
         at += 50 * speed;
         const over = until !== null && at >= until;
         if (over) clearInterval(playing);
-        tell({ kind: "sound", media: key, at: Math.round(over ? until : at), playing: !over });
-        last = { media: key, at: Math.round(at) };
+        tell({ kind: "sound", media: key, treated, at: Math.round(over ? until : at), playing: !over });
+        last = { media: key, treated, at: Math.round(at) };
       }, 50);
     },
     async pauseSound() {
@@ -675,6 +681,67 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       if (last) tell({ kind: "sound", ...last, playing: false });
     },
     readSpeakers: async (key) => (key === sampleMedia ? speakers : []),
+    async readSound(key) {
+      const length = find(sampleProject)?.media.find((one) => one.id === key)?.probe.duration ?? 60_000;
+      const part = (from: number, to: number): [number, number] => [Math.round(length * from), Math.round(length * to)];
+      const silences = empty ? [] : [part(0.3, 0.335), part(0.61, 0.665), part(0.8, 0.8005)];
+      return {
+        choice: sound,
+        heard: empty
+          ? null
+          : {
+              level: { peak: -3.1, loudness: -24.6 },
+              silences,
+              speech: [part(0.128, 0.3), part(0.335, 0.61), part(0.665, 0.8), part(0.8005, 1)],
+              noises: [
+                { kind: "wind", places: [part(0.2, 0.24), part(0.48, 0.555), part(0.84, 0.89)] },
+                { kind: "traffic", places: [part(0.1, 0.11)] },
+                { kind: "hum", places: [part(0, 1)], hertz: 60 },
+              ],
+            },
+        treated: empty
+          ? null
+          : {
+              treatment: treatedWith,
+              map: {
+                pieces: [
+                  { from: 0, to: silences[0][0], at: 0 },
+                  { from: silences[0][1], to: length, at: silences[0][0] },
+                ],
+                speed: 1000,
+              },
+              level: { peak: -1, loudness: -16 },
+            },
+        treatedLength: empty ? null : length - (silences[0][1] - silences[0][0]),
+        channels: 2,
+        saved: treatments,
+        separates: true,
+      };
+    },
+    async setSound(_key, choice) {
+      sound = choice;
+      return changed(undefined);
+    },
+    listenToSound: async () => changed(id()),
+    async treatSound() {
+      treatedWith = sound.treatment;
+      return changed(id());
+    },
+    dropTreated: async () => changed(undefined),
+    saveSound: async (_key, _treatment, parts) => parts.length,
+    async saveTreatment(name, treatment) {
+      treatments = [...treatments, { id: id(), name, treatment }];
+      return changed(undefined);
+    },
+    async removeTreatment(key) {
+      treatments = treatments.filter((one) => one.id !== key);
+      return changed(undefined);
+    },
+    readTreatedWaveform: async (_key, _from, _to, width) =>
+      Array.from({ length: width }, (_, at): [number, number] => {
+        const high = Math.round(20 + 90 * Math.abs(Math.sin(at / 9) * Math.sin(at / 31)));
+        return [-high, high];
+      }),
     async readVoices(key) {
       const list = key === sampleMedia ? (texts.get(sampleText) ?? []).filter((one) => one.speaker) : [];
       const turns = list.map((one) => ({ from: one.from, to: one.to, speaker: one.speaker! }));

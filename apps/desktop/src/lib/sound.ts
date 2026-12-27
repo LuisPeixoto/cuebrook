@@ -21,6 +21,7 @@ export class Sound {
     private library: Library,
     readonly media: string,
     private fail: (work: () => Promise<unknown>) => unknown,
+    /** The treated copy, in its own time. */ readonly treated = false,
   ) {}
 
   hear = (tell: () => void) => {
@@ -36,7 +37,7 @@ export class Sound {
 
   play(from = this.spot.at, until: number | null = null) {
     this.set({ at: from, playing: true });
-    this.fail(() => this.library.playSound(this.media, from, until, this.speed));
+    this.fail(() => this.library.playSound(this.media, from, until, this.speed, this.treated));
   }
   pause() {
     this.fail(() => this.library.pauseSound());
@@ -57,27 +58,35 @@ export class Sound {
   }
 }
 
-export function useSound(media: string, start = 0): Sound {
+export function useSound(media: string, start = 0, treated = false): Sound {
   const { library, run } = useDesk();
   const first = useRef(start);
   const sound = useMemo(() => {
-    const made = new Sound(library, media, async (work) => {
-      const done = await run(async () => (await work(), true));
-      if (!done) made.set({ ...made.now(), playing: false });
-    });
+    const made = new Sound(
+      library,
+      media,
+      async (work) => {
+        const done = await run(async () => (await work(), true));
+        if (!done) made.set({ ...made.now(), playing: false });
+      },
+      treated,
+    );
     made.set({ at: first.current, playing: false });
     return made;
-  }, [library, media, run]);
+  }, [library, media, run, treated]);
   useEffect(() => {
     const stop = library.listen((event) => {
-      if (event.kind === "sound" && event.media === media) sound.set({ at: event.at, playing: event.playing });
+      if (event.kind !== "sound" || event.media !== media) return;
+      // There is one player: when the other sound begins, this one stopped.
+      if (event.treated === treated) sound.set({ at: event.at, playing: event.playing });
+      else sound.set({ ...sound.now(), playing: false });
     });
     // Who leaves the screen does not go on hearing it.
     return () => {
       stop();
       if (sound.now().playing) void library.pauseSound().catch(() => {});
     };
-  }, [library, media, sound]);
+  }, [library, media, sound, treated]);
   return sound;
 }
 

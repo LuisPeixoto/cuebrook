@@ -24,6 +24,7 @@ import { CaptionStyle } from "./views/media/CaptionStyle.tsx";
 import { Changes } from "./views/media/Changes.tsx";
 import { Export } from "./views/media/Export.tsx";
 import { Find } from "./views/media/Find.tsx";
+import { Audio } from "./views/media/Audio.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
 import { Video } from "./views/media/Video.tsx";
@@ -154,6 +155,7 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "media" && route.step === "compare" && (
         <Compare key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "audio" && <Audio key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "speakers" && <Speakers key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "find" && (
         <Find key={`${route.media} ${route.query.get("q")}`} media={route.media} query={route.query} />
@@ -403,6 +405,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
           label: text.steps.media,
           href: hrefOf({ page: "project", project: media.project }, { media: media.id }),
         },
+        ...(media.chosen ? [tab("audio")] : []),
         tab("transcript"),
         tab("speakers"),
         tab("translation"),

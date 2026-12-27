@@ -46,6 +46,7 @@ export const pages = [
   "/glossaries?empty=1",
   "/subtitles",
   "/subtitles?empty=1",
+  `/media/${sampleMedia}/audio`,
   `/media/${sampleMedia}/transcript`,
   `/media/${sampleMedia}/translation`,
   `/media/${sampleMedia}/speakers`,
