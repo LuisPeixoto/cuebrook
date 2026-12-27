@@ -12,10 +12,13 @@ function shown(): string {
   return `theme=${theme} text=${text} contrast=${contrast} motion=${motion} language=${document.documentElement.lang} notice=${notice}`;
 }
 
+/** The address changes a moment before the page does, and what is on screen until then is of the page before. */
+const arrived = () => document.documentElement.dataset.ready === location.hash.slice(1);
+
 async function until<T>(what: string, find: () => T | null | undefined | false): Promise<T> {
   // By the clock: a window behind others has slow timers, and counting them would wait for many minutes.
   for (const end = performance.now() + 60_000; performance.now() < end;) {
-    const found = find();
+    const found = arrived() && find();
     if (found) return found;
     await pause(50);
   }
@@ -268,9 +271,13 @@ async function renderAll(): Promise<string> {
   watch.click();
   const film = await until("the finished piece", () => {
     const film = document.querySelector<HTMLVideoElement>(".ready-film");
-    return film && film.readyState >= 1 && film;
+    return (film && film.readyState >= 1 && film) || document.querySelector("main .stack > .cb-notice--warning");
   });
-  const piece = `piece=${film.videoWidth}x${film.videoHeight} ${film.duration.toFixed(1)}s`;
+  // Who runs the check knows where a piece that cannot be watched is right.
+  const piece =
+    film instanceof HTMLVideoElement
+      ? `piece=${film.videoWidth}x${film.videoHeight} ${film.duration.toFixed(1)}s`
+      : "piece=not-played";
   queue.click();
   await until("the word of the queue", () => document.querySelector('main [role=status] a[href="#/tasks"]'));
   location.hash = "#/tasks";

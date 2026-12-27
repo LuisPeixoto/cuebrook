@@ -143,18 +143,18 @@ jobs:
         run: cargo test -p cuebrook-models --test real -- --ignored
       - name: The app opens and every view fits, on Linux
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
       - name: It remembers what was chosen, on Linux
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/restart-check.mjs target/debug/cuebrook
       - name: It imports every format and survives being killed, on Linux
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/import-check.mjs target/debug/cuebrook
       - name: Speech becomes text by the buttons, on Linux
         if: runner.os == 'Linux'
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
-        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/transcribe-check.mjs target/debug/cuebrook
+        run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/transcribe-check.mjs target/debug/cuebrook
       - name: The app opens and every view fits, on macOS
         if: runner.os == 'macOS'
         run: node apps/desktop/scripts/launch-check.mjs target/debug/cuebrook
@@ -193,7 +193,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           CUEBROOK_TEST_MODEL: ${{ github.workspace }}/ggml-tiny.bin
-        run: dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24" node apps/desktop/scripts/extend-check.mjs target/debug/cuebrook plugins/dist/final-cut-1.0.0.cueplugin'
+        run: dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets && xvfb-run --auto-servernum --server-args="-screen 0 2560x1440x24 -noreset" node apps/desktop/scripts/extend-check.mjs target/debug/cuebrook plugins/dist/final-cut-1.0.0.cueplugin'
       - name: A plugin, the command, the local API and the watched folder
         if: runner.os != 'Linux'
         shell: bash
