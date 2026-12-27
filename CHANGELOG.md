@@ -9,6 +9,16 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- The editor: click a word to hear it, follow the word that is said, split, join, times by hand, states, notes, and a waveform with zoom. A whole transcript is
+  reviewed with the keyboard alone, and every shortcut can be changed.
+- Speakers with names, roles and colours, merged and split by hand.
+- Find and replace in a file or in a project, with each change seen before it is made.
+- A history of every change, that compares any two moments and brings back a version or a single passage.
+- A passage heard again with another model, and words aligned again with the sound.
+- A search over everything that was ever said, that opens the file at the moment, and a palette of commands.
+- DOCX, PDF and XLSX, and many languages and formats exported at once, with names of speakers, a range or a selection.
+- Backups to a folder of yours, by hand or every day, and projects shared as one file.
+- Notes in projects, and the menu of the right button on every item.
 - Translation into many languages in one task, with the times of the original. It runs on this computer, or with OpenAI, DeepL, Google and compatible services.
 - Outdated and locked passages: a change in the original marks its translations, and what a person approved is never replaced.
 - Several versions of a translation, compared passage by passage.

@@ -10,7 +10,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+cuebrook-audio.workspace = true
 cuebrook-core.workspace = true
+cuebrook-documents.workspace = true
 cuebrook-engine.workspace = true
 cuebrook-language.workspace = true
 cuebrook-media.workspace = true
@@ -24,6 +26,7 @@ serde_json.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true
 whatlang.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 rusqlite.workspace = true

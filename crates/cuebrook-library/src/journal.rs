@@ -83,6 +83,7 @@ pub enum Note {
         lines: usize,
         took: u64,
     },
+    BackedUp,
     /// A card transcribed the sample: whether it was right, and the milliseconds of each one.
     CardTried {
         right: bool,
@@ -128,6 +129,7 @@ impl Note {
             Self::Opened { .. } | Self::Closed | Self::ClosedByForce | Self::CommandFailed { .. } => Module::App,
             Self::Migrated { .. }
             | Self::Restored
+            | Self::BackedUp
             | Self::LibraryProblem { .. }
             | Self::BinEmptied { .. }
             | Self::CheckedLibrary { .. } => Module::Library,

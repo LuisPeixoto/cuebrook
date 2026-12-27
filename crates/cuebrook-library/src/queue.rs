@@ -100,7 +100,7 @@ pub(crate) struct Queue {
 type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
 
 pub(crate) struct Runner {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     pub(crate) store: Arc<Mutex<Store>>,
     tools: Tools,
     pub(crate) engines: Arc<dyn Engines>,
@@ -241,7 +241,7 @@ impl Runner {
         let _ = written;
     }
 
-    fn sound(&self, task: &Task) -> PathBuf {
+    pub(crate) fn sound(&self, task: &Task) -> PathBuf {
         self.dir.join("temporary").join(format!("{}.raw", task.id))
     }
 
@@ -253,6 +253,7 @@ impl Runner {
         match task.kind {
             TaskKind::Transcribe => self.transcribe(task, cancel),
             TaskKind::Translate => self.translate(task, cancel),
+            TaskKind::Rehear => self.rehear(task, cancel),
         }
     }
 

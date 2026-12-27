@@ -8,6 +8,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -52,7 +53,7 @@ const say = (good, text) => {
   if (!good) failed += 1;
   console.log(`${good ? "ok  " : "FAIL"} ${text}`);
 };
-function open(task) {
+function open(task, chosen = files) {
   rmSync(report, { force: true });
   const { status, signal } = spawnSync(program, {
     stdio: "inherit",
@@ -62,7 +63,7 @@ function open(task) {
       CUEBROOK_HOME: home,
       CUEBROOK_SELF_CHECK: report,
       CUEBROOK_SELF_CHECK_TASK: task,
-      CUEBROOK_SELF_CHECK_FILES: files,
+      CUEBROOK_SELF_CHECK_FILES: chosen,
     },
   });
   const text = existsSync(report) ? readFileSync(report, "utf8").trim() : `no report, ended with ${signal ?? status}`;
@@ -78,6 +79,9 @@ const times = (text) => plain(text).split(said).length - 1;
 
 // The first run of someone new, that chose the model that is already here.
 writeFileSync(join(home, "settings.json"), JSON.stringify({ model: "whisper-tiny" }));
+// A computer that is shared with someone may give only some of its cores.
+const cores = Number(process.env.CUEBROOK_TEST_CORES);
+if (cores) writeFileSync(join(home, "acceleration.json"), JSON.stringify({ allowed: false, cores }));
 const welcome = open("welcome");
 say(welcome.good && times(welcome.text) === 1, `the first run ends with a text: ${welcome.text.slice(-190)}`);
 const imported = open("import");
@@ -89,6 +93,28 @@ say(times(read("exported.txt")) === 3, "the TXT file has the whole text");
 const srt = read("exported.srt");
 say(times(srt.replace(/^\d+$|^.*-->.*$/gm, "")) === 3, "the SRT file has the whole text");
 say(/^1\n00:00:0\d,\d{3} --> 00:00:\d\d,\d{3}\n/.test(srt), "the SRT file has the times in their form");
+
+// The editor, with the sound of the computer at no volume.
+const edited = open("edit");
+say(edited.good, `the editor hears, cuts, names, replaces, exports and keeps a copy: ${edited.text}`);
+const out = existsSync(join(base, "chosen")) ? readdirSync(join(base, "chosen")) : [];
+const kinds = new Set(out.map((name) => name.split(".").at(-1)));
+say(
+  ["srt", "vtt", "ass", "ssa", "sbv", "txt", "docx", "pdf", "csv", "xlsx", "json", "cuebackup"].every((kind) =>
+    kinds.has(kind),
+  ),
+  `every format is in the folder: ${[...kinds].join(", ")}`,
+);
+const document = out.find((name) => name.endsWith(".txt"));
+say(
+  /Kennedy: .*nation/s.test(document ? readFileSync(join(base, "chosen", document), "utf8") : ""),
+  "the text has the name and the new word",
+);
+const brought = open("bring", join(base, "exported.cuebrook"));
+say(
+  brought.good && brought.text === "came=true left=false",
+  `a project came, and a backup brought the library back: ${brought.text}`,
+);
 
 // And the text in another language, when there is a model for it.
 const translator = process.env.CUEBROOK_TEST_TRANSLATOR;

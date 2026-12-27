@@ -1,6 +1,7 @@
-import { AppShell, Button, IconButton, Loading, Notice, Select, StepTabs, useUiText } from "@cuebrook/ui";
+import { AppShell, Button, IconButton, Loading, Notice, SearchButton, Select, StepTabs, useUiText } from "@cuebrook/ui";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { backend } from "./lib/backend.ts";
+import { Foot, SettingsProvider, useKeyNames, useKeys } from "./lib/desk-settings.tsx";
 import { TextProvider, useText } from "./lib/i18n/index.tsx";
 import {
   problemOf,
@@ -10,9 +11,17 @@ import {
   type Problem as LibraryProblem,
 } from "./lib/library.ts";
 import { go, hrefOf, parseRoute, useAddress, type Route, type Step } from "./lib/router.ts";
+import { useShortcuts } from "./lib/shortcuts.ts";
 import { applySettings, readSettings, type Settings } from "./lib/settings.ts";
 import { LibraryProvider, useDesk, useLibraryEvent, useRead } from "./lib/use-library.tsx";
 import { Glossaries } from "./views/Glossaries.tsx";
+import { Backup } from "./views/Backup.tsx";
+import { LibraryPage } from "./views/Library.tsx";
+import { SearchAll } from "./views/SearchAll.tsx";
+import { Changes } from "./views/media/Changes.tsx";
+import { Export } from "./views/media/Export.tsx";
+import { Find } from "./views/media/Find.tsx";
+import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
 import { TranscriptEditor, TranslationEditor } from "./views/media/Editor.tsx";
 import { Languages } from "./views/media/Languages.tsx";
@@ -85,17 +94,19 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
 
   return (
     <TextProvider language={language} stretched={query.has("stretch")}>
-      <LibraryProvider library={props.library}>
-        {route.page === "welcome" ? (
-          <Welcome settings={settings} onChange={change} />
-        ) : (
-          <Frame route={route} settings={settings}>
-            {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
-            <Failure />
-            <Page route={route} settings={settings} onChange={change} />
-          </Frame>
-        )}
-      </LibraryProvider>
+      <SettingsProvider settings={settings} change={change}>
+        <LibraryProvider library={props.library}>
+          {route.page === "welcome" ? (
+            <Welcome settings={settings} onChange={change} />
+          ) : (
+            <Frame route={route} settings={settings}>
+              {trouble && <SettingsTrouble trouble={trouble} onClose={() => setTrouble(undefined)} />}
+              <Failure />
+              <Page route={route} settings={settings} onChange={change} />
+            </Frame>
+          )}
+        </LibraryProvider>
+      </SettingsProvider>
     </TextProvider>
   );
 }
@@ -126,19 +137,29 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       )}
       {route.page === "providers" && <Providers />}
       {route.page === "history" && <History />}
-      {route.page === "glossaries" && <Glossaries />}
+      {route.page === "glossaries" && <Glossaries key={route.query.toString()} query={route.query} />}
       {route.page === "subtitles" && <OpenSubtitles />}
       {route.page === "translate" && <NewTranslation key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "translation" && (
-        <TranslationEditor key={route.media} media={route.media} query={route.query} />
+        <TranslationEditor key={`${route.media} ${route.query.get("at")}`} media={route.media} query={route.query} />
       )}
       {route.page === "media" && route.step === "transcript" && (
-        <TranscriptEditor key={route.media} media={route.media} />
+        <TranscriptEditor key={`${route.media} ${route.query.get("at")}`} media={route.media} query={route.query} />
       )}
       {route.page === "media" && route.step === "languages" && <Languages key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "compare" && (
         <Compare key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "speakers" && <Speakers key={route.media} media={route.media} />}
+      {route.page === "media" && route.step === "find" && (
+        <Find key={`${route.media} ${route.query.get("q")}`} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "changes" && (
+        <Changes key={route.media} media={route.media} query={route.query} />
+      )}
+      {route.page === "media" && route.step === "export" && <Export key={route.media} media={route.media} />}
+      {route.page === "library" && <LibraryPage query={route.query} />}
+      {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
       {route.page === "tasks" && <Tasks />}
       {route.page === "transcribe" && <NewTranscription query={route.query} settings={settings} />}
@@ -229,6 +250,9 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
   const text = useText();
   const kit = useUiText();
   const [over, setOver] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const keyNames = useKeyNames();
   const { run, live } = useDesk();
   const tasks = useRead((library) => library.readTasks(), "tasks", "tasks").value;
   // Which service has the sound now. It is always on screen while it happens.
@@ -251,6 +275,8 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     history: "history",
     notices: "home",
     glossaries: "glossaries",
+    library: "library",
+    backup: "projects",
     subtitles: "home",
     settings: "settings",
   }[route.page as string];
@@ -280,6 +306,8 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     transcribe: () => text.transcribe.title,
     task: () => text.nav.tasks,
     glossaries: () => text.nav.glossaries,
+    library: () => text.nav.library,
+    backup: () => `${text.nav.projects} / ${text.nav.backup}`,
     subtitles: () => text.subtitles.title,
     translate: () => (one ? `${folder} / ${one.name}` : text.translation.new),
     media: () => (one ? `${folder} / ${one.name}` : text.nav.projects),
@@ -288,11 +316,18 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
     "project-settings": () => (one ? `${folder} / ${one.name}` : text.nav.projects),
     settings: () => `${text.nav.settings} / ${text.sections[route.page === "settings" ? route.section : "general"]}`,
   }[route.page]();
+  useShortcuts(useKeys(), {
+    search: () => setSearching(true),
+    transcribe: () => go({ page: "transcribe" }, project ? { project } : {}),
+    tasks: () => go({ page: "tasks" }),
+    ...(media ? { export: () => go({ page: "media", media, step: "export" }) } : {}),
+  });
   return (
     <AppShell
       nav={[
         { id: "home", label: text.nav.home, icon: "home", href: hrefOf({ page: "home" }) },
         { id: "projects", label: text.nav.projects, icon: "folder", href: hrefOf({ page: "projects" }) },
+        { id: "library", label: text.nav.library, icon: "book", href: hrefOf({ page: "library" }) },
         { id: "glossaries", label: text.nav.glossaries, icon: "tag", href: hrefOf({ page: "glossaries" }) },
         { id: "models", label: text.nav.models, icon: "cube", href: hrefOf({ page: "models" }) },
         { id: "providers", label: text.nav.providers, icon: "key", href: hrefOf({ page: "providers" }) },
@@ -307,20 +342,25 @@ function Frame({ route, settings, children }: { route: Route; settings: Settings
       ]}
       active={active ?? "projects"}
       tools={
-        <IconButton
-          icon="bell"
-          label={text.notices.title}
-          count={fresh || undefined}
-          onClick={() => go({ page: "notices" })}
-        />
+        <>
+          <SearchButton label={text.search.label} keys={keyNames("search")} onClick={() => setSearching(true)} />
+          <IconButton
+            icon="bell"
+            label={text.notices.title}
+            count={fresh || undefined}
+            onClick={() => go({ page: "notices" })}
+          />
+        </>
       }
       external={sending || undefined}
       connected={Object.keys(live.models).length ? text.models.connected : undefined}
       compact={project !== undefined || media !== undefined}
       location={where}
       tabs={file && <Steps media={file} step={route.page === "media" ? route.step : "translation"} />}
+      footer={<div ref={setFoot} />}
     >
-      {children}
+      <Foot value={foot}>{children}</Foot>
+      {searching && <SearchAll media={media} onClose={() => setSearching(false)} />}
       {over && route.page !== "import" && (
         <div className="over" aria-hidden="true">
           <strong>{kit.dropToAdd}</strong>
@@ -338,7 +378,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
   return (
     <StepTabs
       label={text.steps.label}
-      active={step === "compare" ? "translation" : step}
+      active={{ compare: "translation", find: "transcript", changes: "transcript" }[step as string] ?? step}
       tabs={[
         {
           id: "media",
@@ -346,8 +386,10 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
           href: hrefOf({ page: "project", project: media.project }, { media: media.id }),
         },
         tab("transcript"),
+        tab("speakers"),
         tab("translation"),
         tab("languages"),
+        tab("export"),
       ]}
     >
       <Select

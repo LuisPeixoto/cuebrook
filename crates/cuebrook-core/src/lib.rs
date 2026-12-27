@@ -2,6 +2,7 @@
 
 pub mod edit;
 mod error;
+pub mod find;
 mod format;
 mod id;
 mod library;
@@ -16,5 +17,5 @@ pub use id::{FolderId, GlossaryId, LayerId, MediaId, ProjectId, SegmentId, Speak
 pub use library::{Folder, Name, Project, Shelf, Tag, TagColor, check_move};
 pub use media::{AudioTrack, Check, Layer, LayerKind, Media, Preparation, Probe, Signature, VideoTrack};
 pub use speech::{Passage, TaskState, Word};
-pub use text::{Glossary, Origin, Rule, Segment, Term, base_language, language_name};
+pub use text::{Glossary, Origin, Role, Rule, Segment, Speaker, Term, base_language, language_name};
 pub use time::{BIN_DAYS, Millis, Moment};

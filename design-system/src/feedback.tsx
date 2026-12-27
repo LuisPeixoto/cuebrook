@@ -73,16 +73,16 @@ export function Toast({ title, children, actions, onClose }: ToastProps) {
 
 export interface EmptyStateProps {
   title: string;
-  children: ReactNode;
-  actions: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
 }
 export function EmptyState({ title, children, actions }: EmptyStateProps) {
   return (
     <div className="cb-empty">
       <Logo size={96} wordmark={false} />
       <h2>{title}</h2>
-      <p>{children}</p>
-      <div className="cb-row">{actions}</div>
+      {children && <p>{children}</p>}
+      {actions && <div className="cb-row">{actions}</div>}
     </div>
   );
 }
@@ -208,28 +208,34 @@ export interface MenuButtonProps {
   items: MenuItem[];
   onPick: (id: string) => void;
 }
-/** Three dots that open a menu. The menu floats over everything, so a table never cuts it. */
-export function MenuButton({ name, items, onPick }: MenuButtonProps) {
-  const text = useUiText();
-  const button = useRef<HTMLButtonElement>(null);
+interface FloatProps extends MenuProps {
+  /** The button it belongs to, or the point where a person clicked. */ at: HTMLElement | { x: number; y: number };
+  onClose: () => void;
+}
+/** A menu over everything, so a table never cuts it. It stays inside the window. */
+function FloatingMenu({ at, label, items, onPick, onClose }: FloatProps) {
   const float = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const label = fill(text.moreActions, { name });
-  const close = (back: boolean) => {
-    setOpen(false);
-    if (back) button.current?.focus();
-  };
+  const latest = useRef(onClose);
   useEffect(() => {
-    const [b, f] = [button.current, float.current];
-    if (!open || !b || !f) return;
+    latest.current = onClose;
+  });
+  useEffect(() => {
+    const f = float.current;
+    if (!f) return;
     f.showPopover();
-    const [at, size] = [b.getBoundingClientRect(), f.getBoundingClientRect()];
-    const below = at.bottom + size.height + 8 <= innerHeight;
-    f.style.top = `${Math.max(8, below ? at.bottom + 4 : at.top - size.height - 4)}px`;
-    f.style.left = `${Math.max(8, Math.min(at.right - size.width, innerWidth - size.width - 8))}px`;
+    const size = f.getBoundingClientRect();
+    const isButton = at instanceof HTMLElement;
+    const box = isButton
+      ? at.getBoundingClientRect()
+      : { left: at.x, right: at.x + size.width, top: at.y, bottom: at.y };
+    const gap = isButton ? 4 : 0;
+    const below = box.bottom + gap + size.height + 8 <= innerHeight;
+    f.style.top = `${Math.max(8, below ? box.bottom + gap : box.top - gap - size.height)}px`;
+    f.style.left = `${Math.max(8, Math.min(box.right - size.width, innerWidth - size.width - 8))}px`;
     f.querySelector<HTMLButtonElement>("button:enabled")?.focus();
     const away = (e: Event) => {
-      if (!f.contains(e.target as Node) && !b.contains(e.target as Node)) setOpen(false);
+      if (!f.contains(e.target as Node) && !(at instanceof HTMLElement && at.contains(e.target as Node)))
+        latest.current();
     };
     addEventListener("pointerdown", away);
     addEventListener("scroll", away, true);
@@ -239,7 +245,73 @@ export function MenuButton({ name, items, onPick }: MenuButtonProps) {
       removeEventListener("scroll", away, true);
       removeEventListener("resize", away);
     };
-  }, [open]);
+  }, [at]);
+  return (
+    <div
+      ref={float}
+      popover="manual"
+      className="cb-float"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.key === "Tab" && onClose()}
+    >
+      <Menu label={label} items={items} onClose={onClose} onPick={onPick} />
+    </div>
+  );
+}
+
+export interface ContextMenuProps {
+  /** Where the person clicked. Empty, there is no menu. */ at: { x: number; y: number } | null;
+  label: string;
+  items: MenuItem[];
+  onPick: (id: string) => void;
+  onClose: () => void;
+}
+/** The menu of the right button, or of the menu key, over something that has no three dots of its own. */
+export function ContextMenu({ at, onPick, onClose, ...rest }: ContextMenuProps) {
+  const back = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (at) back.current = document.activeElement as HTMLElement | null;
+  }, [at]);
+  if (!at) return null;
+  const close = () => {
+    onClose();
+    back.current?.focus?.();
+  };
+  return (
+    <FloatingMenu
+      {...rest}
+      at={at}
+      onClose={close}
+      onPick={(id) => {
+        close();
+        onPick(id);
+      }}
+    />
+  );
+}
+
+/** Three dots that open a menu. The right button over the row that has them opens the same menu. */
+export function MenuButton({ name, items, onPick }: MenuButtonProps) {
+  const text = useUiText();
+  const button = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<FloatProps["at"] | null>(null);
+  const label = fill(text.moreActions, { name });
+  useEffect(() => {
+    const row = button.current?.closest<HTMLElement>("tr, li, .cb-item");
+    if (!row) return;
+    const open = (e: globalThis.MouseEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea")) return;
+      e.preventDefault();
+      // The key of the menu has no point of its own.
+      setAt(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : button.current);
+    };
+    row.addEventListener("contextmenu", open);
+    return () => row.removeEventListener("contextmenu", open);
+  }, []);
+  const close = (back: boolean) => {
+    setAt(null);
+    if (back) button.current?.focus();
+  };
   return (
     <>
       <button
@@ -249,33 +321,159 @@ export function MenuButton({ name, items, onPick }: MenuButtonProps) {
         aria-label={label}
         title={text.actions}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={!!at}
         onClick={(e) => {
           e.stopPropagation();
-          setOpen(!open);
+          setAt(at ? null : button.current);
         }}
       >
         <Icon name="more" />
       </button>
-      {open && (
-        <div
-          ref={float}
-          popover="manual"
-          className="cb-float"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.key === "Tab" && close(false)}
-        >
-          <Menu
-            label={label}
-            items={items}
-            onClose={() => close(true)}
-            onPick={(id) => {
-              close(true);
-              onPick(id);
-            }}
-          />
-        </div>
+      {at && (
+        <FloatingMenu
+          at={at}
+          label={label}
+          items={items}
+          onClose={() => close(true)}
+          onPick={(id) => {
+            close(true);
+            onPick(id);
+          }}
+        />
       )}
     </>
+  );
+}
+
+export interface SearchButtonProps {
+  label: string;
+  /** The keys that open it too. */ keys?: string;
+  onClick: () => void;
+}
+/** Looks like a field and opens the search over the whole app. */
+export function SearchButton({ label, keys, onClick }: SearchButtonProps) {
+  return (
+    <button type="button" className="cb-search" title={label} aria-haspopup="dialog" onClick={onClick}>
+      <Icon name="search" size={16} />
+      <span>{label}</span>
+      {keys && <kbd>{keys}</kbd>}
+    </button>
+  );
+}
+
+export interface PaletteItem {
+  id: string;
+  icon: IconName;
+  title: ReactNode;
+  detail?: string;
+  keys?: string;
+}
+export interface PaletteProps {
+  open: boolean;
+  onClose: () => void;
+  /** What the field is for. */ label: string;
+  value: string;
+  onChange: (value: string) => void;
+  groups: { id: string; label: string; items: PaletteItem[] }[];
+  onPick: (id: string) => void;
+  /** Right of the chosen line: what Enter does. */ enter: string;
+  /** Said when nothing was found. */ empty: string;
+  close: string;
+  footer?: ReactNode;
+}
+/** A field that searches everything and runs commands. The arrows choose and Enter opens, with the cursor always in the field. */
+export function Palette(props: PaletteProps) {
+  const { open, onClose, label, value, onChange, groups, onPick, enter, empty, close, footer } = props;
+  const ref = useRef<HTMLDialogElement>(null);
+  const list = useId();
+  const items = groups.flatMap((group) => group.items);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const at = Math.max(
+    0,
+    items.findIndex((item) => item.id === chosen),
+  );
+  useEffect(() => {
+    if (open) ref.current?.showModal();
+    else ref.current?.close();
+  }, [open]);
+  useEffect(() => {
+    ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [at]);
+  const key = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1 }[e.key];
+    if (to !== undefined && items.length) {
+      e.preventDefault();
+      setChosen(items[(to + items.length) % items.length].id);
+    }
+    if (e.key === "Enter" && items[at]) {
+      e.preventDefault();
+      onPick(items[at].id);
+    }
+  };
+  if (!open) return null;
+  return (
+    <dialog
+      ref={ref}
+      className="cb cb-palette"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+    >
+      <div className="cb-palette__field">
+        <Icon name="search" size={20} />
+        <input
+          type="text"
+          role="combobox"
+          aria-label={label}
+          aria-expanded="true"
+          aria-controls={list}
+          aria-activedescendant={items[at] && `${list}-${items[at].id}`}
+          placeholder={label}
+          autoFocus
+          spellCheck={false}
+          value={value}
+          onChange={(e) => {
+            setChosen(null);
+            onChange(e.target.value);
+          }}
+          onKeyDown={key}
+        />
+        <button type="button" onClick={onClose}>
+          {close}
+        </button>
+      </div>
+      <div id={list} role="listbox" aria-label={label} className="cb-palette__list">
+        {groups
+          .filter((group) => group.items.length)
+          .map((group) => (
+            <div key={group.id} role="group" aria-label={group.label}>
+              <strong>{group.label}</strong>
+              {group.items.map((item) => (
+                <div
+                  key={item.id}
+                  id={`${list}-${item.id}`}
+                  role="option"
+                  aria-selected={item === items[at]}
+                  onPointerMove={() => item !== items[at] && setChosen(item.id)}
+                  onClick={() => onPick(item.id)}
+                >
+                  <Icon name={item.icon} />
+                  <span>
+                    <b>{item.title}</b>
+                    {item.detail && <small>{item.detail}</small>}
+                  </span>
+                  {(item.keys || item === items[at]) && <small>{item.keys ?? enter}</small>}
+                </div>
+              ))}
+            </div>
+          ))}
+      </div>
+      {!items.length && <p role="status">{empty}</p>}
+      {footer && <div className="cb-palette__foot">{footer}</div>}
+    </dialog>
   );
 }

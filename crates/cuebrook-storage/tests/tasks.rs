@@ -122,7 +122,7 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
     .unwrap();
     drop(old);
     let store = Store::open(dir.path()).unwrap();
-    assert_eq!((store.found_version(), store.version().unwrap()), (1, 3));
+    assert_eq!((store.found_version(), store.version().unwrap()), (1, 4));
     assert_eq!(store.projects().unwrap()[0].project.name.as_str(), "Documentário do rio");
     assert!(store.tasks().unwrap().is_empty());
     assert_eq!(Store::backups(dir.path()).unwrap().len(), 1);
@@ -265,4 +265,38 @@ fn the_newest_version_is_in_use_and_another_can_be_chosen() {
     let (said_again, hi_again) = (&store.segments(layers[0].id).unwrap()[0], &store.segments(layers[1].id).unwrap()[0]);
     assert_eq!((said_again.text.as_str(), hi_again.source), ("Oi.", Some(said_again.id)));
     assert_ne!(said_again.id, said.id);
+}
+
+#[test]
+fn a_word_is_found_in_every_project_and_follows_each_change() {
+    let (_dir, mut store, project, media) = library();
+    let task = store.add_task(media, "{}", 0, Moment(1)).unwrap();
+    let layer = store.task(task).unwrap().layer.unwrap();
+    let one = Segment::new(0, 900, "A comporta foi aberta duas vezes.", Origin::Machine);
+    let two = Segment::new(1_000, 1_900, "河流不会等城市做决定。", Origin::Machine);
+    store.add_segments(layer, &[one.clone(), two]).unwrap();
+    let find = |store: &Store, text: &str| -> Vec<_> {
+        store.search(text, None, 9).unwrap().into_iter().map(|found| found.segment.from).collect()
+    };
+    for (text, places) in [
+        ("comporta", vec![0]),
+        ("COMPÓRTA aber", vec![0]),
+        ("porta", vec![]),
+        ("aberta fechada", vec![]),
+        ("城市", vec![1_000]),
+        ("100%_", vec![]),
+        ("\" OR *", vec![]),
+        ("", vec![]),
+    ] {
+        assert_eq!(find(&store, text), places, "{text}");
+    }
+    let new = Segment { text: "A represa foi aberta.".into(), ..one.clone() };
+    store.change_text(layer, "write", &[one.id], &[new], Moment(2)).unwrap();
+    assert_eq!((find(&store, "comporta"), find(&store, "represa")), (vec![], vec![0]));
+    store.undo_text(layer, false).unwrap();
+    assert_eq!(find(&store, "comporta"), [0]);
+    assert_eq!(store.search("comporta", None, 9).unwrap()[0].media, media);
+    store.move_to_bin(project, Moment(3)).unwrap();
+    assert!(find(&store, "comporta").is_empty(), "what is in the bin is not searched");
+    assert!(store.check().unwrap().is_empty());
 }

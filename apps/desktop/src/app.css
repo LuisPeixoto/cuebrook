@@ -634,3 +634,207 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Editor */
+.editor {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 340px;
+}
+.editor > .cb-split-room {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.editor .cb-split {
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+.editor .cb-split > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.editor .cb-split > aside {
+  overflow-y: auto;
+}
+.editor .table-box {
+  flex: 1 1 0;
+  overflow-y: auto;
+}
+.editor-tabs,
+.only-narrow {
+  display: none;
+}
+.filters {
+  padding: var(--space-3) var(--space-2);
+}
+.filters > .cb-field {
+  flex: 0 1 180px;
+}
+.zoom {
+  width: min(260px, 30%);
+}
+.picks {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+@container split (max-width: 880px) {
+  .editor-tabs {
+    display: block;
+  }
+  .editor[data-tab="text"] .cb-split > aside,
+  .editor[data-tab="details"] .table-box {
+    display: none;
+  }
+  .editor[data-tab="details"] .cb-split {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+@container frame (max-width: 900px) {
+  .cb-button.only-narrow {
+    display: inline-flex;
+  }
+  .zoom {
+    display: none;
+  }
+}
+
+/* Finding, changes, people */
+.side-first {
+  grid-template-columns: 350px minmax(0, 1fr);
+}
+.small-side {
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+.families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: var(--space-4);
+}
+.edits,
+.edits section,
+.differences,
+.lanes {
+  display: grid;
+}
+.edits button,
+.differences button {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.differences button {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+.differences button[data-view="side"] {
+  grid-template-columns: 74px repeat(2, minmax(0, 1fr));
+}
+.edits button:hover:enabled,
+.differences button:hover {
+  background: var(--surface-sunken);
+}
+.edits button[aria-current],
+.differences button[aria-pressed="true"] {
+  border-radius: var(--radius);
+  background: var(--surface-selected);
+}
+.edits time,
+.differences time {
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.person > i {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+}
+.person > .cb-field {
+  flex: 1;
+}
+.lanes {
+  gap: var(--space-2);
+}
+.lanes > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  border-radius: var(--radius);
+}
+.lanes > .is-over {
+  background: var(--surface-selected);
+}
+.lanes > div > div {
+  position: relative;
+  height: 28px;
+}
+.lanes button,
+.lanes-over i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, currentColor 42%, var(--surface));
+}
+.lanes button {
+  touch-action: none;
+  cursor: grab;
+}
+.lanes button:hover {
+  background: currentColor;
+}
+.lanes-over {
+  color: var(--warning);
+}
+.search-line {
+  display: flex;
+  gap: var(--space-3);
+}
+.search-line > .cb-field {
+  flex: 1;
+}
+.moment {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.moment > .cb-found {
+  border: 0;
+}
+@container frame (max-width: 1100px) {
+  .side-first,
+  .small-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container frame (max-width: 700px) {
+  .moment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .moment > .cb-picture {
+    display: none;
+  }
+  .differences button[data-view="side"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,3 +1,5 @@
+import { readKeys, type Keys } from "./shortcuts.ts";
+
 /** What the user chose. Every value has a safe default, so a file from another version never stops the app. */
 export const choices = {
   theme: ["light", "dark", "system"],
@@ -12,6 +14,8 @@ export const choices = {
   notifyFailed: ["yes", "no"],
   /** The computer does not sleep while something is being made. */
   awake: ["yes", "no"],
+  /** A passage plays by itself when someone chooses it. */
+  autoplay: ["no", "yes"],
   /** Whether the first run was seen, to the end or not. */
   welcomed: ["no", "yes"],
 } as const;
@@ -21,6 +25,8 @@ export type Settings = { [K in keyof typeof choices]: (typeof choices)[K][number
   lastProject?: string;
   /** The model of every new transcription. Without one, the suggestion for this computer. */
   model?: string;
+  /** The keys that are not the ones of the app. */
+  keys?: Partial<Keys>;
   /** When the notices were last marked as read. */
   seen?: number;
 };
@@ -37,6 +43,7 @@ export const defaults: Settings = {
   notifyDone: "yes",
   notifyFailed: "yes",
   awake: "yes",
+  autoplay: "no",
   welcomed: "no",
 };
 
@@ -52,6 +59,8 @@ export function readSettings(data: unknown): Settings {
     settings.lastProject = source.lastProject;
   }
   if (typeof source.model === "string" && source.model.length <= 200) settings.model = source.model;
+  const keys = readKeys(source.keys);
+  if (Object.keys(keys).length) settings.keys = keys;
   if (typeof source.seen === "number" && Number.isFinite(source.seen)) settings.seen = source.seen;
   return settings;
 }

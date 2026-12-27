@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use cuebrook_core::{
     AudioTrack, Format, LayerId, Media, MediaId, Millis, Moment, Name, Preparation, Probe, ProjectId, SegmentId,
-    Signature, TrackId, VideoTrack,
+    Signature, Speaker, SpeakerId, TrackId, VideoTrack,
 };
 use rusqlite::types::Type;
 use rusqlite::{Row, Transaction, params};
@@ -284,9 +284,16 @@ fn copy_layers(transaction: &Transaction<'_>, from: MediaId, to: MediaId) -> Res
         names.extend(segments.iter().map(|one| (one.id, SegmentId::new())));
         texts.push((*new, segments));
     }
+    let mut faces = HashMap::new();
+    for (speaker, created) in crate::text::speakers(transaction, from)? {
+        let copy = Speaker { id: SpeakerId::new(), ..speaker.clone() };
+        faces.insert(speaker.id, copy.id);
+        crate::text::save_speaker(transaction, to, &copy, created)?;
+    }
     for (new, mut segments) in texts {
         for one in &mut segments {
             one.id = names[&one.id];
+            one.speaker = one.speaker.and_then(|id| faces.get(&id).copied());
             one.source = one.source.and_then(|id| names.get(&id).copied());
         }
         crate::text::put(transaction, new, &segments)?;

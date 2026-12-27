@@ -97,7 +97,12 @@ pub fn set_choices(shelf: Desk, project: ProjectId, choices: Value) -> Result<()
     shelf.get()?.change(|store, _| store.set_choices(project, &text))
 }
 
-fn one_file<R: Runtime>(app: &AppHandle<R>, title: &str, name: &str, extensions: &[&str]) -> Option<PathBuf> {
+pub(crate) fn one_file<R: Runtime>(
+    app: &AppHandle<R>,
+    title: &str,
+    name: &str,
+    extensions: &[&str],
+) -> Option<PathBuf> {
     match crate::self_check::chosen_files() {
         Some(files) => files.into_iter().next(),
         None => {

@@ -10,6 +10,7 @@ import {
   Panel,
   Picture,
   RadioCards,
+  TextArea,
   Waveform,
   type Column,
   type MenuItem,
@@ -97,6 +98,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
     const state = stateOf(one);
     return [
       ...(taskOf(one) ? [{ id: "transcript", label: t.transcript }] : []),
+      ...(taskOf(one)?.state === "done" ? [{ id: "export", label: text.steps.export }] : []),
       ...(taskOf(one)?.state === "done" || !one.chosen ? [{ id: "translate", label: text.translation.translate }] : []),
       ...(one.chosen ? [{ id: "transcribe", label: t.transcribe }] : []),
       ...(state === "missing" || state === "changed" ? [{ id: "find", label: t.find }] : []),
@@ -168,6 +170,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
           items={items(one)}
           onPick={(what) => {
             if (what === "transcript") go({ page: "task", task: taskOf(one)!.id });
+            if (what === "export") go({ page: "media", media: one.id, step: "export" });
             if (what === "translate") go({ page: "media", media: one.id, step: "languages" });
             if (what === "transcribe") go({ page: "transcribe" }, { project: id, media: one.id });
             if (what === "find") void find(one);
@@ -219,6 +222,7 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
         </div>
         <div className="stack">
           <Sound media={selected} />
+          <Notes project={id} />
           <Panel title={t.originals}>
             <p className="quiet text-small">{t.originalsBody}</p>
             <KeyValues
@@ -243,6 +247,33 @@ export function Project({ id, query }: { id: string; query: URLSearchParams }) {
       )}
       <Ready />
     </>
+  );
+}
+
+/** What people write about the project. It is saved when they leave the field. */
+function Notes({ project }: { project: string }) {
+  const t = useText().project;
+  const { library, run } = useDesk();
+  const choices = useRead((library) => library.readChoices(project), `choices ${project}`).value;
+  const [draft, setDraft] = useState<string>();
+  if (!choices) return null;
+  const notes = draft ?? choices.notes ?? "";
+  return (
+    <Panel title={t.notes}>
+      <TextArea
+        label={t.notes}
+        hideLabel
+        hint={t.notesHint}
+        rows={4}
+        maxLength={8000}
+        value={notes}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() =>
+          draft !== undefined &&
+          run(async () => library.setChoices(project, { ...(await library.readChoices(project)), notes: draft }))
+        }
+      />
+    </Panel>
   );
 }
 

@@ -49,8 +49,11 @@ export function Writing(props: {
         // While a letter is being composed, these keys belong to the keyboard of the system.
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
-          event.preventDefault();
-          event.stopPropagation();
+          // With Ctrl or ⌘, the key goes on: it approves the passage and opens the next one.
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+          }
           save();
           onLeave();
         }

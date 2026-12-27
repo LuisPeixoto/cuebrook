@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate";
+  kind: "transcribe" | "translate" | "rehear";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -340,12 +340,91 @@ export interface OpenedSubtitles {
   skipped: number;
   language: string | null;
 }
+export type Role = "interviewer" | "interviewee" | "host" | "narrator" | "guest";
+export interface Speaker {
+  id: string;
+  name: string;
+  role: Role;
+  /** From one, in the colours of the kit. */ tone: number;
+}
+export interface Query {
+  text: string;
+  case: boolean;
+  whole: boolean;
+  similar: boolean;
+}
+/** Where to look: a text, the texts of a project, or everything. */
+export type Where = { in: "layer" | "project"; id: string } | { in: "everything" };
+export interface Match {
+  segment: Segment;
+  layer: string;
+  kind: Layer["kind"];
+  language: string;
+  media: string;
+  mediaName: string;
+  project: string;
+  projectName: string;
+  pieces: { text: string; hit: boolean }[];
+}
+/** A file that was found by its name. */
+export interface NamedFile {
+  media: string;
+  name: string;
+  project: string;
+  projectName: string;
+  duration: number | null;
+}
+export interface Edit {
+  id: number;
+  at: number;
+  what: string;
+  before: Segment[];
+  after: Segment[];
+  undone: boolean;
+}
+export interface Difference {
+  id: string;
+  from: number;
+  before: string | null;
+  after: string | null;
+}
+export type FileFormat = SubtitleFormat | "docx" | "pdf" | "xlsx";
+/** What goes in the files of an export, and how. */
+export interface ExportHow {
+  times: boolean;
+  speakers: boolean;
+  from?: number | null;
+  to?: number | null;
+  only?: string[];
+  /** Start, end, speaker, text and the text beside, for a table. */ columns?: string[];
+}
+export interface Batch extends ExportHow {
+  layers: string[];
+  formats: FileFormat[];
+  name: string;
+  folders: boolean;
+  both: boolean;
+}
+export type Contents = "texts" | "sound" | "everything";
+export interface Arrived {
+  project: string;
+  name: string;
+  media: number;
+  converted: boolean;
+}
+export interface Backups {
+  plan: { folder: string | null; daily: boolean; keep: number };
+  list: { name: string; at: number; size: number }[];
+}
 export type SubtitleFormat = "srt" | "vtt" | "ass" | "ssa" | "sbv" | "txt" | "csv" | "json";
 export interface ExportAsk {
   layer: string;
   beside: string | null;
-  format: SubtitleFormat;
+  format: FileFormat;
   times: boolean;
+  speakers?: boolean;
+  only?: string[];
+  columns?: string[];
 }
 /** What a project chose for each step. */
 export interface Choices {
@@ -353,6 +432,7 @@ export interface Choices {
   translator?: { model: string; service: string | null };
   tone?: Tone;
   literal?: number;
+  /** What people wrote about the project. */ notes?: string;
 }
 export type TextFormat = "txt" | "srt" | "vtt";
 export interface TranscribeOptions {
@@ -383,6 +463,7 @@ export type LibraryEvent =
   | { kind: "transcribing"; task: string; done: number; total: number }
   | { kind: "passage"; task: string }
   | { kind: "text"; layer: string }
+  | { kind: "sound"; media: string; at: number; playing: boolean }
   | { kind: "over"; over: boolean }
   | { kind: "drop"; problem: Problem | null };
 
@@ -491,6 +572,37 @@ export interface Library {
   openedSubtitles(): Promise<OpenedSubtitles | null>;
   keepSubtitles(project: string, media: string | null, language: string): Promise<{ media: string; layer: string }>;
   convertSubtitles(format: SubtitleFormat, title: string): Promise<boolean>;
+  /** Plays from a moment until another one or the end. Where it is comes by the events of kind "sound". */
+  playSound(media: string, from: number, until: number | null, speed: number): Promise<void>;
+  pauseSound(): Promise<void>;
+  readSpeakers(media: string): Promise<Speaker[]>;
+  newSpeaker(media: string, name: string): Promise<string>;
+  saveSpeaker(media: string, speaker: Speaker): Promise<void>;
+  /** What one said becomes of the other, and the first one leaves. */
+  mergeSpeakers(media: string, from: string, into: string): Promise<void>;
+  findText(where: Where, query: Query): Promise<Match[]>;
+  findFiles(text: string): Promise<NamedFile[]>;
+  /** Says how many passages changed. */
+  replaceText(query: Query, text: string, segments: [string, string][]): Promise<number>;
+  readEdits(layer: string): Promise<Edit[]>;
+  /** Before, null is what the engine heard. After, null is now. */
+  readDifferences(layer: string, before: number | null, after: number | null): Promise<Difference[]>;
+  restoreText(layer: string, edit: number | null, only: string | null): Promise<void>;
+  hearAgain(layer: string, ids: string[], options: TranscribeOptions): Promise<string>;
+  alignWords(layer: string, ids: string[], options: TranscribeOptions): Promise<string>;
+  /** The passages that are not in the language of the text. */
+  otherLanguages(layer: string): Promise<[string, string][]>;
+  batchNames(batch: Batch): Promise<string[]>;
+  /** Says how many files were written, or null when no folder was chosen. */
+  exportBatch(batch: Batch, title: string, show: boolean): Promise<number | null>;
+  shareSizes(project: string): Promise<Record<Contents, number>>;
+  shareProject(project: string, contents: Contents, title: string): Promise<boolean>;
+  bringProject(title: string, originalsTitle: string): Promise<Arrived | null>;
+  readBackups(): Promise<Backups>;
+  setBackupPlan(daily: boolean, keep: number): Promise<void>;
+  chooseBackupFolder(title: string): Promise<boolean>;
+  backUp(): Promise<string>;
+  restoreFromBackup(name: string): Promise<void>;
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
 
@@ -589,6 +701,32 @@ const core: Omit<Library, "listen"> = {
   openedSubtitles: () => invoke("opened_subtitles"),
   keepSubtitles: (project, media, language) => invoke("keep_subtitles", { project, media, language }),
   convertSubtitles: (format, title) => invoke("convert_subtitles", { format, title }),
+  playSound: (media, from, until, speed) =>
+    invoke("play_sound", { media, from: Math.round(from), until: until === null ? null : Math.round(until), speed }),
+  pauseSound: () => invoke("pause_sound"),
+  readSpeakers: (media) => invoke("read_speakers", { media }),
+  newSpeaker: (media, name) => invoke("new_speaker", { media, name }),
+  saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
+  mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
+  findText: (where, query) => invoke("find_text", { place: where, query }),
+  findFiles: (text) => invoke("find_files", { text }),
+  replaceText: (query, text, segments) => invoke("replace_text", { query, with: text, segments }),
+  readEdits: (layer) => invoke("read_edits", { layer }),
+  readDifferences: (layer, before, after) => invoke("read_differences", { layer, before, after }),
+  restoreText: (layer, edit, only) => invoke("restore_text", { layer, edit, only }),
+  hearAgain: (layer, ids, options) => invoke("hear_again", { layer, ids, options }),
+  alignWords: (layer, ids, options) => invoke("align_words", { layer, ids, options }),
+  otherLanguages: (layer) => invoke("other_languages", { layer }),
+  batchNames: (batch) => invoke("batch_names", { batch }),
+  exportBatch: (batch, title, show) => invoke("export_batch", { batch, title, show }),
+  shareSizes: (project) => invoke("share_sizes", { project }),
+  shareProject: (project, contents, title) => invoke("share_project", { project, contents, title }),
+  bringProject: (title, originalsTitle) => invoke("bring_project", { title, originalsTitle }),
+  readBackups: () => invoke("read_backups"),
+  setBackupPlan: (daily, keep) => invoke("set_backup_plan", { daily, keep }),
+  chooseBackupFolder: (title) => invoke("choose_backup_folder", { title }),
+  backUp: () => invoke("back_up"),
+  restoreFromBackup: (name) => invoke("restore_from_backup", { name }),
 };
 
 type Subscribe = <T>(name: string, hear: (event: { payload: T }) => void) => Promise<unknown>;
@@ -601,6 +739,9 @@ export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]>
   const tell = (event: LibraryEvent) => [...ears].forEach((hear) => hear(event));
   await Promise.all([
     subscribe<LibraryEvent>("cuebrook", (event) => tell(event.payload)),
+    subscribe<{ media: string; at: number; playing: boolean }>("cuebrook-sound", (event) =>
+      tell({ kind: "sound", ...event.payload }),
+    ),
     subscribe<boolean>("cuebrook-drag", (event) => tell({ kind: "over", over: event.payload })),
     subscribe<Problem | null>("cuebrook-drop", (event) => tell({ kind: "drop", problem: event.payload })),
   ]);
@@ -614,7 +755,7 @@ export async function hearCore(subscribe: Subscribe): Promise<Library["listen"]>
 export async function openLibrary(query: URLSearchParams): Promise<Library> {
   if (isApp) return { ...core, listen: await hearCore(listenToCore) };
   const { sampleLibrary } = await import("./sample.ts");
-  return sampleLibrary(query.has("empty"), query.get("trouble"));
+  return sampleLibrary(query.has("empty"), query.get("trouble"), query.has("long"));
 }
 
 /** What went wrong, whatever the way it arrived. */

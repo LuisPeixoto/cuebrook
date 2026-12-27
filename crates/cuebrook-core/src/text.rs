@@ -64,6 +64,27 @@ impl Segment {
     }
 }
 
+/// What someone does in a recording.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Interviewer,
+    Interviewee,
+    Host,
+    Narrator,
+    Guest,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Speaker {
+    pub id: SpeakerId,
+    pub name: String,
+    pub role: Role,
+    /// From one to eight, in the palette of the interface.
+    pub tone: u8,
+}
+
 /// What to do with a term of a glossary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -4,6 +4,7 @@
 //! runs in the webview can point the core at another file.
 
 mod acceleration;
+mod editor;
 mod export;
 mod hardware;
 mod health;
@@ -14,6 +15,7 @@ mod problem;
 mod project;
 mod providers;
 mod queue;
+mod share;
 mod subtitles;
 mod text;
 mod transcript;
@@ -34,7 +36,8 @@ pub use acceleration::{Acceleration, AccelerationView, MOST_TASKS, Measure, Proo
 pub use cuebrook_network::Connection;
 pub use cuebrook_providers::Vault;
 pub use cuebrook_subtitles::SubtitleFormat;
-pub use export::Export;
+pub use editor::{Difference, Match, Named, Place};
+pub use export::{Batch, Export, FileFormat};
 pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
@@ -44,6 +47,7 @@ pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
 pub use providers::{Motors, ProviderView, Providers};
 pub use queue::{Amount, Chosen, Engines, Options};
+pub use share::{Arrived, BackupPlan, BackupView, Contents, Sizes};
 pub use subtitles::{Kept, OpenedView};
 pub use text::Change;
 pub use transcript::{Doubt, Heard, TaskView, Transcript};
@@ -94,6 +98,8 @@ pub struct Library {
     tell: Tell,
     import: Arc<import::Desk>,
     tray: subtitles::Tray,
+    /// The letters of the computer, found the first time a document needs them.
+    pages: std::sync::LazyLock<Mutex<cuebrook_documents::Pages>>,
     worker: worker::Worker,
     /// Before the store and the lock, so it stops while both are still there.
     queue: Option<queue::Queue>,
@@ -131,6 +137,7 @@ impl Library {
             tell,
             import: Arc::default(),
             tray: subtitles::Tray::default(),
+            pages: std::sync::LazyLock::new(Mutex::default),
             worker,
             queue: None,
             journal,
@@ -143,6 +150,10 @@ impl Library {
 
     pub fn has_tools(&self) -> bool {
         self.tools.is_some()
+    }
+
+    pub(crate) fn wake_preparation(&self) {
+        self.worker.wake();
     }
 
     /// Simple reads and changes go straight to the store.

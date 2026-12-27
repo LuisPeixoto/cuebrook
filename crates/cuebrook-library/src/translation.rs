@@ -261,6 +261,7 @@ impl Library {
         for layer in layers.iter().rev() {
             let running = store.tasks()?.iter().any(|task| {
                 task.layer == Some(layer.id)
+                    && task.kind == TaskKind::Transcribe
                     && !matches!(task.state, TaskState::Done | TaskState::Failed | TaskState::Cancelled)
             });
             if running {
@@ -328,6 +329,7 @@ impl Library {
                     kind: TaskKind::Translate,
                     media,
                     layer: Some(layer),
+                    into: None,
                     options: serde_json::to_string(&options)
                         .map_err(|_| Problem::Unexpected("task: options".into()))?,
                     service: ask.service.clone(),
@@ -340,8 +342,12 @@ impl Library {
 
     /// Translates again inside a translation: these segments, or everything that is missing or outdated.
     pub fn translate_again(&self, layer: LayerId, only: &[SegmentId]) -> Result<TaskId> {
-        let last =
-            self.store().tasks()?.into_iter().filter(|task| task.layer == Some(layer)).max_by_key(|task| task.id);
+        let last = self
+            .store()
+            .tasks()?
+            .into_iter()
+            .filter(|task| task.layer == Some(layer) && task.kind == TaskKind::Translate)
+            .max_by_key(|task| task.id);
         let last = last.ok_or(Problem::NotFound)?;
         if matches!(last.state, TaskState::Running | TaskState::Waiting | TaskState::Paused) {
             return Ok(last.id);

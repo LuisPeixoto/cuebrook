@@ -3,7 +3,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -43,6 +43,11 @@ pub struct Prepared {
 }
 
 /// Whether both working files are there and whole.
+/// The light copy of the sound of a media.
+pub fn light_copy(dir: &Path) -> PathBuf {
+    dir.join(AUDIO)
+}
+
 pub fn prepared(dir: &Path) -> bool {
     dir.join(AUDIO).is_file() && Peaks::open(dir).is_ok()
 }
