@@ -166,6 +166,7 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
             <Chip tone={free.includes(model.licence) ? "positive" : "warning"}>
               {fill(free.includes(model.licence) ? t.commercial : t.checkLicence, { licence: model.licence })}
             </Chip>
+            {model.kind === "speaking" && <p className="text-small">{text.dubbing.licence}</p>}
           </Panel>
           <Panel title={t.version}>
             <KeyValues
