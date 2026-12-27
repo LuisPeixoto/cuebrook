@@ -162,5 +162,47 @@
     "version": "2026-04-02",
     "kind": "language",
     "family": "gemma"
+  },
+  {
+    "id": "titanet-small",
+    "name": "TitaNet small",
+    "file": "nemo_en_titanet_small.onnx",
+    "url": "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/nemo_en_titanet_small.onnx",
+    "size": 40257283,
+    "sha256": "ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e",
+    "memory": 400000000,
+    "accuracy": 4,
+    "languages": null,
+    "licence": "Apache-2.0",
+    "version": "2026-12-07",
+    "kind": "voices"
+  },
+  {
+    "id": "spleeter-2",
+    "name": "Spleeter, two stems",
+    "file": "vocals.fp16.onnx",
+    "url": "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/93ba771920ade509f8cbd6825b1a90856c797e08/vocals.fp16.onnx",
+    "size": 39362041,
+    "sha256": "24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668",
+    "memory": 850000000,
+    "accuracy": 3,
+    "languages": null,
+    "licence": "MIT",
+    "version": "2025-05-23",
+    "kind": "sound",
+    "parts": [
+      {
+        "file": "vocals.fp16.onnx",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/93ba771920ade509f8cbd6825b1a90856c797e08/vocals.fp16.onnx",
+        "size": 19681017,
+        "sha256": "24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668"
+      },
+      {
+        "file": "accompaniment.fp16.onnx",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-fp16/resolve/93ba771920ade509f8cbd6825b1a90856c797e08/accompaniment.fp16.onnx",
+        "size": 19681024,
+        "sha256": "d14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0"
+      }
+    ]
   }
 ]

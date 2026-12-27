@@ -11,6 +11,19 @@ pub enum ModelKind {
     Translation,
     /// It reads and writes what is asked: summaries, reviews, and translations too.
     Language,
+    /// It tells one voice from another.
+    Voices,
+    /// It separates what is in a sound.
+    Sound,
+}
+
+/// One of the files of a model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Part {
+    pub file: String,
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +48,19 @@ pub struct Model {
     /// How the program of its kind has to talk with it.
     #[serde(default)]
     pub family: String,
+    /// For a model of many files, all of them, and the first is `file`. Its size is the one of all together.
+    #[serde(default, skip_serializing)]
+    pub parts: Vec<Part>,
+}
+
+impl Model {
+    pub fn files(&self) -> Vec<Part> {
+        if !self.parts.is_empty() {
+            return self.parts.clone();
+        }
+        let (file, url, sha256) = (self.file.clone(), self.url.clone(), self.sha256.clone());
+        vec![Part { file, url, size: self.size, sha256 }]
+    }
 }
 
 /// The models the app offers. It ships with the app: reading it opens no connection.
@@ -54,11 +80,17 @@ mod tests {
     fn every_model_is_pinned_and_unique() {
         let mut seen = HashSet::new();
         for model in catalogue() {
-            assert!(seen.insert(&model.id) && seen.insert(&model.file), "{}", model.id);
-            assert!(model.sha256.len() == 64 && model.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", model.id);
-            let revision = model.url.split("/resolve/").nth(1).unwrap().split('/').next().unwrap();
-            assert!(model.url.starts_with("https://") && revision.len() == 40, "{} is not pinned", model.id);
-            assert!(!model.file.contains(['/', '\\']) && model.memory > model.size / 2, "{}", model.id);
+            assert!(seen.insert(model.id.clone()), "{}", model.id);
+            for part in model.files() {
+                assert!(seen.insert(part.file.clone()), "{}", part.file);
+                assert!(part.sha256.len() == 64 && part.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", part.file);
+                let revision = part.url.split("/resolve/").nth(1).unwrap().split('/').next().unwrap();
+                assert!(part.url.starts_with("https://") && revision.len() == 40, "{} is not pinned", part.file);
+                assert!(!part.file.contains(['/', '\\']), "{}", part.file);
+            }
+            assert_eq!(model.files()[0].file, model.file);
+            assert_eq!(model.files().iter().map(|part| part.size).sum::<u64>(), model.size, "{}", model.id);
+            assert!(model.memory > model.size / 2, "{}", model.id);
         }
         assert!(catalogue().len() >= 8);
     }

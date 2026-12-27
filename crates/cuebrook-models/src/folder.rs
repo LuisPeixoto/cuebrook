@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::{Model, ModelError, Network, Result, catalogue};
+use crate::{Model, ModelError, Network, Part, Result, catalogue};
 
 /// Asked in pieces, so a connection that sleeps is noticed and little is asked twice.
 const PIECE: u64 = 64 << 20;
@@ -57,23 +57,43 @@ impl Folder {
         self.dir.join(&model.file)
     }
 
-    fn partial(&self, model: &Model) -> PathBuf {
-        self.dir.join(format!("{}.part", model.file))
+    /// Where each file of a model is, in the order of the catalogue.
+    pub fn paths(&self, model: &Model) -> Vec<PathBuf> {
+        model.files().iter().map(|part| self.dir.join(&part.file)).collect()
+    }
+
+    fn partial(&self, part: &Part) -> PathBuf {
+        self.dir.join(format!("{}.part", part.file))
     }
 
     pub fn state(&self, model: &Model) -> State {
         let size = |path: PathBuf| fs::metadata(path).ok().filter(fs::Metadata::is_file).map(|details| details.len());
-        match (size(self.path(model)), size(self.partial(model))) {
-            (Some(size), _) if size == model.size => State::Installed,
-            (Some(_), _) => State::Changed,
-            (None, Some(bytes)) => State::Partial { bytes: bytes.min(model.size) },
-            (None, None) => State::Absent,
+        let (mut bytes, mut whole, mut found) = (0, true, false);
+        for part in model.files() {
+            match (size(self.dir.join(&part.file)), size(self.partial(&part))) {
+                (Some(size), _) if size == part.size => bytes += size,
+                (Some(_), _) => return State::Changed,
+                (None, Some(size)) => {
+                    bytes += size.min(part.size);
+                    whole = false;
+                }
+                (None, None) => {
+                    whole = false;
+                    continue;
+                }
+            }
+            found = true;
+        }
+        match (whole, found) {
+            (true, _) => State::Installed,
+            (false, true) => State::Partial { bytes },
+            (false, false) => State::Absent,
         }
     }
 
     /// The models in the folder that are not of the catalogue.
     pub fn others(&self) -> Vec<Installed> {
-        let known = |name: &str| catalogue().iter().any(|model| model.file == name);
+        let known = |name: &str| catalogue().iter().flat_map(Model::files).any(|part| part.file == name);
         let mut found: Vec<_> = fs::read_dir(&self.dir)
             .into_iter()
             .flatten()
@@ -98,6 +118,24 @@ impl Folder {
         mut progress: impl FnMut(u64),
     ) -> Result<()> {
         fs::create_dir_all(&self.dir)?;
+        let mut before = 0;
+        for part in model.files() {
+            let here = self.dir.join(&part.file);
+            if !fs::metadata(&here).is_ok_and(|details| details.len() == part.size) {
+                self.bring_file(&part, network, cancel, |bytes| progress(before + bytes))?;
+            }
+            before += part.size;
+        }
+        Ok(())
+    }
+
+    fn bring_file(
+        &self,
+        model: &Part,
+        network: &Network,
+        cancel: &AtomicBool,
+        mut progress: impl FnMut(u64),
+    ) -> Result<()> {
         let path = self.partial(model);
         let mut file = File::options().create(true).truncate(false).read(true).write(true).open(&path)?;
         let mut done = file.metadata()?.len();
@@ -128,13 +166,13 @@ impl Folder {
             return Err(ModelError::Corrupted);
         }
         drop(file);
-        fs::rename(path, self.path(model))?;
+        fs::rename(path, self.dir.join(&model.file))?;
         Ok(())
     }
 
     fn bring(
         &self,
-        model: &Model,
+        model: &Part,
         network: &Network,
         cancel: &AtomicBool,
         file: &mut File,
@@ -188,13 +226,18 @@ impl Folder {
 
     /// Reads the whole file and compares it with what was published.
     pub fn verify(&self, model: &Model, cancel: &AtomicBool) -> Result<bool> {
-        Ok(checksum(&mut File::open(self.path(model))?, cancel)? == model.sha256)
+        for part in model.files() {
+            if checksum(&mut File::open(self.dir.join(&part.file))?, cancel)? != part.sha256 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Removes a model and what is left of a download of it.
     pub fn remove(&self, model: &Model) -> Result<()> {
         let mut found = false;
-        for path in [self.path(model), self.partial(model)] {
+        for path in model.files().iter().flat_map(|part| [self.dir.join(&part.file), self.partial(part)]) {
             match fs::remove_file(path) {
                 Ok(()) => found = true,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -214,7 +257,10 @@ impl Folder {
         // A name that is taken gets a number, so nothing is ever written over.
         let file = std::iter::once(format!("{stem}{extension}"))
             .chain((2..).map(|number| format!("{stem} {number}{extension}")))
-            .find(|name| !self.dir.join(name).exists() && !catalogue().iter().any(|model| model.file == *name))
+            .find(|name| {
+                !self.dir.join(name).exists()
+                    && !catalogue().iter().flat_map(Model::files).any(|part| part.file == *name)
+            })
             .expect("the numbers do not end");
         let fresh = self.dir.join(format!("{file}.new"));
         let copied = fs::copy(source, &fresh).and_then(|_| fs::rename(&fresh, self.dir.join(&file)));
@@ -381,12 +427,38 @@ mod tests {
     }
 
     #[test]
+    fn a_model_of_two_files_is_here_only_when_both_are() {
+        let (_dir, folder) = folder();
+        let server = serve(body(), usize::MAX, true);
+        let mut model = model(&server.url, &body());
+        let part = |file: &str| Part { file: file.into(), ..model.files()[0].clone() };
+        model.parts = vec![part(&model.file), part("second.bin")];
+        model.size *= 2;
+        // The first one is here and the second one stops.
+        let (stop, half) = (AtomicBool::new(false), model.size / 2);
+        let stopped = folder.download(&model, &Network::default(), &stop, |bytes| {
+            stop.store(bytes > half, Ordering::Relaxed);
+        });
+        assert!(matches!(stopped, Err(ModelError::Cancelled)));
+        assert!(matches!(folder.state(&model), State::Partial { bytes } if bytes > half && bytes < model.size));
+        let mut seen = Vec::new();
+        folder.download(&model, &Network::default(), &GO, |bytes| seen.push(bytes)).unwrap();
+        assert!(seen.is_sorted() && seen[0] > half && seen.last() == Some(&model.size));
+        assert_eq!(folder.state(&model), State::Installed);
+        assert!(folder.verify(&model, &GO).unwrap());
+        fs::write(&folder.paths(&model)[1], b"short").unwrap();
+        assert_eq!(folder.state(&model), State::Changed);
+        folder.remove(&model).unwrap();
+        assert_eq!((folder.state(&model), folder.others().len()), (State::Absent, 0));
+    }
+
+    #[test]
     fn a_server_that_cannot_go_on_starts_again() {
         let (_dir, folder) = folder();
         let server = serve(body(), usize::MAX, false);
         let model = model(&server.url, &body());
         fs::create_dir_all(&folder.dir).unwrap();
-        fs::write(folder.partial(&model), &body()[..1_000]).unwrap();
+        fs::write(folder.partial(&model.files()[0]), &body()[..1_000]).unwrap();
         folder.download(&model, &Network::default(), &GO, |_| {}).unwrap();
         assert_eq!(fs::read(folder.path(&model)).unwrap(), body());
     }
