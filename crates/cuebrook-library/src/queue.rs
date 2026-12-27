@@ -516,6 +516,11 @@ impl Library {
         Ok(())
     }
 
+    /// Waits for what is running to stop. It goes on at the next opening.
+    pub(crate) fn stop_queue(&mut self) {
+        self.queue = None;
+    }
+
     pub(crate) fn tasks_changed(&self) {
         (self.tell)(Event::Tasks);
         self.wake_queue();

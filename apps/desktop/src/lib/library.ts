@@ -31,10 +31,19 @@ export interface ProjectSummary extends Project {
   media: number;
   duration: number;
 }
+/** A project with a password. While it is closed, this is all that the app knows of it. */
+export interface Vault {
+  project: string;
+  name: string;
+  media: number;
+  /** When it was closed. Null while it is open. */ closed: number | null;
+  size: number;
+}
 export interface LibraryView {
   projects: ProjectSummary[];
   folders: Folder[];
   tags: Tag[];
+  vaults: Vault[];
 }
 export interface AudioTrack {
   stream: number;
@@ -1146,8 +1155,17 @@ export interface Library extends PluginLibrary {
   /** Says how many files were written, or null when no folder was chosen. */
   exportBatch(batch: Batch, title: string, show: boolean): Promise<number | null>;
   shareSizes(project: string): Promise<Record<Contents, number>>;
-  shareProject(project: string, contents: Contents, title: string): Promise<boolean>;
-  bringProject(title: string, originalsTitle: string): Promise<Arrived | null>;
+  shareProject(project: string, contents: Contents, password: string | null, title: string): Promise<boolean>;
+  /** With a password, it is the file that was chosen before and asked for one. */
+  bringProject(title: string, originalsTitle: string, password: string | null): Promise<Arrived | null>;
+  protectProject(id: string, password: string): Promise<void>;
+  changePassword(id: string, old: string, password: string): Promise<void>;
+  unprotectProject(id: string, password: string): Promise<void>;
+  closeProject(id: string): Promise<void>;
+  openProject(id: string, password: string): Promise<void>;
+  removeClosed(id: string): Promise<void>;
+  /** Says how many are in use, and stay open. */
+  closeProtected(): Promise<number>;
   readBackups(): Promise<Backups>;
   setBackupPlan(daily: boolean, keep: number): Promise<void>;
   chooseBackupFolder(title: string): Promise<boolean>;
@@ -1384,8 +1402,15 @@ const core: Omit<Library, "listen"> = {
   batchNames: (batch) => invoke("batch_names", { batch }),
   exportBatch: (batch, title, show) => invoke("export_batch", { batch, title, show }),
   shareSizes: (project) => invoke("share_sizes", { project }),
-  shareProject: (project, contents, title) => invoke("share_project", { project, contents, title }),
-  bringProject: (title, originalsTitle) => invoke("bring_project", { title, originalsTitle }),
+  shareProject: (project, contents, password, title) => invoke("share_project", { project, contents, password, title }),
+  bringProject: (title, originalsTitle, password) => invoke("bring_project", { title, originalsTitle, password }),
+  protectProject: (id, password) => invoke("protect_project", { id, password }),
+  changePassword: (id, old, password) => invoke("change_password", { id, old, new: password }),
+  unprotectProject: (id, password) => invoke("unprotect_project", { id, password }),
+  closeProject: (id) => invoke("close_project", { id }),
+  openProject: (id, password) => invoke("open_project", { id, password }),
+  removeClosed: (id) => invoke("remove_closed", { id }),
+  closeProtected: () => invoke("close_protected"),
   readBackups: () => invoke("read_backups"),
   setBackupPlan: (daily, keep) => invoke("set_backup_plan", { daily, keep }),
   chooseBackupFolder: (title) => invoke("choose_backup_folder", { title }),

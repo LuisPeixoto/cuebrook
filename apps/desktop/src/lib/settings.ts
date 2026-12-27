@@ -16,6 +16,10 @@ export const choices = {
   awake: ["yes", "no"],
   /** A passage plays by itself when someone chooses it. */
   autoplay: ["no", "yes"],
+  /** New projects ask for a password. */
+  protectNew: ["no", "yes"],
+  /** Minutes without anyone until the projects with a password close. */
+  lockAfter: ["15", "5", "60", "never"],
   /** Whether the first run was seen, to the end or not. */
   welcomed: ["no", "yes"],
 } as const;
@@ -46,6 +50,8 @@ export const defaults: Settings = {
   notifyFailed: "yes",
   awake: "yes",
   autoplay: "no",
+  protectNew: "no",
+  lockAfter: "15",
   welcomed: "no",
 };
 

@@ -587,3 +587,115 @@ fn another_program_reads_and_starts_work_and_a_watched_folder_takes_what_is_new(
     assert_eq!((look(&plan), look(&plan), look(&plan)), (0, 1, 0), "once, and only when it stopped growing");
     assert_eq!(look(&WatchPlan { on: false, ..plan }), 0);
 }
+
+/// The files of a folder that have these letters in them.
+fn with(dir: &std::path::Path, letters: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            found.extend(with(&entry.path(), letters));
+        } else if std::fs::read(entry.path()).unwrap().windows(letters.len()).any(|part| part == letters.as_bytes()) {
+            found.push(entry.path());
+        }
+    }
+    found
+}
+
+#[test]
+fn a_closed_project_leaves_nothing_to_read_and_comes_back_as_it_was() {
+    const SECRET: &str = "xylophones under the drawbridge";
+    let here = here(&[SECRET, "we was there twice"]);
+    let home = here._home.path().to_owned();
+    let project = here.library.store().one_media(here.media).unwrap().media.project;
+    let first = here.library.store().segments(here.source).unwrap()[0].id;
+    here.library.change_text(here.source, &Change::Write { id: first, text: format!("{SECRET}!") }).unwrap();
+    here.review(&[Fix::Punctuation]);
+    let own = Glossary {
+        id: GlossaryId::new(),
+        name: "Só dele".into(),
+        projects: vec![project],
+        terms: vec![term("Zzyzx", Category::Place)],
+    };
+    here.library.save_glossary(&own).unwrap();
+    here.glossary(vec![term("Aral", Category::Place)]);
+    let work = home.join("projects").join(project.to_string()).join(here.media.to_string());
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("wave"), format!("a picture of {SECRET}")).unwrap();
+    let before = serde_json::to_value(here.library.store().pack_whole(project).unwrap()).unwrap();
+
+    assert_eq!(here.library.protect(project, "short"), Err(Problem::PasswordShort));
+    here.library.protect(project, "correct horse").unwrap();
+    assert!(here.library.protect(project, "another one").is_err(), "it already has one");
+    here.library.close_project(project).unwrap();
+    assert!(here.library.store().projects().unwrap().is_empty());
+    assert_eq!(with(&home, "drawbridge"), Vec::<PathBuf>::new(), "in no file, not even where it was erased");
+    assert_eq!(with(&home, "Zzyzx"), Vec::<PathBuf>::new());
+    assert_eq!(here.library.store().glossaries().unwrap().len(), 1, "the glossary of everyone stays");
+    let vaults = here.library.vaults().unwrap();
+    assert_eq!((vaults[0].vault.name.as_str(), vaults[0].vault.media, vaults[0].size > 0), ("Rio", 1, true));
+
+    assert_eq!(here.library.open_project(project, "correct house"), Err(Problem::WrongPassword));
+    assert_eq!(here.library.change_password(project, "wrong one", "a new password"), Err(Problem::WrongPassword));
+    here.library.change_password(project, "correct horse", "a new password").unwrap();
+    assert_eq!(here.library.open_project(project, "correct horse"), Err(Problem::WrongPassword));
+    here.library.open_project(project, "a new password").unwrap();
+    assert_eq!(std::fs::read_to_string(work.join("wave")).unwrap(), format!("a picture of {SECRET}"));
+    let mut after = serde_json::to_value(here.library.store().pack_whole(project).unwrap()).unwrap();
+    let mut before = before;
+    for all in [&mut before, &mut after] {
+        // The number of a change is of the database. Their order is what matters.
+        all["tables"]["edits"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .for_each(|row| drop(row.as_object_mut().unwrap().remove("id")));
+    }
+    assert_eq!(before, after);
+    let query = serde_json::from_value(serde_json::json!({ "text": "drawbridge" })).unwrap();
+    let found = here.library.find(cuebrook_library::Place::Everything, &query).unwrap();
+    assert_eq!(found.len(), 1, "the search knows it again");
+    here.library.undo_text(here.source, false).unwrap();
+    assert_eq!(here.texts()[0], SECRET);
+
+    // A backup never has what is protected, also when it is open.
+    let backups = tempfile::tempdir().unwrap();
+    let plan = cuebrook_library::BackupPlan { folder: Some(backups.path().to_owned()), daily: false, keep: 2 };
+    here.library.set_backup_plan(&plan).unwrap();
+    let name = here.library.back_up().unwrap();
+    let database = here.library.unpack_backup(&name).unwrap();
+    assert_eq!(with(database.parent().unwrap(), "drawbridge"), Vec::<PathBuf>::new());
+    assert!(here.library.store().project(project).is_ok(), "here it stays open");
+
+    // The app leaves with it open, and it closes by itself.
+    here.library.shut();
+    assert_eq!(with(&home, "drawbridge"), Vec::<PathBuf>::new());
+    Library::restore(&home, &database).unwrap();
+    let library = Library::open(&home, None, Arc::new(Journal::open(&home, "test")), |_| {}).unwrap();
+    library.open_project(project, "a new password").unwrap();
+    assert_eq!(library.store().segments(here.source).unwrap()[0].text, SECRET);
+    // Closed by force: the next opening finds it open, and closes it.
+    drop(library);
+    let library = Library::open(&home, None, Arc::new(Journal::open(&home, "test")), |_| {}).unwrap();
+    assert!(library.closed(project).unwrap().is_some() && with(&home.join("projects"), "drawbridge").is_empty());
+
+    std::fs::write(home.join("sealed").join(format!("{project}.age")), "damaged").unwrap();
+    assert!(library.open_project(project, "a new password").is_err());
+    assert!(library.closed(project).unwrap().is_some(), "it stays closed, and nothing half made is here");
+    library.remove_closed(project).unwrap();
+    assert!(library.vaults().unwrap().is_empty());
+}
+
+#[test]
+fn a_file_with_a_password_only_opens_with_it() {
+    let here = here(&["a sentence that nobody else reads"]);
+    let project = here.library.store().one_media(here.media).unwrap().media.project;
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("Rio.cuebrook");
+    let share = |password| here.library.share(project, cuebrook_library::Contents::Sound, &file, Some(password));
+    assert_eq!(share("1234567"), Err(Problem::PasswordShort));
+    share("12345678").unwrap();
+    assert!(with(out.path(), "project.json").is_empty(), "not even the names inside");
+    assert_eq!(here.library.bring(&file, None, None).unwrap_err(), Problem::PasswordNeeded);
+    assert_eq!(here.library.bring(&file, None, Some("12345679")).unwrap_err(), Problem::WrongPassword);
+    assert_eq!(here.library.bring(&file, None, Some("12345678")).unwrap().media, 1);
+}

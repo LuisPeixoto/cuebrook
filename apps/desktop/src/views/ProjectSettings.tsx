@@ -1,10 +1,11 @@
-import { Button, fill, KeyValues, Notice, PageHeader, Panel, Select, TextArea, TextField } from "@cuebrook/ui";
+import { Button, fill, KeyValues, Notice, PageHeader, Panel, Select, TextArea, TextField, Toggle } from "@cuebrook/ui";
 import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
 import { FolderSelect, tagIds, tagText } from "../dialogs/ProjectDialogs.tsx";
+import { ChangePassword, ProtectProject, UnprotectProject } from "../dialogs/PasswordDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Choices, Glossary, LibraryView, Project } from "../lib/library.ts";
-import { hrefOf } from "../lib/router.ts";
+import { go, hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { languageCodes, useWords } from "../lib/words.ts";
 
@@ -34,6 +35,9 @@ function Form(props: { view: LibraryView; project: Project; choices: Choices; gl
   const [description, setDescription] = useState(project.description);
   const [expected, setExpected] = useState(choices.expected ?? "");
   const [saved, setSaved] = useState(false);
+  const [asked, setAsked] = useState<"protect" | "unprotect" | "change" | null>(null);
+  const hasPassword = view.vaults.some((one) => one.project === project.id);
+  const vault = { project: project.id, name: project.name, onClose: () => setAsked(null) };
   const used = props.glossaries.filter((one) => !one.projects.length || one.projects.includes(project.id));
   const edit =
     <T,>(set: (value: T) => void) =>
@@ -116,10 +120,38 @@ function Form(props: { view: LibraryView; project: Project; choices: Choices; gl
           />
           <p className="quiet text-small">{t.vocabularyHint}</p>
         </Panel>
+        <Panel title={t.privacy}>
+          <Toggle
+            label={text.vault.encrypt}
+            hint={text.vault.encryptHint}
+            checked={hasPassword}
+            onChange={(on) => setAsked(on ? "protect" : "unprotect")}
+          />
+          {hasPassword && (
+            <div className="cb-row">
+              <Button
+                icon="lock"
+                onClick={() =>
+                  run(async () => {
+                    await library.closeProject(project.id);
+                    go({ page: "projects" });
+                  })
+                }
+              >
+                {text.vault.closeNow}
+              </Button>
+              <Button onClick={() => setAsked("change")}>{text.vault.change}</Button>
+            </div>
+          )}
+          <p className="quiet text-small">{text.vault.what}</p>
+        </Panel>
         <Panel title={t.originals}>
           <p className="quiet text-small">{t.originalsBody}</p>
         </Panel>
       </div>
+      {asked === "protect" && <ProtectProject {...vault} />}
+      {asked === "unprotect" && <UnprotectProject {...vault} />}
+      {asked === "change" && <ChangePassword project={project.id} onClose={vault.onClose} />}
       <Ready />
     </>
   );

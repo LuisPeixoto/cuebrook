@@ -1,5 +1,12 @@
 import { sections } from "./router.ts";
-import { sampleDone, sampleEmptyProject, sampleMedia, sampleProject, sampleRunning } from "./sample-ids.ts";
+import {
+  sampleClosed,
+  sampleDone,
+  sampleEmptyProject,
+  sampleMedia,
+  sampleProject,
+  sampleRunning,
+} from "./sample-ids.ts";
 import type { View } from "./self-check.ts";
 
 const [wide, normal, small, smallest] = [
@@ -28,6 +35,7 @@ export const pages = [
   "/projects?shelf=bin",
   `/project/${sampleProject}`,
   `/project/${sampleEmptyProject}`,
+  `/project/${sampleClosed}`,
   `/project/${sampleProject}/settings`,
   `/project/${sampleProject}/import`,
   "/import",

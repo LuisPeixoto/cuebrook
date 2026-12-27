@@ -568,7 +568,7 @@ fn a_project_goes_to_another_computer_and_comes_whole() {
     there.library.change_text(there.source, &Change::Speaker { ids: vec![first], speaker: Some(speaker) }).unwrap();
     let out = tempfile::tempdir().unwrap();
     let file = out.path().join("Rio.cuebrook");
-    there.library.share(project, Contents::Texts, &file).unwrap();
+    there.library.share(project, Contents::Texts, &file, None).unwrap();
 
     let inside = std::fs::File::open(&file).unwrap();
     let mut inside = zip::ZipArchive::new(inside).unwrap();
@@ -578,7 +578,7 @@ fn a_project_goes_to_another_computer_and_comes_whole() {
     assert!(!folder.is_empty() && !text.contains(&folder), "the folders of a person stay with the person");
 
     let other = here(&["Another."]);
-    let arrived = other.library.bring(&file, None).unwrap();
+    let arrived = other.library.bring(&file, None, None).unwrap();
     assert_eq!((arrived.name.as_str(), arrived.media, arrived.converted), ("Rio", 1, false));
     let media = other.library.store().media(arrived.project).unwrap()[0].media.id;
     let views = other.library.layer_views(media).unwrap();
@@ -593,12 +593,12 @@ fn a_project_goes_to_another_computer_and_comes_whole() {
     other.library.undo_text(source, false).unwrap();
     assert_eq!(other.texts(source)[0], "One.");
     // Twice is two projects, and in the same computer too.
-    assert_ne!(other.library.bring(&file, None).unwrap().project, arrived.project);
+    assert_ne!(other.library.bring(&file, None, None).unwrap().project, arrived.project);
     assert_eq!(there.texts(layer), ["es: One.", "es: Two."]);
-    there.library.bring(&file, None).unwrap();
+    there.library.bring(&file, None, None).unwrap();
 
     std::fs::write(&file, "not a project").unwrap();
-    assert_eq!(other.library.bring(&file, None), Err(Problem::NotAProject));
+    assert_eq!(other.library.bring(&file, None, None), Err(Problem::NotAProject));
     assert_eq!(other.library.store().projects().unwrap().len(), 3, "nothing is left of what did not come");
 }
 

@@ -9,7 +9,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use cuebrook_core::{Folder, FolderId, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
 use cuebrook_library::{
-    Event, Health, ImportView, Journal, Library, Line, MediaView, Note, Pick, Problem, ProjectView, Result,
+    Event, Health, ImportView, Journal, Library, Line, MediaView, Note, Pick, Problem, ProjectView, Result, VaultView,
 };
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, ProjectEdit, ProjectSummary, Store};
@@ -53,7 +53,21 @@ pub fn open_library<R: Runtime>(app: &AppHandle<R>) {
 /// Stops what is being prepared and writes the last line of the log. It continues at the next opening.
 pub fn close_library<R: Runtime>(app: &AppHandle<R>) {
     let shelf = app.state::<Shelf>();
-    *shelf.library.write().unwrap_or_else(PoisonError::into_inner) = Err(Problem::Cancelled);
+    let library =
+        std::mem::replace(&mut *shelf.library.write().unwrap_or_else(PoisonError::into_inner), Err(Problem::Cancelled));
+    if let Ok(mut library) = library {
+        // A command can still be reading. What has a password closes now, or at the next opening when someone does not let it go.
+        for _ in 0..40 {
+            match Arc::try_unwrap(library) {
+                Ok(alone) => {
+                    alone.shut();
+                    break;
+                }
+                Err(shared) => library = shared,
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
     shelf.journal.write(Note::Closed);
 }
 
@@ -140,13 +154,15 @@ pub struct LibraryView {
     projects: Vec<ProjectSummary>,
     folders: Vec<Folder>,
     tags: Vec<Tag>,
+    vaults: Vec<VaultView>,
 }
 
 #[tauri::command(async)]
 pub fn read_library(shelf: Desk) -> Result<LibraryView> {
     let library = shelf.get()?;
+    let vaults = library.vaults()?;
     let store = library.store();
-    Ok(LibraryView { projects: store.projects()?, folders: store.folders()?, tags: store.tags()? })
+    Ok(LibraryView { projects: store.projects()?, folders: store.folders()?, tags: store.tags()?, vaults })
 }
 
 #[tauri::command(async)]
@@ -192,6 +208,42 @@ pub fn unbin_project(shelf: Desk, id: ProjectId) -> Result<()> {
 #[tauri::command(async)]
 pub fn remove_project(shelf: Desk, id: ProjectId) -> Result<()> {
     shelf.get()?.remove_project(id)
+}
+
+#[tauri::command(async)]
+pub fn protect_project(shelf: Desk, id: ProjectId, password: &str) -> Result<()> {
+    shelf.get()?.protect(id, password)
+}
+
+#[tauri::command(async)]
+pub fn change_password(shelf: Desk, id: ProjectId, old: &str, new: &str) -> Result<()> {
+    shelf.get()?.change_password(id, old, new)
+}
+
+#[tauri::command(async)]
+pub fn unprotect_project(shelf: Desk, id: ProjectId, password: &str) -> Result<()> {
+    shelf.get()?.unprotect(id, password)
+}
+
+#[tauri::command(async)]
+pub fn close_project(shelf: Desk, id: ProjectId) -> Result<()> {
+    shelf.get()?.close_project(id)
+}
+
+#[tauri::command(async)]
+pub fn open_project(shelf: Desk, id: ProjectId, password: &str) -> Result<()> {
+    shelf.get()?.open_project(id, password)
+}
+
+#[tauri::command(async)]
+pub fn remove_closed(shelf: Desk, id: ProjectId) -> Result<()> {
+    shelf.get()?.remove_closed(id)
+}
+
+/// Closes what has a password and is not in use. Says how many are still open.
+#[tauri::command(async)]
+pub fn close_protected(shelf: Desk) -> Result<usize> {
+    shelf.get()?.close_protected()
 }
 
 #[tauri::command(async)]
