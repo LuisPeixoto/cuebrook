@@ -1,4 +1,5 @@
 // Voices in the built app, by its own buttons: who speaks, a treated sound, a live session with a file in the place of the microphone, and a dubbing.
+// CUEBROOK_TEST_PARTS=voices,live,dub,understand chooses some of them.
 // Usage: CUEBROOK_TEST_MODELS=<folder with the models> node scripts/voice-check.mjs <path to the program>
 import { spawnSync } from "node:child_process";
 import {
@@ -40,6 +41,8 @@ const bring = (name) => {
 };
 for (const name of ["ggml-base.bin", "nemo_en_titanet_small.onnx", "vocals.fp16.onnx", "accompaniment.fp16.onnx"])
   if (!bring(name)) throw new Error(`${name} is not in the folder of the models`);
+const parts = (process.env.CUEBROOK_TEST_PARTS ?? "voices,live,dub,understand").split(",");
+const thinks = bring("gemma-4-e4b-it-q4_0.gguf") && bring("embeddinggemma-2-q8_0.gguf");
 const translates = bring("hy-mt3-1.8b-q4_k_m.gguf");
 const speaks = readdirSync(models).filter((name) => name.startsWith("supertonic3-") && bring(name)).length === 16;
 
@@ -94,25 +97,37 @@ const number = (text, name) => Number(new RegExp(`${name}=(-?[\\d.]+)`).exec(tex
 
 const imported = open("import");
 say(imported.good, `imported: ${imported.text}`);
-const voices = open("voices");
-const treated = Math.abs(number(voices.text, "loudness") + 16) < 1 && number(voices.text, "removed") === 1;
-// The second speech ends 26 seconds after the start of the original.
-const placed = number(voices.text, "last") > 23_500;
-say(
-  voices.good && number(voices.text, "people") === 1 && treated && placed,
-  `people, treatment and times: ${voices.text}`,
-);
-const live = open("live");
-const kinds = translates ? "transcript+transcript+translation" : "transcript+transcript";
-say(
-  live.good && live.text.includes(`layers=${kinds}`) && number(live.text, "tracks") === 3,
-  `a live session: ${live.text}`,
-);
-if (translates && speaks) {
+if (parts.includes("voices")) {
+  const voices = open("voices");
+  const treated = Math.abs(number(voices.text, "loudness") + 16) < 1 && number(voices.text, "removed") === 1;
+  // The second speech ends 26 seconds after the start of the original.
+  const placed = number(voices.text, "last") > 23_500;
+  say(
+    voices.good && number(voices.text, "people") === 1 && treated && placed,
+    `people, treatment and times: ${voices.text}`,
+  );
+}
+if (parts.includes("live")) {
+  const live = open("live");
+  const kinds = translates ? "transcript+transcript+translation" : "transcript+transcript";
+  say(
+    live.good && live.text.includes(`layers=${kinds}`) && number(live.text, "tracks") === 3,
+    `a live session: ${live.text}`,
+  );
+}
+if (translates && speaks && parts.includes("dub")) {
   const dub = open("dub");
   const saved = existsSync(join(base, "exported.mp3")) ? readFileSync(join(base, "exported.mp3")) : Buffer.alloc(0);
   say(dub.good && dub.text.includes("mixed=true"), `a dubbing: ${dub.text}`);
   say(saved.includes("trainedAlgorithmicMedia"), "the file says that a machine made its voice");
-} else console.log("skip the dubbing: its models are not in the folder");
+} else console.log("skip the dubbing");
+if (thinks && parts.includes("understand")) {
+  const understood = open("understand");
+  const { text } = understood;
+  say(
+    understood.good && number(text, "facts") > 0 && number(text, "titles") === 3 && /country/i.test(text),
+    `what was understood: ${text}`,
+  );
+} else console.log("skip what is understood");
 rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 process.exit(failed ? 1 : 0);

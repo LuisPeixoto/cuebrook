@@ -148,3 +148,64 @@ export async function dubAll(library: Library): Promise<string> {
   await idle(library);
   return `lines=${dub.lines.length} states=${dub.lines.map((one) => one.state).join(",")} mixed=${dub.mixed}`;
 }
+
+/** What a model of this computer understands of the recording: a review, an analysis, names, and a search by meaning. */
+export async function understandAll(library: Library): Promise<string> {
+  const project = (await library.read()).projects[0].id;
+  const media = (await library.readProject(project)).media[0].id;
+  if (!(await library.mainLayer(media))) {
+    location.hash = `#/transcribe?project=${project}&media=${media}`;
+    await press("Transcrever 1");
+    await until("the task", () => location.hash.startsWith("#/task"));
+    await idle(library);
+  }
+  const layer = (await library.mainLayer(media))!;
+  const before = JSON.stringify((await library.readLayer(layer)).lines);
+
+  location.hash = "#/glossaries";
+  await press("Adicionar geopolítica geral");
+  await until("the terms", () => document.querySelectorAll("main tbody tr").length > 400);
+
+  await step(media, "review");
+  await press("Revisar");
+  await until("the suggestions", () => document.querySelector("main .cb-progress"));
+  await idle(library);
+  const after = JSON.stringify((await library.readLayer(layer)).lines);
+  if (before !== after) throw new Error("the review changed the text by itself");
+  const { suggestions } = await library.readReview(layer);
+  if (suggestions.length) {
+    await press("Aceitar");
+    await until("what was accepted", button("Desfazer"));
+    await press("Desfazer");
+    await until("what is open again", () => !button("Desfazer")());
+    const text = (view: Awaited<ReturnType<Library["readLayer"]>>) =>
+      view.lines.map((line) => line.segment?.text).join("|");
+    const back = text(await library.readLayer(layer));
+    const was = (JSON.parse(before) as { segment: { text: string } }[]).map((line) => line.segment.text).join("|");
+    if (back !== was) throw new Error(`the text did not come back: ${back}`);
+  }
+
+  await step(media, "analysis");
+  await press("Gerar análise");
+  await press("Começar", "dialog[open]");
+  await until("the start", () => document.querySelector("main .cb-progress"));
+  await idle(library);
+  await until("the summary", () => document.querySelector("main .summary a"));
+  const { summary, pairs } = (await library.readAnalysis(media))!;
+
+  await step(media, "context");
+  await press("Procurar mais nomes");
+  await until("the start", () => document.querySelector("main .cb-progress"));
+  await idle(library);
+  await until("the kinds of speech", () => document.querySelector("main .cb-marked .cb-chip"));
+  const { names } = (await library.readContext(media))!;
+
+  location.hash = "#/library?by=meaning&q=servir%20a%20p%C3%A1tria";
+  await press("Atualizar índice");
+  await pause(300);
+  await idle(library);
+  location.hash = "#/library?by=meaning&q=servir%20o%20pr%C3%B3prio%20pa%C3%ADs";
+  await until("what was found by its meaning", () => document.querySelector("main .moment"));
+  const found = document.querySelector("main .moment p")!.textContent;
+  return `suggestions=${suggestions.length} facts=${summary!.facts.length} titles=${summary!.titles.length} pairs=${pairs.length} names=${names.length} found=${found} | ${summary!.facts.map((one) => one.text).join(" ")}`;
+}
