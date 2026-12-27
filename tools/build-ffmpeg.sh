@@ -53,7 +53,20 @@ case "$target" in
     flags="-arch $clang_arch -mmacosx-version-min=13.0"
     cmake_target=("-DCMAKE_OSX_ARCHITECTURES=$clang_arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_SYSTEM_NAME=Darwin "-DCMAKE_SYSTEM_PROCESSOR=$clang_arch")
     lame_target=("--host=$arch-apple-darwin")
-    printf '[binaries]\nc = ["clang", "-arch", "%s"]\nar = "ar"\nstrip = "strip"\n[built-in options]\nc_args = ["-mmacosx-version-min=13.0"]\nc_link_args = ["-mmacosx-version-min=13.0"]\n[host_machine]\nsystem = "darwin"\ncpu_family = "%s"\ncpu = "%s"\nendian = "little"\n' "$clang_arch" "$arch" "$arch" >"$work/cross-$target.txt"
+    cat >"$work/cross-$target.txt" <<CROSS
+[binaries]
+c = ['clang', '-arch', '$clang_arch']
+ar = 'ar'
+strip = 'strip'
+[built-in options]
+c_args = ['-mmacosx-version-min=13.0']
+c_link_args = ['-mmacosx-version-min=13.0']
+[host_machine]
+system = 'darwin'
+cpu_family = '$arch'
+cpu = '$arch'
+endian = 'little'
+CROSS
     meson_target=(--cross-file "$work/cross-$target.txt")
     ;;
   *windows*) cmake_target=(-G "MSYS Makefiles") ;;
