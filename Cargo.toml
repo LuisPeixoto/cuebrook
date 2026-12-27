@@ -63,6 +63,16 @@ uuid = { version = "1", features = ["serde", "v7"] }
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+# An interpreter that is not optimised takes minutes for a second of sound.
+[profile.dev.package.wasmi]
+opt-level = 3
+[profile.dev.package.wasmi_core]
+opt-level = 3
+[profile.dev.package.wasmi_collections]
+opt-level = 3
+[profile.dev.package.wasmi_ir]
+opt-level = 3
+
 [profile.release]
 codegen-units = 1
 lto = "thin"

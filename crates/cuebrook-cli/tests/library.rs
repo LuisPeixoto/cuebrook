@@ -131,7 +131,7 @@ fn a_sound_goes_through_one_and_a_text_goes_out_by_another() {
     assert!(matches!(export(), Err(Problem::PluginNotAllowed(_))));
     plugins.allow(&cut, Allowed { texts: true, output: true, ..Allowed::default() }).unwrap();
     assert_eq!(export().unwrap(), ["wind.fcpxml"]);
-    assert_eq!(export().unwrap(), ["wind (2).fcpxml"], "what is there is not replaced");
+    assert_eq!(export().unwrap(), ["wind 2.fcpxml"], "what is there is not replaced");
     let text = fs::read_to_string(files.path().join("wind.fcpxml")).unwrap();
     assert!(text.contains("Pão &amp; água, disse &lt;ele&gt;.") && text.contains("Rio &amp; mar"), "{text}");
     assert!(matches!(library.export_with(&extensions, &cut, "other", &ask, files.path()), Err(Problem::PluginMissing)));
