@@ -22,6 +22,7 @@ tools/build-voice.sh    # once, a minute: the program that knows voices
 tools/build-ffmpeg.sh   # once, some minutes: the FFmpeg that ships with the app (needs a C compiler and nasm)
 tools/build-cli.sh      # once, and again when crates/cuebrook-cli or the plugins change: the command of the terminal
 node tools/build-notices.mjs       # once, and when a dependency changes: the licences that ship with the app
+node tools/check-engines.mjs <target triple>   # opens each program that was built, and says why when one does not run
 npm run tauri dev                  # opens the app and reloads as you change it
 npm run dev -w @cuebrook/ui        # the kit alone, in a browser
 ```
