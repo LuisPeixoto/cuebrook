@@ -336,7 +336,7 @@ fn what_was_understood_stays_apart_from_the_text_and_goes_with_its_project() {
     let left: Vec<_> = store.suggestions(layer).unwrap().iter().map(|one| (one.id, one.verdict)).collect();
     assert_eq!(left, [(one.id, Verdict::Accepted), (again.id, Verdict::Open)], "only what nobody decided leaves");
     assert_eq!(store.suggestion(again.id).unwrap(), (layer, again.clone()));
-    assert_eq!(store.segments(layer).unwrap(), [said.clone()], "the text is as it was");
+    assert_eq!(store.segments(layer).unwrap(), std::slice::from_ref(&said), "the text is as it was");
 
     let study = |body: &str| Study {
         part: "facts".into(),
