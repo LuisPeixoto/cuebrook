@@ -126,6 +126,122 @@ async function translateAll(): Promise<string> {
   await until("the text of before", () => !texts()[0].includes("Escrito à mão."));
   return texts().join(" ");
 }
+const write = (field: HTMLInputElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+};
+const press = (key: string, code: string) => {
+  const mac = /Mac/.test(navigator.platform);
+  const target = document.activeElement ?? document.body;
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, code, metaKey: mac, ctrlKey: !mac, bubbles: true }));
+};
+const button = (label: string, inside = "main") =>
+  [...document.querySelectorAll<HTMLElement>(`${inside} button:enabled, ${inside} a`)].find((one) =>
+    (one.getAttribute("aria-label") ?? one.innerText).trim().startsWith(label),
+  );
+
+/** The editor with the real sound and the real library: hear, cut, undo, name, replace, export, keep a copy and share. */
+async function editAll(): Promise<string> {
+  (await until("the project", () => document.querySelector<HTMLAnchorElement>(".project-card a"))).click();
+  (await until("the transcript", () => document.querySelector<HTMLAnchorElement>('main a[href*="/task/"]'))).click();
+  const way = await until("the media", () => document.querySelector<HTMLAnchorElement>('main a[href$="/translate"]'));
+  const media = way.hash.split("/")[2];
+  const step = (name: string) => (location.hash = `#/media/${media}/${name}`);
+  step("transcript");
+  const rows = () => [...document.querySelectorAll<HTMLElement>(".cb-segment")];
+  await until("the passages", () => rows().length > 0);
+  await until("the waveform", () => document.querySelector(".cb-timeline .cb-wave rect"));
+  const count = rows().length;
+  const words = [...rows()[0].querySelectorAll<HTMLButtonElement>("p button")];
+  if (words.length < 4) throw new Error("the passage has no words");
+  // The sound is real, with no volume. The mark in the word is what a person sees when it begins.
+  const third = words[3];
+  const clicked = performance.now();
+  third.click();
+  await until("the word that is spoken", () => third.classList.contains("is-now"));
+  const head = () => document.querySelector(".cb-timeline__rows > strong")?.textContent;
+  const from = head();
+  await until("the sound that goes on", () => head() !== from);
+  const moved = Math.round(performance.now() - clicked);
+  press("b", "KeyB");
+  await until("the two passages", () => rows().length === count + 1);
+  press("z", "KeyZ");
+  await until("the passage of before", () => rows().length === count);
+
+  step("speakers");
+  (await until("the way to name", () => document.querySelector<HTMLElement>("main .cb-button--primary"))).click();
+  write(await until("the name", () => document.querySelector<HTMLInputElement>("dialog[open] input")), "Kennedy");
+  document.querySelector<HTMLElement>("dialog[open] .cb-button--primary")!.click();
+  const all = await until("the person", () =>
+    [...document.querySelectorAll<HTMLButtonElement>(".people .cb-panel button.cb-button")].at(-1),
+  );
+  all.click();
+  await until("the lanes", () => document.querySelectorAll(".lanes button").length === count);
+
+  location.hash = `#/media/${media}/find?q=country`;
+  await until("what was found", () => document.querySelector(".cb-found"));
+  write(document.querySelectorAll<HTMLInputElement>("main input[type=text], main input:not([type])")[1], "nation");
+  (
+    await until("the replacement", () => document.querySelector<HTMLElement>("main .cb-button--primary:enabled"))
+  ).click();
+  await until("nothing left to find", () => !document.querySelector(".cb-found"));
+
+  step("changes");
+  await until("the changes", () => document.querySelectorAll(".edits button").length >= 3);
+  await until("the differences", () => document.querySelector(".differences .cb-ins"));
+
+  step("export");
+  for (const label of [
+    ...(await until("the formats", () => {
+      const found = document.querySelectorAll<HTMLElement>(".families label");
+      return found.length > 9 && found;
+    })),
+  ]) {
+    const box = label.querySelector<HTMLInputElement>("input");
+    if (box && !box.checked) box.click();
+  }
+  (await until("the export", () => document.querySelector<HTMLElement>("main .cb-button--primary:enabled"))).click();
+  await until("the files", () => document.querySelector("main [role=status]")?.textContent);
+
+  location.hash = "#/library?q=nation";
+  (await until("the moment", () => document.querySelector<HTMLAnchorElement>(".moment a"))).click();
+  await until("the editor at the moment", () => document.querySelector(".cb-segment.is-selected"));
+
+  location.hash = "#/backup";
+  const pick = await until("the folder", () => document.querySelector<HTMLElement>("main .cb-panel .line .cb-button"));
+  pick.click();
+  const keep = await until("the backup", () => document.querySelector<HTMLElement>("main .cb-button--strong:enabled"));
+  keep.click();
+  await until("the copy", () => document.querySelector("main tbody .cb-button"));
+  (await until("the share", () => document.querySelector<HTMLElement>("main .cb-button--primary:enabled"))).click();
+  await until("the file of the project", () => {
+    const said = document.querySelector("main > p[role=status]")?.textContent ?? "";
+    return !said.includes("cuebackup") && said;
+  });
+  return `passages=${count} sound=${moved}ms`;
+}
+
+/** A project that comes from another computer, and then a library as it was in a backup. */
+async function bringAll(): Promise<string> {
+  location.hash = "#/backup";
+  const pick = await until(
+    "the way in",
+    () => button(".cuebrook") ?? [...document.querySelectorAll<HTMLElement>("main .cb-panel button")].at(-1),
+  );
+  await until("the backups", () => document.querySelector("main tbody .cb-button"));
+  pick.click();
+  const link = () => document.querySelector<HTMLAnchorElement>('main a[href*="/project/"]');
+  await until("the project that came", link);
+  const project = link()!.hash;
+  document.querySelector<HTMLElement>("main tbody .cb-button")!.click();
+  (await until("the question", () => document.querySelector<HTMLElement>("dialog[open] .cb-button--danger"))).click();
+  await until("the library of before", () => document.querySelector("main > p[role=status]")?.textContent);
+  location.hash = "#/projects";
+  await until("the projects", () => document.querySelector("main tbody tr"));
+  const left = [...document.querySelectorAll<HTMLAnchorElement>("main tbody a")].some((one) => one.hash === project);
+  return `came=${!!project} left=${left}`;
+}
+
 const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
 
@@ -152,6 +268,8 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "welcome") extra = await firstRun();
     if (task === "service") extra = await transcribeAll(true);
     if (task === "translate") extra = await translateAll();
+    if (task === "edit") extra = await editAll();
+    if (task === "bring") extra = await bringAll();
     if (task === "transcribe") extra = await transcribeAll();
   } catch (error) {
     passed = false;
