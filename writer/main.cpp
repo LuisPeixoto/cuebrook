@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -282,8 +283,13 @@ static int run(const std::vector<std::string> &list) {
     if (!writer.context) return fail("memory");
     put({{"kind", "ready"}});
 
-    std::ifstream in(std::filesystem::u8path(asks));
-    if (!in) return fail("asks");
+    // With a dash, the requests come one by one by the standard input, for what is translated while someone speaks.
+    std::ifstream file_in;
+    if (asks != "-") {
+        file_in.open(std::filesystem::u8path(asks));
+        if (!file_in) return fail("asks");
+    }
+    std::istream &in = asks == "-" ? std::cin : file_in;
     for (std::string line; std::getline(in, line);) {
         if (line.empty()) continue;
         const json ask = json::parse(line, nullptr, false);

@@ -5,9 +5,11 @@
 //   cuebrook-voice clean    --model MODEL --audio FILE --out FILE [--limit 0]
 //   cuebrook-voice separate --voice MODEL --rest MODEL --audio FILE --out FILE --out-rest FILE
 //   cuebrook-voice listen   --model MODEL --labels FILE --audio FILE
+//   cuebrook-voice know     --voices MODEL
 //
 // `turns` and `listen` read 16 kHz, one channel, 16 bits. `clean` reads and writes 48 kHz, one channel, 32-bit floats. `separate` reads and
-// writes 44.1 kHz, two channels, 32-bit floats.
+// writes 44.1 kHz, two channels, 32-bit floats. `know` reads pieces of speech by the standard input while someone speaks, as `cuebrook-worker --live`
+// does, and answers with the signature of the voice of each one.
 #include "sherpa-onnx/c-api/cxx-api.h"
 
 #include <algorithm>
@@ -396,6 +398,38 @@ void listen(const Options &options, int threads) {
     }
 }
 
+/// Each piece is a header of four numbers of 32 bits ("CUEL", its name, how many samples it has, and zero) and its samples: 16 kHz, 16 bits.
+void know(const Options &options, int threads) {
+    voice::SpeakerEmbeddingExtractorConfig config;
+    config.model = asked(options, "voices");
+    config.num_threads = threads;
+    const auto ear = voice::SpeakerEmbeddingExtractor::Create(config);
+    if (!ear.Get()) fail("model");
+    put("{\"kind\":\"ready\"}");
+    std::vector<int16_t> raw;
+    std::vector<float> sound;
+    for (uint32_t head[4]; std::fread(head, 1, sizeof head, stdin) == sizeof head;) {
+        if (head[0] != 0x4C455543u || head[2] > 60u * RATE) fail("options");
+        raw.resize(head[2]);
+        if (std::fread(raw.data(), 2, raw.size(), stdin) != raw.size()) fail("audio");
+        sound.assign(raw.size(), 0.0f);
+        std::transform(raw.begin(), raw.end(), sound.begin(), [](int16_t value) { return float(value) / 32768.0f; });
+        const auto stream = ear.CreateStream();
+        stream.AcceptWaveform(int32_t(RATE), sound.data(), int32_t(sound.size()));
+        stream.InputFinished();
+        std::string line = "{\"kind\":\"voice\",\"who\":" + std::to_string(head[1]) + ",\"signature\":[";
+        if (ear.IsReady(&stream)) {
+            const auto found = ear.ComputeEmbedding(&stream);
+            for (size_t at = 0; at < found.size(); ++at) {
+                char value[24];
+                std::snprintf(value, sizeof value, "%s%.5f", at ? "," : "", found[at]);
+                line += value;
+            }
+        }
+        put(line + "]}");
+    }
+}
+
 int run(const std::vector<std::string> &words) {
     if (words.size() < 2 || words.size() % 2 != 0) fail("options");
     Options options;
@@ -409,6 +443,7 @@ int run(const std::vector<std::string> &words) {
         else if (words[1] == "clean") clean(options, threads);
         else if (words[1] == "separate") separate(options, threads);
         else if (words[1] == "listen") listen(options, threads);
+        else if (words[1] == "know") know(options, threads);
         else fail("options");
     } catch (const std::bad_alloc &) {
         fail("memory");
@@ -424,6 +459,7 @@ int run(const std::vector<std::string> &words) {
 #ifdef _WIN32
 int wmain(int count, wchar_t **list) {
     _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stdin), _O_BINARY);
     std::vector<std::string> words;
     for (int at = 0; at < count; ++at) {
         const int size = WideCharToMultiByte(CP_UTF8, 0, list[at], -1, nullptr, 0, nullptr, nullptr);
