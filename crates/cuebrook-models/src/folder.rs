@@ -247,6 +247,59 @@ impl Folder {
         if found { Ok(()) } else { Err(ModelError::NotFound) }
     }
 
+    /// Whether every file of a model is in another folder, by its name and its size.
+    pub fn is_in(&self, model: &Model, other: &Path) -> bool {
+        model.files().iter().all(|part| {
+            fs::metadata(other.join(&part.file)).is_ok_and(|file| file.is_file() && file.len() == part.size)
+        })
+    }
+
+    /// Copies a model of the catalogue from another folder, such as the one of the full installation. As with a download, a file only gets its
+    /// name after its checksum is right.
+    pub fn copy_from(
+        &self,
+        model: &Model,
+        other: &Path,
+        cancel: &AtomicBool,
+        mut progress: impl FnMut(u64),
+    ) -> Result<()> {
+        fs::create_dir_all(&self.dir)?;
+        let mut done = 0;
+        let mut buffer = vec![0; 1 << 20];
+        for part in model.files() {
+            let here = self.dir.join(&part.file);
+            if fs::metadata(&here).is_ok_and(|file| file.len() == part.size) {
+                done += part.size;
+                continue;
+            }
+            self.check_space(part.size)?;
+            let (mut from, fresh) = (File::open(other.join(&part.file))?, self.partial(&part));
+            let mut to = File::options().create(true).truncate(true).read(true).write(true).open(&fresh)?;
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(ModelError::Cancelled);
+                }
+                let size = from.read(&mut buffer)?;
+                if size == 0 {
+                    break;
+                }
+                to.write_all(&buffer[..size])?;
+                done += size as u64;
+                progress(done);
+            }
+            to.sync_all()?;
+            // What is read back is what the disk has.
+            let right = checksum(&mut to, cancel)? == part.sha256;
+            drop(to);
+            if !right {
+                fs::remove_file(&fresh)?;
+                return Err(ModelError::Corrupted);
+            }
+            fs::rename(fresh, here)?;
+        }
+        Ok(())
+    }
+
     /// Copies a file of the user to the folder. The one it came from stays.
     pub fn import(&self, source: &Path) -> Result<Installed> {
         let extension = mark(source).ok_or(ModelError::NotAModel)?;
@@ -492,6 +545,25 @@ mod tests {
             folder.download(&self::model("http://127.0.0.1:1/x", &body()), &network, &GO, |_| {}),
             Err(ModelError::Network)
         ));
+    }
+
+    #[test]
+    fn a_model_comes_from_another_folder_only_when_it_is_the_published_one() {
+        let (dir, folder) = folder();
+        let (model, other) = (model("", &body()), dir.path().join("full"));
+        fs::create_dir_all(&other).unwrap();
+        assert!(!folder.is_in(&model, &other));
+        let go = AtomicBool::new(false);
+        let mut bad = body();
+        bad[7] ^= 1;
+        fs::write(other.join(&model.file), &bad).unwrap();
+        assert!(folder.is_in(&model, &other));
+        assert!(matches!(folder.copy_from(&model, &other, &go, |_| {}), Err(ModelError::Corrupted)));
+        assert_eq!(folder.state(&model), State::Absent, "nothing of it stays");
+        fs::write(other.join(&model.file), body()).unwrap();
+        folder.copy_from(&model, &other, &go, |_| {}).unwrap();
+        assert_eq!(folder.state(&model), State::Installed);
+        assert!(other.join(&model.file).is_file(), "the one it came from stays");
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod hardware;
 mod health;
 mod import;
 mod journal;
+mod leave;
 mod meaning;
 mod models;
 mod plugins;
@@ -36,6 +37,7 @@ mod subtitles;
 mod text;
 mod transcript;
 mod translation;
+mod updates;
 mod video;
 mod worker;
 
@@ -66,8 +68,9 @@ pub use hardware::{Hardware, hardware};
 pub use health::Health;
 pub use import::{ImportFile, ImportView, Pick};
 pub use journal::{Journal, Level, Line, Module, Note};
+pub use leave::{Keep, Parts, leave};
 pub use meaning::{IndexView, NearView, Nearness, Sense};
-pub use models::{Local, ModelView, Models, ModelsView};
+pub use models::{Found, Local, ModelView, Models, ModelsView};
 pub use plugins::{Extensions, PluginView};
 pub use problem::{Problem, Result};
 pub use project::{MediaView, ProjectView, Source};
@@ -90,6 +93,7 @@ pub use subtitles::{Kept, OpenedView};
 pub use text::Change;
 pub use transcript::{Comparison, Doubt, Heard, ResultView, TaskView, Transcript};
 pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
+pub use updates::{Channel, ComponentView, NewApp, UpdatePlan, Updates, UpdatesView};
 pub use video::{ExtraView, How, Quality, RenderAsk, Said, Sample, SoundAsk, VideoView};
 
 /// What the interface is told while it does something else.

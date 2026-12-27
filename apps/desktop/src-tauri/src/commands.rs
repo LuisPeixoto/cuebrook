@@ -76,10 +76,12 @@ fn open<R: Runtime>(app: &AppHandle<R>, journal: &Arc<Journal>) -> Result<Arc<Li
     let handle = app.clone();
     let tell = move |event: Event| drop(handle.emit("cuebrook", event));
     let models = crate::speech::models_of(app, journal);
-    let library = Library::open(&dir, Tools::beside_the_app().ok(), Arc::clone(journal), tell).map(|mut library| {
-        crate::speech::start_queue(app, &mut library, models, journal);
-        Arc::new(library)
-    });
+    let programs = crate::updates::updates_of(app, &models).programs();
+    let library =
+        Library::open(&dir, Tools::inside(&programs, "").ok(), Arc::clone(journal), tell).map(|mut library| {
+            crate::speech::start_queue(app, &mut library, models, journal);
+            Arc::new(library)
+        });
     if let Err(problem) = &library {
         journal.write(Note::LibraryProblem { code: problem.code() });
     }
@@ -452,6 +454,35 @@ pub fn open_page(page: Page) -> Result<()> {
         Page::LocalApi => "/blob/main/docs/guides/local-api.md",
     };
     show(std::path::Path::new(&format!("https://github.com/LuisPeixoto/cuebrook{end}")))
+}
+
+/// The texts of the licences that come with the app, by the names that the page of them shows.
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Notice {
+    Cuebrook,
+    Packages,
+    Ffmpeg,
+    Whisper,
+    Llama,
+    Voices,
+    Archivo,
+    Twemoji,
+}
+
+#[tauri::command(async)]
+pub fn read_licence<R: Runtime>(app: AppHandle<R>, name: Notice) -> Result<String> {
+    let file = match name {
+        Notice::Cuebrook => "LICENCE.txt",
+        Notice::Packages => "THIRD-PARTY.txt",
+        Notice::Ffmpeg => "FFMPEG-LICENCE.txt",
+        Notice::Whisper => "WHISPER-LICENCE.txt",
+        Notice::Llama => "LLAMA-LICENCE.txt",
+        Notice::Voices => "VOICE-LICENCES.txt",
+        Notice::Archivo => "ARCHIVO-LICENCE.txt",
+        Notice::Twemoji => "TWEMOJI-LICENCE.txt",
+    };
+    Ok(std::fs::read_to_string(crate::speech::shipped(&app, file))?)
 }
 
 /// Opens a folder in the file manager of the system, or an address in its browser.

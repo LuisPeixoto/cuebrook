@@ -98,3 +98,36 @@ export async function waitAll(library: Library): Promise<string> {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
+
+/** Finds a new version, brings it, and lets it go in. The app leaves at the end, so nothing is said when it works. */
+export async function updateAll(library: Library): Promise<string> {
+  location.hash = "#/settings/updates";
+  await press("Buscar agora");
+  await until("the new version", () => document.querySelector("main")?.textContent?.includes("já saiu"));
+  await until("the glossary that can be updated", button("Atualizar", "main tbody"));
+  await press("Atualizar", "main tbody");
+  await until("the glossary that arrived", () =>
+    document.querySelector("main tbody")?.textContent?.includes("Vale ao reabrir"),
+  );
+  await press("Baixar");
+  await until("the version that is ready", button("Instalar ao fechar"));
+  await press("Instalar ao fechar");
+  await until("the version that waits", button("Não instalar ao fechar"));
+  const { app } = await library.readUpdates();
+  return `ready=${app?.ready} waiting=${app?.waiting}`;
+}
+
+/** Leaves the computer, and keeps only the choices. The app closes at the end. */
+export async function leaveAll(): Promise<string> {
+  location.hash = "#/settings/privacy";
+  await press("Desinstalar");
+  await until("the choices", () => document.querySelectorAll("dialog[open] .cb-check").length === 5);
+  for (const name of ["Manter projetos", "Fazer um backup antes"])
+    [...document.querySelectorAll<HTMLElement>("dialog[open] label")]
+      .find((one) => one.textContent?.trim().startsWith(name))!
+      .click();
+  await until("the warning", () => document.querySelector("dialog[open]")?.textContent?.includes("para sempre"));
+  await press("Desinstalar", "dialog[open]");
+  await new Promise((resolve) => setTimeout(resolve, 20_000));
+  throw new Error("the app did not leave");
+}

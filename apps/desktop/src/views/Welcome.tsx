@@ -1,4 +1,16 @@
-import { Button, fill, Icon, Loading, Logo, Notice, PageHeader, Panel, Progress, RadioCards } from "@cuebrook/ui";
+import {
+  Button,
+  fill,
+  Icon,
+  Loading,
+  Logo,
+  Notice,
+  PageHeader,
+  Panel,
+  Progress,
+  RadioCards,
+  Toggle,
+} from "@cuebrook/ui";
 import { useState, type ReactNode } from "react";
 import { Failure, Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
@@ -6,6 +18,7 @@ import type { Model, ModelsView, Trial } from "../lib/library.ts";
 import { go, parseRoute, useAddress } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
+import { useUpdates } from "./Updates.tsx";
 import { useWords } from "../lib/words.ts";
 
 type Change = (part: Partial<Settings>) => void;
@@ -136,6 +149,7 @@ function Choose(props: {
             .join(" "),
         }))}
       />
+      <FoundModels onBrought={props.onPick} />
       <footer className="welcome-actions">
         <Button onClick={props.onLater}>{t.later}</Button>
         <Button
@@ -168,8 +182,64 @@ function Arriving({ model }: { model: Model }) {
   );
 }
 
+/** The models of a full installation, or of another computer. They are copied and checked, and nothing is downloaded. */
+export function FoundModels({ onBrought }: { onBrought?: (id: string) => void }) {
+  const text = useText();
+  const t = text.welcome;
+  const words = useWords();
+  const { library, run, live } = useDesk();
+  const near = useRead((library) => library.findModels(null), "near", "models").value;
+  const models = useRead((library) => library.readModels(), "models", "models").value?.models;
+  const [chosen, setChosen] = useState<Awaited<ReturnType<typeof library.findModels>>>(null);
+  const [busy, setBusy] = useState(false);
+  const found = chosen ?? near;
+  const bring = async () => {
+    setBusy(true);
+    const ids = await run(() => library.bringModels());
+    const speech = ids?.find((id) => models?.some((one) => one.id === id && one.kind === "speech"));
+    if (speech) onBrought?.(speech);
+    setChosen(null);
+    setBusy(false);
+  };
+  const [id, bytes] = Object.entries(live.models).at(-1) ?? [];
+  const moving = models?.find((one) => one.id === id);
+  if (busy && moving)
+    return <Progress label={fill(t.copying, { name: moving.name })} value={(bytes! / moving.size) * 100} />;
+  if (!found)
+    return (
+      <div>
+        <Button
+          icon="folder"
+          onClick={async () => setChosen((await run(() => library.findModels(t.chooseFolder))) ?? null)}
+        >
+          {t.haveFolder}
+        </Button>
+      </div>
+    );
+  return (
+    <Notice
+      tone="info"
+      title={t.foundTitle}
+      actions={
+        <Button variant="strong" busy={busy} onClick={bring}>
+          {t.useFound}
+        </Button>
+      }
+    >
+      {fill(t.foundBody, {
+        models: words.count(found.models.length, text.counts.models),
+        folder: found.folder,
+        size: words.size(found.size),
+      })}
+    </Notice>
+  );
+}
+
 function Privacy({ model, onBack, onNext }: { model: Model; onBack: () => void; onNext: () => void }) {
-  const t = useText().welcome;
+  const text = useText();
+  const t = text.welcome;
+  const { library, run } = useDesk();
+  const { value: updates, again } = useUpdates();
   return (
     <>
       <PageHeader title={t.privacyTitle} description={t.privacyDescription} />
@@ -183,6 +253,14 @@ function Privacy({ model, onBack, onNext }: { model: Model; onBack: () => void; 
             </li>
           ))}
         </ul>
+        {updates?.signed && (
+          <Toggle
+            label={text.updates.daily}
+            hint={text.updates.dailyHint}
+            checked={updates.plan.look}
+            onChange={(look) => void run(() => library.setUpdatePlan({ ...updates.plan, look })).then(again)}
+          />
+        )}
       </Panel>
       <footer className="welcome-actions">
         <Button onClick={onBack}>{t.back}</Button>

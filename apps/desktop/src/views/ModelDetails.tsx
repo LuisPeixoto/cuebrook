@@ -12,7 +12,7 @@ import { useWords } from "../lib/words.ts";
 const shown = ["pt", "en", "es", "fr", "de", "it", "ru", "uk", "ar", "zh", "ja", "hi"];
 const LANGUAGES = 99;
 /** They allow commercial use without asking. For any other, the page tells the user to look. */
-const free = ["MIT", "Apache-2.0"];
+export const free = ["MIT", "Apache-2.0"];
 
 export function ModelDetails(props: { id: string; settings: Settings; onChange: (part: Partial<Settings>) => void }) {
   const { id, settings, onChange } = props;

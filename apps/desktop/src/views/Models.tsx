@@ -22,6 +22,7 @@ import { fileName } from "../lib/plugins.ts";
 import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
+import { FoundModels } from "./Welcome.tsx";
 import { useWords } from "../lib/words.ts";
 
 export function Models({ settings, onChange }: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
@@ -174,6 +175,7 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
           </>
         }
       />
+      <FoundModels />
       {checked && (
         <Notice
           tone={checked.good ? "positive" : "negative"}

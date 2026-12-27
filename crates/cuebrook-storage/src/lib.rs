@@ -71,6 +71,16 @@ impl Store {
         Ok(lines.into_iter().filter(|line| line != "ok").collect())
     }
 
+    /// Keeps a copy of a library that is closed, as before each migration. There can be no library yet.
+    pub fn keep_copy(dir: &Path) -> Result<()> {
+        let path = dir.join(Self::FILE);
+        if !path.is_file() {
+            return Ok(());
+        }
+        let connection = Connection::open(&path)?;
+        schema::back_up(&connection, &path, schema::version(&connection)?)
+    }
+
     /// The copies made before each migration, newest first.
     pub fn backups(dir: &Path) -> Result<Vec<PathBuf>> {
         schema::backups(&dir.join(Self::FILE))

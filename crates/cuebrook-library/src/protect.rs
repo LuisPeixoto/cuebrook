@@ -18,6 +18,9 @@ use crate::{Library, Note, Problem, Result, work_dir};
 /// A password with less than this is found by trying.
 const SHORTEST: usize = 8;
 
+/// The name of a file inside a backup, and where it is now.
+type Packed = (String, PathBuf);
+
 /// A project with a password, for the lists.
 #[derive(Debug, Clone, Serialize)]
 pub struct VaultView {
@@ -265,7 +268,7 @@ impl Library {
     }
 
     /// What a backup takes of the projects with a password: the ones that are open are closed in the copy, and here they stay as they are.
-    pub(crate) fn sealed_for_backup(&self, dir: &Path) -> Result<(Vec<ProjectId>, Vec<(String, PathBuf)>)> {
+    pub(crate) fn sealed_for_backup(&self, dir: &Path) -> Result<(Vec<ProjectId>, Vec<Packed>)> {
         let (mut open, mut files) = (Vec::new(), Vec::new());
         // Read before the loop, that asks for the library again.
         let all = self.store().vaults()?;

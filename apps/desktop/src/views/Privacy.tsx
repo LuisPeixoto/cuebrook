@@ -1,15 +1,23 @@
 import { Button, DataTable, KeyValues, Panel, Select, Toggle } from "@cuebrook/ui";
+import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
+import { UninstallDialog } from "../dialogs/UninstallDialog.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import { hrefOf } from "../lib/router.ts";
 import type { Settings } from "../lib/settings.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
 
-export function Privacy({ settings, onChange }: { settings: Settings; onChange: (part: Partial<Settings>) => void }) {
+export function Privacy(props: {
+  settings: Settings;
+  onChange: (part: Partial<Settings>) => void;
+  query?: URLSearchParams;
+}) {
+  const { settings, onChange, query } = props;
   const text = useText();
   const t = text.privacy;
   const words = useWords();
+  const [leaving, setLeaving] = useState(query?.has("uninstall") ?? false);
   const { library, run } = useDesk();
   const { value: health, problem } = useRead((library) => library.readHealth(), "health");
   const connections = useRead((library) => library.readConnections(), "connections", "tasks", "models").value;
@@ -112,6 +120,15 @@ export function Privacy({ settings, onChange }: { settings: Settings; onChange: 
       <Panel title={t.never}>
         <p>{t.neverBody}</p>
       </Panel>
+      <Panel title={text.uninstall.title}>
+        <p className="quiet">{text.uninstall.hint}</p>
+        <div>
+          <Button variant="danger" onClick={() => setLeaving(true)}>
+            {text.uninstall.open}
+          </Button>
+        </div>
+      </Panel>
+      {leaving && <UninstallDialog onClose={() => setLeaving(false)} />}
       <Ready />
     </>
   );

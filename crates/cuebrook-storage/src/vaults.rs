@@ -182,6 +182,24 @@ impl Store {
         Ok(())
     }
 
+    /// The app leaves, and only one part stays: the projects, or what they share, such as glossaries and styles.
+    pub fn leave_only(&mut self, projects: bool) -> Result<()> {
+        let transaction = self.connection.transaction()?;
+        let tables: &[&str] = if projects {
+            &["glossaries", "styles", "treatments", "searches"]
+        } else {
+            &["projects", "vaults", "folders", "tags", "usage", "searches"]
+        };
+        // A folder can be inside another one that leaves before it.
+        transaction.pragma_update(None, "defer_foreign_keys", true)?;
+        for table in tables {
+            transaction.execute(&format!("DELETE FROM {table}"), [])?;
+        }
+        transaction.commit()?;
+        self.connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     /// Something of this project is waiting or running.
     pub fn is_busy(&self, project: ProjectId) -> Result<bool> {
         let sql = "SELECT EXISTS (SELECT 1 FROM tasks WHERE state IN ('waiting', 'running') AND media IN (SELECT id FROM media WHERE project = ?1))";

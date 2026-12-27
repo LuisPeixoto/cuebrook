@@ -64,7 +64,7 @@ fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Res
     Ok(found)
 }
 
-fn back_up(connection: &Connection, path: &Path, version: u32) -> Result<()> {
+pub fn back_up(connection: &Connection, path: &Path, version: u32) -> Result<()> {
     let dir = backup_dir(path);
     fs::create_dir_all(&dir)?;
     let next = backups(path)?.iter().filter_map(|path| number(path)).max().unwrap_or(0) + 1;

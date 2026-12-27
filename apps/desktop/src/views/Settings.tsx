@@ -12,9 +12,11 @@ import { General } from "./General.tsx";
 import { Performance } from "./Performance.tsx";
 import { Shortcuts } from "./Shortcuts.tsx";
 import { Privacy } from "./Privacy.tsx";
+import { LookForUpdates, Updates } from "./Updates.tsx";
 
 export function SettingsPages(props: {
   section: Section;
+  query?: URLSearchParams;
   settings: Settings;
   onChange: (part: Partial<Settings>) => void;
   /** The page of components, that is loaded only when someone opens it. */ children: ReactNode;
@@ -27,6 +29,7 @@ export function SettingsPages(props: {
     shortcuts: text.shortcuts.description,
     performance: text.performance.description,
     privacy: text.privacy.description,
+    updates: text.updates.description,
     automation: text.automation.description,
     diagnostics: text.diagnostics.description,
     components: undefined,
@@ -48,6 +51,7 @@ export function SettingsPages(props: {
               {text.shortcuts.restore}
             </Button>
           )) ||
+          (section === "updates" && <LookForUpdates />) ||
           (section === "diagnostics" && (
             <>
               <Button onClick={() => run(() => library.openFolder("logs"))}>{text.diagnostics.openLogs}</Button>
@@ -72,7 +76,8 @@ export function SettingsPages(props: {
           {section === "general" && <General settings={settings} onChange={onChange} />}
           {section === "shortcuts" && <Shortcuts />}
           {section === "performance" && <Performance settings={settings} onChange={onChange} />}
-          {section === "privacy" && <Privacy settings={settings} onChange={onChange} />}
+          {section === "privacy" && <Privacy settings={settings} onChange={onChange} query={props.query} />}
+          {section === "updates" && <Updates />}
           {section === "automation" && <Automation />}
           {section === "diagnostics" && <Diagnostics />}
           {section === "components" && props.children}

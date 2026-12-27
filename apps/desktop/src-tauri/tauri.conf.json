@@ -33,6 +33,8 @@
     "targets": "all",
     "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker", "binaries/cuebrook-writer", "binaries/cuebrook-voice", "binaries/cuebrook-cli"],
     "resources": { "binaries/FFMPEG-LICENCE.txt": "FFMPEG-LICENCE.txt", "binaries/WHISPER-LICENCE.txt": "WHISPER-LICENCE.txt",
+      "binaries/THIRD-PARTY.txt": "THIRD-PARTY.txt",
+      "../../../LICENSE": "LICENCE.txt",
       "binaries/voice.bin": "voice.bin", "binaries/LLAMA-LICENCE.txt": "LLAMA-LICENCE.txt",
       "binaries/voice-segments.onnx": "voice-segments.onnx", "binaries/voice-clean.onnx": "voice-clean.onnx",
       "binaries/voice-sounds.onnx": "voice-sounds.onnx", "binaries/voice-sounds.csv": "voice-sounds.csv",

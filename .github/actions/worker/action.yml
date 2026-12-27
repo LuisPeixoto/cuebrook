@@ -44,6 +44,8 @@ runs:
     # It is made of the crates of this repository, so the cache of Rust is enough.
     - shell: bash
       run: tools/build-cli.sh ${{ inputs.target }}
+    - shell: bash
+      run: npm ci && node tools/build-notices.mjs
     # The same programs for video cards. Only Windows and Linux need them: on Apple silicon the first ones already use the card.
     - if: runner.os == 'Linux'
       shell: bash

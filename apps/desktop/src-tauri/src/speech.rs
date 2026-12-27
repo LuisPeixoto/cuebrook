@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cuebrook_core::{MediaId, TaskId};
 use cuebrook_library::{
-    Acceleration, AccelerationView, Connection, Event, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
+    Acceleration, AccelerationView, Connection, Event, Found, Hardware, Journal, Local, MOST_TASKS, Measure, Models,
     ModelsView, Motors, Options, Problem, ProviderView, Providers, Result, TaskView, Transcript, Trial, Vault,
     hardware,
 };
@@ -28,7 +28,7 @@ pub fn open_models<R: Runtime>(app: &AppHandle<R>, journal: Arc<Journal>) -> Arc
 
 /// A file that ships with the app. The system is asked first. It does not answer on macOS when there is a symbolic link on the way to
 /// the app, nor in a build that was not installed, so the two places where the file can be are looked at too.
-fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
+pub fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
     let program = std::env::current_exe().unwrap_or_default();
     let beside = program.parent().map(PathBuf::from).unwrap_or_default();
     let places = [
@@ -41,8 +41,9 @@ fn shipped<R: Runtime>(app: &AppHandle<R>, name: &str) -> PathBuf {
 
 /// The programs and the files that ship with the app.
 pub fn engines<R: Runtime>(app: &AppHandle<R>, models: Arc<Models>, journal: &Arc<Journal>) -> Arc<Local> {
-    let beside = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.to_owned())).unwrap_or_default();
-    let program = beside.join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
+    let program = crate::updates::updates_of(app, &models)
+        .programs()
+        .join(format!("cuebrook-worker{}", std::env::consts::EXE_SUFFIX));
     let voice = shipped(app, "voice.bin");
     let acceleration = acceleration_of(app, &program, &voice, journal);
     Arc::new(Local { models, program, voice, acceleration })
@@ -111,6 +112,46 @@ pub fn import_model<R: Runtime>(app: AppHandle<R>, models: Rack, title: String) 
     let chosen = app.dialog().file().set_title(title).add_filter("Whisper", &["bin"]).blocking_pick_file();
     let Some(path) = chosen.and_then(|path| path.into_path().ok()) else { return Ok(false) };
     models.import(&path).map(|_| true)
+}
+
+/// The folder that was found or chosen. The interface says to use it, and never which one it is.
+#[derive(Default)]
+pub struct Near(std::sync::Mutex<Option<PathBuf>>);
+
+/// Models that are already in this computer: near by themselves, or in the folder that the person chooses.
+#[tauri::command(async)]
+pub fn find_models<R: Runtime>(
+    app: AppHandle<R>,
+    models: Rack,
+    near: State<'_, Near>,
+    title: Option<String>,
+) -> Result<Option<Found>> {
+    let found = match title {
+        None => {
+            let program = std::env::current_exe().ok();
+            // Beside the app, and not inside it.
+            let depth = if cfg!(target_os = "macos") { 4 } else { 1 };
+            models.near(program.as_deref().and_then(|path| path.ancestors().nth(depth)))
+        }
+        Some(title) => {
+            let chosen = match crate::self_check::chosen_files() {
+                Some(files) => files.into_iter().next(),
+                None => {
+                    app.dialog().file().set_title(title).blocking_pick_folder().and_then(|path| path.into_path().ok())
+                }
+            };
+            let Some(folder) = chosen else { return Ok(None) };
+            Some(models.found_in(&folder).ok_or(Problem::NoModelsThere)?)
+        }
+    };
+    *near.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found.as_ref().map(|one| one.folder.clone());
+    Ok(found)
+}
+
+#[tauri::command(async)]
+pub fn bring_models(models: Rack, near: State<'_, Near>) -> Result<Vec<String>> {
+    let folder = near.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    models.bring_from(&folder.ok_or(Problem::ModelMissing)?)
 }
 
 #[tauri::command(async)]

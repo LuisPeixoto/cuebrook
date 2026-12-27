@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -86,6 +87,17 @@ impl ModelsView {
             .or_else(|| of(suggested))
             .or_else(|| here().max_by_key(|one| one.model.accuracy).map(|one| one.model.id.as_str()))
     }
+}
+
+/// The name of the folder of a full installation.
+const FULL: &str = "cuebrook-models";
+
+/// Models that are in this computer, and not in the folder of the app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Found {
+    pub folder: PathBuf,
+    pub models: Vec<String>,
+    pub size: u64,
 }
 
 /// The translator to begin with: the best one that leaves half of the memory free.
@@ -238,6 +250,50 @@ impl Models {
             tell(Event::Models);
         });
         Ok(())
+    }
+
+    /// The folder of a full installation, when one is near: beside the app, in the downloads or in a disk that was plugged in. macOS asks the person
+    /// before an app looks in the last two, and nobody should be asked without knowing why. There, the person points at it.
+    pub fn near(&self, app: Option<&Path>) -> Option<Found> {
+        let mut places: Vec<PathBuf> = app.map(Path::to_owned).into_iter().collect();
+        if !cfg!(target_os = "macos") {
+            places.extend(dirs::download_dir());
+        }
+        if cfg!(windows) {
+            places.extend(('D'..='Z').map(|letter| PathBuf::from(format!("{letter}:\\"))));
+        } else if cfg!(target_os = "linux") {
+            let inside =
+                |folder: PathBuf| fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path());
+            places.extend(["/media", "/run/media"].into_iter().flat_map(|place| inside(place.into())).flat_map(inside));
+        }
+        places.into_iter().map(|place| place.join(FULL)).find_map(|folder| self.found_in(&folder))
+    }
+
+    /// The models of the catalogue that are in a folder and are not here yet.
+    pub fn found_in(&self, folder: &Path) -> Option<Found> {
+        let missing = |model: &&Model| self.folder.state(model) != State::Installed && self.folder.is_in(model, folder);
+        let models: Vec<_> = catalogue().iter().filter(missing).collect();
+        let size = models.iter().map(|model| model.size).sum();
+        let names = models.iter().map(|model| model.id.clone()).collect::<Vec<_>>();
+        (!names.is_empty()).then(|| Found { folder: folder.to_owned(), models: names, size })
+    }
+
+    /// Copies what is in a folder. Each file is checked, as if it came from the internet.
+    pub fn bring_from(&self, folder: &Path) -> Result<Vec<String>> {
+        let found = self.found_in(folder).ok_or(Problem::ModelMissing)?;
+        let _turn = lock(&self.turn);
+        for id in &found.models {
+            let mut said = Instant::now();
+            self.folder.copy_from(find(id)?, folder, &AtomicBool::new(false), |bytes| {
+                if said.elapsed() >= Duration::from_millis(250) {
+                    said = Instant::now();
+                    (self.tell)(Event::Arriving { model: id.clone(), bytes });
+                }
+            })?;
+            self.journal.write(Note::ModelArrived { model: id.clone().into() });
+            (self.tell)(Event::Models);
+        }
+        Ok(found.models)
     }
 
     pub fn stop(&self, id: &str) {
