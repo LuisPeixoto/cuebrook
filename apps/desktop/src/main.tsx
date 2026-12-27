@@ -36,6 +36,6 @@ async function start() {
     </StrictMode>,
   );
   if (task === "views") await selfCheck(backend, views);
-  else if (task) await restartCheck(backend, task);
+  else if (task) await restartCheck(backend, library, task);
 }
 void start();

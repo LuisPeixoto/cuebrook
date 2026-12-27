@@ -1,4 +1,6 @@
 import type { Backend } from "./backend.ts";
+import type { Library } from "./library.ts";
+import { dubAll, liveAll, voiceAll } from "./voice-check.ts";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -319,7 +321,7 @@ const counted = () =>
   `media=${document.querySelectorAll("main tbody tr").length} ready=${chips("positive")} picture-only=${chips("neutral")} failed=${chips("negative")}`;
 
 /** Uses the controls of the settings, so the way from a click to the disk is the real one. */
-export async function restartCheck(backend: Backend, task: string): Promise<void> {
+export async function restartCheck(backend: Backend, library: Library, task: string): Promise<void> {
   let passed = true;
   let extra = "";
   /** What broke in the page. Without it, a white screen says nothing. */
@@ -349,6 +351,9 @@ export async function restartCheck(backend: Backend, task: string): Promise<void
     if (task === "captions") extra = await captionAll();
     if (task === "bring") extra = await bringAll();
     if (task === "transcribe") extra = await transcribeAll();
+    if (task === "voices") extra = await voiceAll(library);
+    if (task === "live") extra = await liveAll(library);
+    if (task === "dub") extra = await dubAll(library);
   } catch (error) {
     passed = false;
     extra = [...broken.slice(0, 3), error instanceof Error ? `${error.message}\n${error.stack}` : String(error)].join(
