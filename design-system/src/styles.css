@@ -743,6 +743,8 @@ a.cb-button--primary:hover {
   margin-left: auto;
 }
 .cb-tabs {
+  /* The list scrolls by itself, and the webview of Linux still counts it at its whole width in the size of the page. */
+  overflow-x: clip;
   display: flex;
   align-items: center;
   justify-content: space-between;
