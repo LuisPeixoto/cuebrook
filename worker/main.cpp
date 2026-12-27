@@ -168,15 +168,61 @@ static int devices() {
     return 0;
 }
 
+static bool read_all(void *into, size_t size) {
+    return std::fread(into, 1, size, stdin) == size;
+}
+
+/// Hears pieces of sound as they arrive by the standard input, with the model read only once. Each piece is a header of four numbers of 32 bits
+/// ("CUEL", its name, how many samples it has, and one when nothing more will be added to it) and then the samples. The answer is its passages, in
+/// the time of the piece, and a line that says it is over. The end of the input is the end of the work.
+static int live(whisper_context *ctx, whisper_full_params params, const std::string &asked) {
+    std::string language = asked;
+    std::vector<int16_t> raw;
+    std::vector<float> samples;
+    for (uint32_t head[4]; read_all(head, sizeof head);) {
+        // More than thirty seconds is not a piece of something live, and the model would cut it.
+        if (head[0] != 0x4C455543u || head[2] > 30u * WHISPER_SAMPLE_RATE) return fail("arguments");
+        raw.resize(head[2]);
+        if (!read_all(raw.data(), raw.size() * 2)) return fail("audio");
+        const bool whole = (head[3] & 1u) != 0;
+        samples.assign(raw.size(), 0.0f);
+        std::transform(raw.begin(), raw.end(), samples.begin(), [](int16_t value) { return float(value) / 32768.0f; });
+        // The library refuses less than a second.
+        if (samples.size() < WHISPER_SAMPLE_RATE + 1600) samples.resize(WHISPER_SAMPLE_RATE + 1600, 0.0f);
+        Job job{0, int64_t(raw.size() / 16)};
+        job.piece = samples.size();
+        whisper_full_params now = params;
+        now.new_segment_callback_user_data = &job;
+        now.progress_callback = nullptr;
+        now.no_context = true;
+        now.language = language.c_str();
+        // What can still change is only a first look: it has to be fast.
+        if (!whole) now.strategy = WHISPER_SAMPLING_GREEDY;
+        now.greedy.best_of = 1;
+        // The model always looks at thirty seconds. Looking only at the ones that are there, with some room, is many times faster.
+        const int needed = int(samples.size() * 1500 / (30 * WHISPER_SAMPLE_RATE)) + 160;
+        now.audio_ctx = std::min(1500, (std::max(needed, 384) + 63) / 64 * 64);
+        if (now.audio_ctx >= 1472) now.audio_ctx = 0;
+        if (whisper_full(ctx, now, samples.data(), int(samples.size())) != 0) return fail("inference");
+        const std::string found = whisper_lang_str(whisper_full_lang_id(ctx));
+        // Once a whole sentence said which one it is, it is the one of the others: a cough is not a change of language.
+        if (language == "auto" && whole && raw.size() >= 2u * WHISPER_SAMPLE_RATE && whisper_full_n_segments(ctx) > 0) language = found;
+        put("{\"kind\":\"heard\",\"id\":" + std::to_string(head[1]) + ",\"language\":" + quoted(found) + "}");
+    }
+    put("{\"kind\":\"end\",\"language\":" + (language == "auto" ? "null" : quoted(language)) + "}");
+    return 0;
+}
+
 static int run(const std::vector<std::string> &list) {
     if (list.size() == 2 && list[1] == "--devices") return devices();
     std::string model, audio, voice, language = "auto", prompt;
     int threads = 4, beam = 5;
     int64_t offset = 0;
-    bool gpu = false;
+    bool gpu = false, is_live = false;
     for (size_t i = 1; i < list.size(); i++) {
         const std::string &name = list[i];
         if (name == "--gpu") { gpu = true; continue; }
+        if (name == "--live") { is_live = true; continue; }
         if (i + 1 >= list.size()) return fail("arguments");
         const std::string &value = list[++i];
         if (name == "--model") model = value;
@@ -189,23 +235,25 @@ static int run(const std::vector<std::string> &list) {
         else if (name == "--offset") offset = std::atoll(value.c_str());
         else return fail("arguments");
     }
-    if (model.empty() || audio.empty() || offset < 0) return fail("arguments");
+    if (model.empty() || audio.empty() != is_live || offset < 0) return fail("arguments");
     if (language != "auto" && whisper_lang_id(language.c_str()) < 0) return fail("language");
 
-    FILE *file = open_file(audio);
-    if (!file) return fail("audio");
     std::vector<float> samples;
-    std::vector<int16_t> piece(1 << 16);
-    int64_t skip = offset * 16;
-    while (const size_t read = std::fread(piece.data(), 2, piece.size(), file)) {
-        for (size_t i = 0; i < read; i++) {
-            if (skip > 0) skip--;
-            else samples.push_back(float(piece[i]) / 32768.0f);
+    if (!is_live) {
+        FILE *file = open_file(audio);
+        if (!file) return fail("audio");
+        std::vector<int16_t> piece(1 << 16);
+        int64_t skip = offset * 16;
+        while (const size_t read = std::fread(piece.data(), 2, piece.size(), file)) {
+            for (size_t i = 0; i < read; i++) {
+                if (skip > 0) skip--;
+                else samples.push_back(float(piece[i]) / 32768.0f);
+            }
         }
+        const bool broken = std::ferror(file);
+        std::fclose(file);
+        if (broken) return fail("audio");
     }
-    const bool broken = std::ferror(file);
-    std::fclose(file);
-    if (broken) return fail("audio");
 
     whisper_context_params how = whisper_context_default_params();
     how.use_gpu = gpu;
@@ -213,7 +261,7 @@ static int run(const std::vector<std::string> &list) {
     if (!ctx) return fail("model");
     put("{\"kind\":\"ready\"}");
     // Less than a tenth of a second has no word in it.
-    if (samples.size() < 1600) {
+    if (!is_live && samples.size() < 1600) {
         put("{\"kind\":\"end\",\"language\":null}");
         whisper_free(ctx);
         return 0;
@@ -231,6 +279,11 @@ static int run(const std::vector<std::string> &list) {
     params.new_segment_callback = on_passage;
     params.progress_callback = on_progress;
 
+    if (is_live) {
+        const int answer = live(ctx, params, language);
+        whisper_free(ctx);
+        return answer;
+    }
     std::vector<Span> spans;
     if (voice.empty()) spans.push_back({0, samples.size()});
     else if (!speech(voice, samples, params.n_threads, spans)) {
@@ -270,6 +323,7 @@ int main(int count, char **values) {
 #ifdef _WIN32
     // The arguments of main lose the accents, so they are taken again from the system.
     _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stdin), _O_BINARY);
     int wide_count = 0;
     wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
     list.clear();

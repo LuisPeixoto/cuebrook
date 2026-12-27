@@ -30,7 +30,7 @@ esac
 # get <address> <file> <checksum>: brings a file once, and refuses one that is not the expected.
 get() {
   local found
-  [ -f "$work/$2" ] || { curl -fsSL --retry 5 -o "$work/$2.part" "$1" && mv "$work/$2.part" "$work/$2"; }
+  [ -f "$work/$2" ] || { curl -fsSL --connect-timeout 30 --speed-limit 1000 --speed-time 60 --retry 5 -o "$work/$2.part" "$1" && mv "$work/$2.part" "$work/$2"; }
   if command -v sha256sum >/dev/null; then found="$(sha256sum "$work/$2" | cut -d' ' -f1)"; else found="$(shasum -a 256 "$work/$2" | cut -d' ' -f1)"; fi
   if [ "$found" != "$3" ]; then
     echo "$2 is not the expected file: $found" >&2
@@ -59,7 +59,7 @@ tar -xjf "$work/segments.tar.bz2" -C "$build/models"
 tar -xjf "$work/sounds.tar.bz2" -C "$build/models"
 cp "$work/c-api.h" "$work/cxx-api.h" "$build/include/sherpa-onnx/c-api/"
 cmake -S "$root/voice" -B "$build/out" "-DVOICE_LIBS=$build/$name/lib" "-DVOICE_HEADERS=$build/include" "${options[@]}" >"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
-cmake --build "$build/out" --config Release >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
+cmake --build "$build/out" --config Release --parallel "${CUEBROOK_BUILD_JOBS:-4}" >>"$build/log" 2>&1 || { tail -40 "$build/log" >&2; exit 1; }
 cp "$(find "$build/out" -name "cuebrook-voice$exe" -type f | head -1)" "$out/cuebrook-voice-$target$exe"
 # Small, and used by everyone: who speaks when, a voice without noise, and what else is heard.
 cp "$build/models/sherpa-onnx-pyannote-segmentation-3-0/model.onnx" "$out/voice-segments.onnx"
