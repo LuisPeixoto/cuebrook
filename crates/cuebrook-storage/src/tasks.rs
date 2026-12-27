@@ -14,6 +14,8 @@ pub enum TaskKind {
     Rehear,
     /// A file of video or of sound.
     Render,
+    /// Who speaks in a recording, over a text that is already there.
+    Voices,
 }
 
 /// A task to put in the queue. The layer it writes in is born with it.

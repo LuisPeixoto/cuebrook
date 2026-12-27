@@ -17,6 +17,8 @@ const TABLES: &[(&str, &str)] = &[
     ("media", "project = ?1"),
     ("audio_tracks", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("speakers", "media IN (SELECT id FROM media WHERE project = ?1)"),
+    // The signatures of the voices are not here, and never will be: they stay in the computer where they were made.
+    ("turns", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("layers", "media IN (SELECT id FROM media WHERE project = ?1)"),
     ("passages", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),
     ("segments", "layer IN (SELECT id FROM layers WHERE media IN (SELECT id FROM media WHERE project = ?1))"),

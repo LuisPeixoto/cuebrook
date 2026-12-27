@@ -122,7 +122,10 @@ fn a_library_of_version_0_2_is_brought_up_to_date_with_a_backup() {
     .unwrap();
     drop(old);
     let store = Store::open(dir.path()).unwrap();
-    assert_eq!((store.found_version(), store.version().unwrap()), (1, 4));
+    let new = tempfile::tempdir().unwrap();
+    let newest = Store::open(new.path()).unwrap().version().unwrap();
+    assert_eq!((store.found_version(), store.version().unwrap()), (1, newest));
+    assert!(newest > 1);
     assert_eq!(store.projects().unwrap()[0].project.name.as_str(), "Documentário do rio");
     assert!(store.tasks().unwrap().is_empty());
     assert_eq!(Store::backups(dir.path()).unwrap().len(), 1);
