@@ -4,13 +4,17 @@ use std::io::{BufWriter, Write as _};
 use std::sync::atomic::AtomicBool;
 
 use cuebrook_audio::Source;
+use cuebrook_core::edit::realign;
 use cuebrook_core::find::{Piece, Query, pieces, replace_all};
-use cuebrook_core::{LayerId, MediaId, Origin, ProjectId, Role, Segment, SegmentId, Speaker, SpeakerId, TaskId};
+use cuebrook_core::{
+    LayerId, MediaId, Origin, ProjectId, Role, Segment, SegmentId, Speaker, SpeakerId, TaskId, Word, base_language,
+};
 use cuebrook_engine::{Heard, Request};
 use cuebrook_storage::{Edit, Found, NewTask, Task, TaskKind};
 use serde::{Deserialize, Serialize};
 
 use crate::queue::Runner;
+use crate::subtitles::language_of;
 use crate::{Change, Event, Library, Options, Problem, Result, lock, now, work_dir};
 
 /// A segment that has what was looked for.
@@ -48,11 +52,15 @@ struct Rehear {
     from: u64,
     to: u64,
     ids: Vec<SegmentId>,
+    /// The text stays, and only the time of its words is what was heard.
+    #[serde(default)]
+    align: bool,
 }
 
 /// Heard before and after a stretch, so its first and last words are whole.
 const MARGIN: u64 = 200;
-const TONES: u8 = 8;
+/// The colours of the design system. More people than this share them.
+const TONES: u8 = 6;
 
 impl Runner {
     pub(crate) fn rehear(&self, task: &Task, cancel: &AtomicBool) -> Result<()> {
@@ -91,6 +99,22 @@ impl Runner {
             return Err(Problem::NotFound);
         }
         let place = |at: u64| (at + start).clamp(asked.from, asked.to);
+        if asked.align {
+            let words: Vec<_> = heard
+                .into_iter()
+                .flat_map(|passage| passage.words)
+                .map(|word| Word { from: place(word.from), to: place(word.to), ..word })
+                .collect();
+            let new: Vec<_> = old.iter().filter_map(|one| aligned(one, &words)).collect();
+            if new.is_empty() {
+                return Err(Problem::NoText);
+            }
+            let ids: Vec<_> = new.iter().map(|one| one.id).collect();
+            store.change_text(layer, "align", &ids, &new, now())?;
+            drop(store);
+            (self.tell)(Event::Text { layer });
+            return Ok(());
+        }
         let new: Vec<_> = heard
             .into_iter()
             .filter(|passage| !passage.text.trim().is_empty())
@@ -116,6 +140,18 @@ impl Runner {
         (self.tell)(Event::Text { layer });
         Ok(())
     }
+}
+
+/// The text of a segment over the times that were heard. None when nothing was heard there.
+fn aligned(one: &Segment, heard: &[Word]) -> Option<Segment> {
+    let inside = |word: &&Word| (one.from..one.to).contains(&word.from.midpoint(word.to));
+    let words: Vec<_> = heard.iter().filter(inside).cloned().collect();
+    if words.is_empty() {
+        return None;
+    }
+    let text = words.iter().map(|word| word.text.as_str()).collect();
+    let over = Segment { text, words, ..one.clone() };
+    Some(Segment { words: realign(&over, &one.text), ..one.clone() })
 }
 
 /// A stretch of the light copy as an engine reads it.
@@ -218,6 +254,17 @@ impl Library {
             }
         }
         Ok(count)
+    }
+
+    /// The passages that are in another language than the one of the text. A short one says too little to be sure, and is not here.
+    pub fn other_languages(&self, layer: LayerId) -> Result<Vec<(SegmentId, String)>> {
+        let store = self.store();
+        let main = store.layer(layer)?.language;
+        let list = store.segments(layer)?;
+        drop(store);
+        let long = list.iter().filter(|one| one.text.chars().count() >= 24);
+        let found = long.filter_map(|one| Some((one.id, language_of(std::iter::once(one.text.as_str()))?)));
+        Ok(found.filter(|(_, language)| base_language(language) != base_language(&main)).collect())
     }
 
     pub fn edits(&self, layer: LayerId) -> Result<Vec<Edit>> {
@@ -328,6 +375,15 @@ impl Library {
 
     /// Hears these passages again, with another model or in another language. What comes takes their place, and can be undone.
     pub fn hear_again(&self, layer: LayerId, ids: &[SegmentId], options: &Options) -> Result<TaskId> {
+        self.hear(layer, ids, options, false)
+    }
+
+    /// Hears these passages again only to know when each word of their text is said.
+    pub fn align(&self, layer: LayerId, ids: &[SegmentId], options: &Options) -> Result<TaskId> {
+        self.hear(layer, ids, options, true)
+    }
+
+    fn hear(&self, layer: LayerId, ids: &[SegmentId], options: &Options, align: bool) -> Result<TaskId> {
         let (media, list) = {
             let store = self.store();
             let found = store.layer(layer)?;
@@ -341,8 +397,13 @@ impl Library {
         if list.iter().any(|one| one.locked) {
             return Err(Problem::Locked);
         }
-        let asked =
-            Rehear { options: options.clone(), from: first.from, to, ids: list.iter().map(|one| one.id).collect() };
+        let asked = Rehear {
+            options: options.clone(),
+            from: first.from,
+            to,
+            ids: list.iter().map(|one| one.id).collect(),
+            align,
+        };
         let task = NewTask {
             kind: TaskKind::Rehear,
             layer: None,

@@ -141,6 +141,8 @@ pub fn run() {
             editor::read_differences,
             editor::restore_text,
             editor::hear_again,
+            editor::align_words,
+            editor::other_languages,
             editor::batch_names,
             editor::export_batch,
             editor::share_sizes,

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState};
+use cuebrook_core::{MediaId, Name, Passage, Preparation, TaskId, TaskState, Word};
 use cuebrook_engine::{Abilities, Engine, EngineError, Heard, Request, Worker, word_errors};
 use cuebrook_library::{
     Acceleration, Amount, Chosen, Engines, Journal, Library, Local, Models, Motors, Options, Pick, Problem, Providers,
@@ -123,7 +123,9 @@ impl Engine for Shared {
                     return Err(EngineError::Cancelled);
                 }
                 let (from, to) = (second * 1000, second * 1000 + 1000);
-                hear(Heard::Passage(Passage { from, to, text: format!(" {second}"), silence: 0.0, words: Vec::new() }));
+                let text = format!(" {second}");
+                let words = vec![Word { text: text.clone(), from, to, confidence: 0.9 }];
+                hear(Heard::Passage(Passage { from, to, text, silence: 0.0, words }));
                 let percent = (to - request.offset) * 100 / (total * 1000 - request.offset);
                 hear(Heard::Progress(u8::try_from(percent).unwrap()));
             }
@@ -267,6 +269,24 @@ fn a_service_stops_at_the_limit_before_anything_is_sent() {
     assert_eq!(counter.runs.load(Ordering::SeqCst), 1, "the engine was not even called");
     let here = library.transcribe(&[one], &options(), 0).unwrap()[0];
     until(&library, here, TaskState::Done);
+}
+
+#[test]
+fn words_are_aligned_with_the_sound_and_the_text_stays() {
+    let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, &sound(files.path(), &vec![0; 9 * 32_000]));
+    let first = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let layer = until(&library, first, TaskState::Done).layer.unwrap();
+    let id = library.store().segments(layer).unwrap()[3].id;
+    let text = "a person wrote this".to_owned();
+    library.change_text(layer, &cuebrook_library::Change::Write { id, text: text.clone() }).unwrap();
+    let task = library.align(layer, &[id], &options()).unwrap();
+    until(&library, task, TaskState::Done);
+    let now = library.store().segments(layer).unwrap();
+    assert_eq!((now[3].id, &now[3].text, now[3].words.len()), (id, &text, 4));
+    assert!(now[3].words.iter().all(|word| word.from >= now[3].from && word.to <= now[3].to), "{:?}", now[3].words);
+    assert_eq!(library.undo_text(layer, false).unwrap().as_deref(), Some("align"));
 }
 
 #[test]

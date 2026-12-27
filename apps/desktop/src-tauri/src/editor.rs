@@ -135,6 +135,16 @@ pub fn hear_again(shelf: Desk, layer: LayerId, ids: Vec<SegmentId>, options: Opt
     shelf.get()?.hear_again(layer, &ids, &options)
 }
 
+#[tauri::command(async)]
+pub fn align_words(shelf: Desk, layer: LayerId, ids: Vec<SegmentId>, options: Options) -> Result<TaskId> {
+    shelf.get()?.align(layer, &ids, &options)
+}
+
+#[tauri::command(async)]
+pub fn other_languages(shelf: Desk, layer: LayerId) -> Result<Vec<(SegmentId, String)>> {
+    shelf.get()?.other_languages(layer)
+}
+
 fn folder<R: Runtime>(app: &AppHandle<R>, title: &str) -> Option<PathBuf> {
     match crate::self_check::chosen_files() {
         Some(files) => files.first().and_then(|file| file.parent()).map(|dir| dir.join("chosen")),
