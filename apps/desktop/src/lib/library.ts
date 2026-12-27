@@ -1237,10 +1237,19 @@ export interface Library extends PluginLibrary {
   listen(hear: (event: LibraryEvent) => void): () => void;
 }
 
+declare global {
+  interface Window {
+    /** Only on Linux: where the films are. */
+    cuebrookFilms?: string;
+  }
+}
+
 /** The webview of Windows has no addresses of its own, so there it is a name that never leaves the computer. */
 const films = /Windows/.test(typeof navigator === "undefined" ? "" : navigator.userAgent)
   ? "http://cuebrook.localhost"
   : "cuebrook://localhost";
+/** What plays a video on Linux only reads addresses of the web, so the app says one of this computer. */
+const played = () => (typeof window === "undefined" ? undefined : window.cuebrookFilms) ?? films;
 
 const core: Omit<Library, "listen"> = {
   ...pluginCore,
@@ -1459,8 +1468,8 @@ const core: Omit<Library, "listen"> = {
   chooseSound: (media, title) => invoke("choose_sound", { media, title }),
   renderVideo: (ask) => invoke("render_video", { ask }),
   renderSample: (ask, at) => invoke("render_sample", { ask, at: Math.round(at) }),
-  sampleAddress: (turn) => `${films}/sample/${turn}`,
-  filmAddress: (media) => `${films}/film/${media}`,
+  sampleAddress: (turn) => `${played()}/sample/${turn}`,
+  filmAddress: (media) => `${played()}/film/${media}`,
   frameAddress: (media, at) => `${films}/frame/${media}/${Math.max(0, Math.round(at))}`,
 };
 

@@ -2,14 +2,18 @@
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use cuebrook_api::Films;
 use cuebrook_core::{LayerId, MediaId, SegmentId};
-use cuebrook_library::{CaptionState, CaptionView, Problem, Solution, StyleView};
+use cuebrook_library::{CaptionState, CaptionView, Library, Problem, Solution, StyleView};
 use cuebrook_subtitles::{Fault, Rules, Style};
 use serde::Serialize;
 use tauri::http::{Request, Response, StatusCode, header};
+use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::{Desk, Shelf};
@@ -162,19 +166,51 @@ pub fn film<R: Runtime>(app: &AppHandle<R>, ask: &Request<Vec<u8>>) -> Response<
                 Err(_) => nothing(StatusCode::NOT_FOUND),
             }
         }
-        ["film", id] => {
-            let found = id.parse::<MediaId>().ok().and_then(|id| library.film(id).ok());
-            let Some((path, kind)) = found else { return nothing(StatusCode::NOT_FOUND) };
+        _ => {
+            let Some((path, kind)) = file_of(&library, &parts) else { return nothing(StatusCode::NOT_FOUND) };
             let range = ask.headers().get(header::RANGE).and_then(|range| range.to_str().ok());
             part_of(&path, kind, range).unwrap_or_else(|_| nothing(StatusCode::NOT_FOUND))
         }
-        // The number after it only makes the address new, so the window does not show the piece of before.
-        ["sample", _] => {
-            let range = ask.headers().get(header::RANGE).and_then(|range| range.to_str().ok());
-            part_of(&library.sample_file(), "video/mp4", range).unwrap_or_else(|_| nothing(StatusCode::NOT_FOUND))
-        }
-        _ => nothing(StatusCode::NOT_FOUND),
     }
+}
+
+/// The file that an address plays, and its type.
+fn file_of(library: &Library, parts: &[&str]) -> Option<(PathBuf, &'static str)> {
+    match parts {
+        ["film", id] => library.film(id.parse().ok()?).ok(),
+        // The number after it only makes the address new, so the window does not show the piece of before.
+        ["sample", _] => Some((library.sample_file(), "video/mp4")),
+        _ => None,
+    }
+}
+
+/// What plays a video on Linux reads only addresses of the web, so there the films come by one of this computer, that only the window knows
+/// (docs/adr/0018-films-on-linux.md). When it does not start, the light preview is what is left.
+pub fn films_by_the_web<R: Runtime>() -> TauriPlugin<R> {
+    let app = Arc::new(OnceLock::<AppHandle<R>>::new());
+    let known = Arc::clone(&app);
+    let films = Films::start(Arc::new(move |parts: &[&str]| {
+        let library = known.get()?.state::<Shelf>().get().ok()?;
+        file_of(&library, parts)
+    }));
+    let plugin = tauri::plugin::Builder::new("films");
+    let plugin = match &films {
+        Ok(films) => plugin.js_init_script(format!("window.cuebrookFilms = {:?};", films.address())),
+        Err(problem) => {
+            eprintln!("The films will be light: {problem}");
+            plugin
+        }
+    };
+    plugin
+        .setup(move |handle, _| {
+            let _ = app.set(handle.clone());
+            // It lives as long as the app.
+            if let Ok(films) = films {
+                handle.manage(films);
+            }
+            Ok(())
+        })
+        .build()
 }
 
 fn part_of(path: &std::path::Path, kind: &str, range: Option<&str>) -> std::io::Result<Response<Vec<u8>>> {

@@ -35,8 +35,14 @@ for (const system of ["windows", "linux", "macos"]) {
   console.log(`${missing.length ? "MISSING " : "ok      "} programs for ${system} ${missing.join(", ")}`);
   left ||= missing.length > 0;
 }
+// On Linux the films come by an address of this computer, and that is the only difference in what the window can reach.
+const policy = (name) => JSON.parse(readFileSync(root(`apps/desktop/src-tauri/${name}`), "utf8")).app?.security?.csp;
+const wanted = policy("tauri.conf.json").replace("media-src ", "media-src http://127.0.0.1:* ");
+const same = policy("tauri.linux.conf.json") === wanted;
+console.log(`${same ? "ok      " : "MISMATCH"} what the window can reach on linux`);
+left ||= !same;
 if (left) {
-  console.error("\nAdd them to the list of the system.");
+  console.error("\nThe file of the system has to follow tauri.conf.json.");
   process.exit(1);
 }
 if (failed) {
