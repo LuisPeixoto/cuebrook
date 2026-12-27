@@ -8,7 +8,7 @@ runs:
   using: composite
   steps:
     - id: worker
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           apps/desktop/src-tauri/binaries/cuebrook-worker-${{ inputs.target }}*
@@ -18,8 +18,16 @@ runs:
     - if: steps.worker.outputs.cache-hit != 'true'
       shell: bash
       run: tools/build-worker.sh ${{ inputs.target }}
+    - if: steps.worker.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-worker-${{ inputs.target }}*
+          apps/desktop/src-tauri/binaries/voice.bin
+          apps/desktop/src-tauri/binaries/WHISPER-LICENCE.txt
+        key: ${{ steps.worker.outputs.cache-primary-key }}
     - id: writer
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           apps/desktop/src-tauri/binaries/cuebrook-writer-${{ inputs.target }}*
@@ -30,8 +38,15 @@ runs:
       run: |
         if [ "$RUNNER_OS" = Windows ]; then export CUEBROOK_WRITER_WORK=/d/w; fi
         tools/build-writer.sh ${{ inputs.target }}
+    - if: steps.writer.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-writer-${{ inputs.target }}*
+          apps/desktop/src-tauri/binaries/LLAMA-LICENCE.txt
+        key: ${{ steps.writer.outputs.cache-primary-key }}
     - id: voice
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           apps/desktop/src-tauri/binaries/cuebrook-voice-${{ inputs.target }}*
@@ -41,6 +56,14 @@ runs:
     - if: steps.voice.outputs.cache-hit != 'true'
       shell: bash
       run: tools/build-voice.sh ${{ inputs.target }}
+    - if: steps.voice.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-voice-${{ inputs.target }}*
+          apps/desktop/src-tauri/binaries/voice-*
+          apps/desktop/src-tauri/binaries/VOICE-LICENCES.txt
+        key: ${{ steps.voice.outputs.cache-primary-key }}
     # It is made of the crates of this repository, so the cache of Rust is enough.
     - shell: bash
       run: tools/build-cli.sh ${{ inputs.target }}
@@ -52,7 +75,7 @@ runs:
       run: sudo apt-get install -y libvulkan-dev
     - id: vulkan
       if: runner.os != 'macOS'
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-*
@@ -67,3 +90,10 @@ runs:
         tools/build-worker.sh ${{ inputs.target }} vulkan
         tools/build-writer.sh ${{ inputs.target }} vulkan
         ls -l apps/desktop/src-tauri/binaries
+    - if: runner.os != 'macOS' && steps.vulkan.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          apps/desktop/src-tauri/binaries/cuebrook-worker-vulkan-*
+          apps/desktop/src-tauri/binaries/cuebrook-writer-vulkan-*
+        key: ${{ steps.vulkan.outputs.cache-primary-key }}

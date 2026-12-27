@@ -27,7 +27,7 @@ jobs:
           - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, opens: true }
           - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, opens: true }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
