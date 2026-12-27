@@ -7,6 +7,7 @@ import {
   Icon,
   MenuButton,
   PageHeader,
+  Panel,
   Segmented,
   Select,
   type Column,
@@ -24,8 +25,9 @@ import {
   RenameProject,
   tree,
 } from "../dialogs/ProjectDialogs.tsx";
+import { OpenVault } from "../dialogs/PasswordDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
-import type { Folder, LibraryView, ProjectSummary, TagColor } from "../lib/library.ts";
+import type { Folder, LibraryView, ProjectSummary, TagColor, Vault } from "../lib/library.ts";
 import { go, hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
@@ -48,6 +50,7 @@ const shelves: Shelf[] = ["favorites", "archived", "bin"];
 type Open =
   | { what: "new" }
   | { what: "rename" | "tags" | "move" | "remove"; project: ProjectSummary }
+  | { what: "vault"; vault: Vault }
   | { what: "folder"; folder?: Folder }
   | { what: "remove-folder"; folder: Folder };
 
@@ -85,6 +88,8 @@ export function Projects({ query }: { query: URLSearchParams }) {
   );
   const place = folder?.name ?? tag?.name ?? t[shelf];
   const close = () => setOpen(null);
+  const guarded = new Set(value.vaults.map((one) => one.project));
+  const closed = value.vaults.filter((one) => one.closed !== null);
 
   const items = (project: ProjectSummary): MenuItem[] => {
     if (project.shelf.shelf === "bin") {
@@ -100,6 +105,7 @@ export function Projects({ query }: { query: URLSearchParams }) {
       { id: "tags", label: t.editTags },
       { id: "move", label: t.move },
       { id: "share", label: text.project.share },
+      ...(guarded.has(project.id) ? [{ id: "close", label: text.vault.close }] : []),
       { id: "archive", label: project.shelf.shelf === "archived" ? t.unarchive : t.archive },
       { id: "bin", label: t.toBin, danger: true },
     ];
@@ -112,6 +118,7 @@ export function Projects({ query }: { query: URLSearchParams }) {
     }
     if (id === "archive") void run(() => library.archiveProject(project.id, project.shelf.shelf !== "archived"));
     if (id === "bin") void run(() => library.binProject(project.id));
+    if (id === "close") void run(() => library.closeProject(project.id));
     if (id === "share") go({ page: "backup" }, { project: project.id });
     if (id === "restore") void run(() => library.unbinProject(project.id));
   };
@@ -131,6 +138,7 @@ export function Projects({ query }: { query: URLSearchParams }) {
               {project.name}
             </a>
           )}
+          {guarded.has(project.id) && <Icon name="lock" size={14} label={text.vault.encrypt} />}
         </span>
       ),
     },
@@ -314,9 +322,41 @@ export function Projects({ query }: { query: URLSearchParams }) {
             <p className="quiet">{t.empty}</p>
           )}
           {shelf === "all" && <p className="quiet">{t.hint}</p>}
+          {shelf === "all" && !folder && !tag && closed.length > 0 && (
+            <Panel title={text.vault.closed}>
+              <DataTable
+                caption={text.vault.closed}
+                rows={closed}
+                rowKey={(one) => one.project}
+                columns={[
+                  {
+                    id: "name",
+                    label: t.project,
+                    width: 40,
+                    render: (one) => (
+                      <span className="project-name">
+                        <Icon name="lock" size={16} />
+                        <a href={hrefOf({ page: "project", project: one.project })}>{one.name}</a>
+                      </span>
+                    ),
+                  },
+                  { id: "media", label: t.media, width: 12, align: "end", render: (one) => words.number(one.media) },
+                  { id: "when", label: text.vault.lastOpen, width: 26, render: (one) => words.when(one.closed!) },
+                  {
+                    id: "open",
+                    label: "",
+                    width: 22,
+                    align: "end",
+                    render: (one) => <Button onClick={() => setOpen({ what: "vault", vault: one })}>{t.open}</Button>,
+                  },
+                ]}
+              />
+            </Panel>
+          )}
         </div>
       </div>
       {drag.ghost}
+      {open?.what === "vault" && <OpenVault vault={open.vault} onClose={close} />}
       {open?.what === "new" && <NewProject folders={value.folders} folder={folder?.id ?? null} onClose={close} />}
       {open?.what === "rename" && <RenameProject project={open.project} onClose={close} />}
       {open?.what === "tags" && <EditTags project={open.project} tags={value.tags} onClose={close} />}

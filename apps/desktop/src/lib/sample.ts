@@ -14,8 +14,16 @@ import type {
   Passage,
   Task,
   Provider,
+  Vault,
 } from "./library.ts";
-import { sampleDone, sampleEmptyProject, sampleProject, sampleRunning, sampleMedia } from "./sample-ids.ts";
+import {
+  sampleClosed,
+  sampleDone,
+  sampleEmptyProject,
+  sampleProject,
+  sampleRunning,
+  sampleMedia,
+} from "./sample-ids.ts";
 import { samplePlugins } from "./sample-plugins.ts";
 import { sampleTexts } from "./sample-texts.ts";
 
@@ -45,6 +53,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
   let last = 0;
   const id = () => `00000000-0000-7000-8000-${String((last += 1)).padStart(12, "0")}`;
   const ears = new Set<(event: LibraryEvent) => void>();
+  let vaults: Vault[] = empty
+    ? []
+    : [
+        { project: sampleClosed, name: "Fontes protegidas", media: 7, closed: start - 26 * HOUR, size: 48_000_000 },
+        { project: sampleProject, name: "Documentário do rio", media: 0, closed: null, size: 0 },
+      ];
   const tell = (event: LibraryEvent) => ears.forEach((hear) => hear(event));
   const changed = <T>(value: T): T => {
     queueMicrotask(() => tell({ kind: "library" }));
@@ -409,6 +423,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
         .sort((a, b) => b.changed - a.changed),
       folders: [...folders],
       tags: [...tags],
+      vaults,
     }),
     async createProject(name, folder) {
       const now = Date.now();
@@ -602,6 +617,28 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     forgetProofs: async () => {
       acceleration = { ...acceleration, proofs: [] };
     },
+    async protectProject(key) {
+      const one = projects.find((view) => view.project.id === key)!;
+      vaults = [...vaults, { project: key, name: one.project.name, media: 0, closed: null, size: 0 }];
+      tell({ kind: "library" });
+    },
+    changePassword: async () => {},
+    async unprotectProject(key) {
+      vaults = vaults.filter((one) => one.project !== key);
+      tell({ kind: "library" });
+    },
+    async closeProject(key) {
+      vaults = vaults.map((one) => (one.project === key ? { ...one, closed: Date.now(), size: 2e6 } : one));
+      tell({ kind: "library" });
+    },
+    async openProject() {
+      return Promise.reject({ code: "wrong-password" });
+    },
+    async removeClosed(key) {
+      vaults = vaults.filter((one) => one.project !== key);
+      tell({ kind: "library" });
+    },
+    closeProtected: async () => 0,
     readProviders: async () => providers,
     saveKey: (key) => setProvider(key, { hasKey: true }),
     removeKey: (key) => setProvider(key, { hasKey: false }),

@@ -228,26 +228,44 @@ pub fn share_project<R: Runtime>(
     shelf: Desk,
     project: ProjectId,
     contents: Contents,
+    password: Option<String>,
     title: &str,
 ) -> Result<bool> {
     let library = shelf.get()?;
     let name = library.store().project(project)?.name;
     let Some(path) = place(&app, title, name.as_str(), "cuebrook") else { return Ok(false) };
-    library.share(project, contents, &path).map(|()| true)
+    library.share(project, contents, &path, password.as_deref()).map(|()| true)
 }
+
+/// The file that asked for a password. It is chosen once, and the password comes after.
+#[derive(Default)]
+pub struct Asked(std::sync::Mutex<Option<std::path::PathBuf>>);
 
 /// Brings a project in. When it has the original files, asks where they go: they are too large to hide in the folder of the app.
 #[tauri::command(async)]
 pub fn bring_project<R: Runtime>(
     app: AppHandle<R>,
     shelf: Desk,
+    asked: State<'_, Asked>,
     title: &str,
     originals_title: &str,
+    password: Option<String>,
 ) -> Result<Option<Arrived>> {
-    let Some(path) = one_file(&app, title, "Cuebrook", &["cuebrook"]) else { return Ok(None) };
+    let keep = |path| *asked.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = path;
+    let path = match &password {
+        Some(_) => asked.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
+        None => one_file(&app, title, "Cuebrook", &["cuebrook"]),
+    };
+    let Some(path) = path else { return Ok(None) };
     let library = shelf.get()?;
-    let originals = if Library::has_originals(&path)? { folder(&app, originals_title) } else { None };
-    library.bring(&path, originals.as_deref()).map(Some)
+    let password = password.as_deref();
+    let whole = Library::has_originals(&path, password).inspect_err(|problem| {
+        keep(matches!(problem, Problem::PasswordNeeded | Problem::WrongPassword).then(|| path.clone()));
+    })?;
+    let originals = if whole { folder(&app, originals_title) } else { None };
+    let arrived = library.bring(&path, originals.as_deref(), password)?;
+    keep(None);
+    Ok(Some(arrived))
 }
 
 #[derive(Serialize)]

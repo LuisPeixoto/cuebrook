@@ -3,7 +3,9 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useText } from "../lib/i18n/index.tsx";
 import type { Folder, Library, Project, ProjectSummary, Tag, TagColor } from "../lib/library.ts";
 import { go } from "../lib/router.ts";
+import { useSettings } from "../lib/desk-settings.tsx";
 import { useDesk } from "../lib/use-library.tsx";
+import { useNewPassword } from "./PasswordDialogs.tsx";
 
 /** The folders in the order of the tree, each one with how deep it is. */
 export function tree(folders: Folder[], parent: string | null = null, depth = 0): (Folder & { depth: number })[] {
@@ -102,13 +104,19 @@ export function NewProject(props: { folders: Folder[]; folder: string | null; on
   const text = useText();
   const [name, setName] = useState("");
   const [folder, setFolder] = useState(props.folder);
+  const fresh = useNewPassword();
+  const protects = useSettings().settings.protectNew === "yes";
   return (
     <FormDialog
       title={text.home.newProject}
       action={text.common.create}
-      disabled={!good(name)}
+      disabled={!good(name) || (protects && !fresh.good)}
       onClose={props.onClose}
-      work={async (library) => go({ page: "project", project: await library.createProject(name.trim(), folder) })}
+      work={async (library) => {
+        const project = await library.createProject(name.trim(), folder);
+        if (protects) await library.protectProject(project, fresh.password);
+        go({ page: "project", project });
+      }}
     >
       <TextField
         label={text.common.name}
@@ -118,6 +126,12 @@ export function NewProject(props: { folders: Folder[]; folder: string | null; on
         onChange={(event) => setName(event.target.value)}
       />
       <FolderSelect label={text.projects.folder} folders={props.folders} value={folder} onChange={setFolder} />
+      {protects && (
+        <>
+          {fresh.fields}
+          <p className="quiet text-small">{text.vault.noWayBack}</p>
+        </>
+      )}
     </FormDialog>
   );
 }

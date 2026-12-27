@@ -31,6 +31,8 @@ const video = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/address
 copyFileSync(video, join(files, "Discurso.mp4"));
 const chosen = join(files, basename(plugin));
 
+/** A piece of what is said in the video. */
+const SAID = /country can do/i;
 const report = join(base, "report.txt");
 let failed = 0;
 const say = (good, text) => {
@@ -61,7 +63,12 @@ const used = open("extend", chosen);
 const password = word(used.text, "password") ?? "";
 say(used.good, `by the buttons: ${used.text.replace(password, "…")}`);
 const made = readdirSync(files).find((name) => name.endsWith(".fcpxml"));
-say(made && readFileSync(join(files, made), "utf8").includes("<caption"), `the plugin made ${made}`);
+say(
+  made &&
+    readFileSync(join(files, made), "utf8").includes("<caption") &&
+    SAID.test(readFileSync(join(files, made), "utf8")),
+  `the plugin made ${made}`,
+);
 
 const command = readdirSync(commands)[0];
 const said = spawnSync(join(commands, command ?? ""), ["--version"], {
@@ -75,6 +82,14 @@ const listed = spawnSync(join(commands, command ?? ""), ["models"], {
   env: { ...process.env, CUEBROOK_HOME: home },
 });
 say(/whisper-tiny.*(installed|instalado|here|aqui)/.test(listed.stdout), "the command sees the models of the app");
+
+const kept = open("vault", chosen);
+say(kept.good, `a project with a password: ${kept.text}`);
+// It was open when the app closed, so nothing of it can be read now.
+const readable = readdirSync(home, { recursive: true, withFileTypes: true })
+  .filter((one) => one.isFile() && !one.parentPath.includes("models"))
+  .filter((one) => SAID.test(readFileSync(join(one.parentPath, one.name), "latin1")));
+say(readable.length === 0, `no file of the app has the text: ${readable.map((one) => one.name).join(", ") || "none"}`);
 
 // The second time, everything that was chosen is still on.
 rmSync(report, { force: true });

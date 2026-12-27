@@ -61,6 +61,8 @@ import { ModelDetails } from "./views/ModelDetails.tsx";
 import { Models } from "./views/Models.tsx";
 import { NewTranscription } from "./views/NewTranscription.tsx";
 import { Tasks } from "./views/Tasks.tsx";
+import { Closed } from "./dialogs/PasswordDialogs.tsx";
+import { useLock } from "./lib/use-lock.ts";
 import { Welcome } from "./views/Welcome.tsx";
 import { Transcript } from "./views/Transcript.tsx";
 import { Import } from "./views/Import.tsx";
@@ -144,6 +146,10 @@ export function App(props: { initial: Settings; problem?: string; library: Libra
 function Page(props: { route: Route; settings: Settings; onChange: (part: Partial<Settings>) => void }) {
   const { route, settings, onChange } = props;
   const state = useRead((library) => library.state(), "state");
+  const vaults = useRead((library) => library.read(), "library").value?.vaults;
+  const project = "project" in route ? route.project : undefined;
+  const vault = vaults?.find((one) => one.project === project && one.closed !== null);
+  useLock(settings.lockAfter);
   if (route.page === "settings") {
     return (
       <SettingsPages section={route.section} settings={settings} onChange={onChange}>
@@ -224,8 +230,9 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "task" && <Transcript key={route.task} id={route.task} />}
       {route.page === "projects" && <Projects query={route.query} />}
       {route.page === "import" && <Import key={route.project} project={route.project} />}
-      {route.page === "project" && <Project key={route.project} id={route.project} query={route.query} />}
-      {route.page === "project-settings" && <ProjectSettings key={route.project} id={route.project} />}
+      {vault && <Closed vault={vault} />}
+      {!vault && route.page === "project" && <Project key={route.project} id={route.project} query={route.query} />}
+      {!vault && route.page === "project-settings" && <ProjectSettings key={route.project} id={route.project} />}
     </>
   );
 }

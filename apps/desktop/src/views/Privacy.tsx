@@ -1,4 +1,4 @@
-import { Button, DataTable, KeyValues, Panel, Toggle } from "@cuebrook/ui";
+import { Button, DataTable, KeyValues, Panel, Select, Toggle } from "@cuebrook/ui";
 import { Reading, Ready } from "../App.tsx";
 import { useText } from "../lib/i18n/index.tsx";
 import { hrefOf } from "../lib/router.ts";
@@ -53,6 +53,24 @@ export function Privacy({ settings, onChange }: { settings: Settings; onChange: 
         )}
       </Panel>
       <div className="settings-pair">
+        <Panel title={text.vault.projects}>
+          <Toggle
+            label={text.vault.protectNew}
+            hint={text.vault.protectNewHint}
+            checked={settings.protectNew === "yes"}
+            onChange={(on) => onChange({ protectNew: on ? "yes" : "no" })}
+          />
+          <Select
+            label={text.vault.lockAfter}
+            hint={text.vault.lockHint}
+            value={settings.lockAfter}
+            onChange={(event) => onChange({ lockAfter: event.target.value as Settings["lockAfter"] })}
+            options={(["5", "15", "60", "never"] as const).map((value) => ({
+              value,
+              label: text.vault.lockTimes[value],
+            }))}
+          />
+        </Panel>
         <Panel title={t.folders}>
           <DataTable
             caption={t.folders}
@@ -84,13 +102,13 @@ export function Privacy({ settings, onChange }: { settings: Settings; onChange: 
             <Button onClick={() => run(() => library.openFolder("home"))}>{t.openHome}</Button>
           </div>
         </Panel>
+        <Panel title={text.nav.history}>
+          <p>{text.history.keeps}</p>
+          <div>
+            <Button href={hrefOf({ page: "history" })}>{t.seeHistory}</Button>
+          </div>
+        </Panel>
       </div>
-      <Panel title={text.nav.history}>
-        <p>{text.history.keeps}</p>
-        <div>
-          <Button href={hrefOf({ page: "history" })}>{t.seeHistory}</Button>
-        </div>
-      </Panel>
       <Panel title={t.never}>
         <p>{t.neverBody}</p>
       </Panel>

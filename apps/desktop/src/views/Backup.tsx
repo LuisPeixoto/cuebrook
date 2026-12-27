@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Chip,
   DataTable,
   Dialog,
@@ -13,8 +14,9 @@ import {
 } from "@cuebrook/ui";
 import { useState } from "react";
 import { Reading, Ready } from "../App.tsx";
+import { BringVault, useNewPassword } from "../dialogs/PasswordDialogs.tsx";
 import { useText } from "../lib/i18n/index.tsx";
-import type { Arrived, Backups, Contents } from "../lib/library.ts";
+import { problemOf, type Arrived, type Backups, type Contents } from "../lib/library.ts";
 import { hrefOf } from "../lib/router.ts";
 import { useDesk, useRead } from "../lib/use-library.tsx";
 import { useWords } from "../lib/words.ts";
@@ -33,6 +35,9 @@ export function Backup({ query }: { query: URLSearchParams }) {
   const [arrived, setArrived] = useState<Arrived | null>(null);
   const [asked, setProject] = useState(query.get("project"));
   const [contents, setContents] = useState<Contents>("sound");
+  const [guarded, setGuarded] = useState(false);
+  const [asksPassword, setAsksPassword] = useState(false);
+  const fresh = useNewPassword();
   const open = projects?.filter((one) => one.shelf.shelf !== "bin") ?? [];
   const project = open.find((one) => one.id === asked) ?? open[0];
   const sizes = useRead(
@@ -55,12 +60,21 @@ export function Backup({ query }: { query: URLSearchParams }) {
     if (name) setSaid(fill(t.made, { name }));
   };
   const share = async () => {
-    const made = await does("share", () => library.shareProject(project!.id, contents, t.share));
+    const made = await does("share", () =>
+      library.shareProject(project!.id, contents, guarded ? fresh.password : null, t.share),
+    );
     if (made) setSaid(t.created);
   };
   const bring = async () => {
-    const answer = await does("bring", () => library.bringProject(t.bring, t.originals));
-    if (answer) setArrived(answer);
+    setBusy("bring");
+    try {
+      const answer = await library.bringProject(t.bring, t.originals, null);
+      if (answer) setArrived(answer);
+    } catch (error) {
+      if (problemOf(error).code === "password-needed") setAsksPassword(true);
+      else await run(() => Promise.reject(error));
+    }
+    setBusy(null);
   };
   return (
     <>
@@ -141,9 +155,11 @@ export function Backup({ query }: { query: URLSearchParams }) {
                     hint: sizes ? fill(t[`${value}Hint`], { size: words.size(sizes[value]) }) : "",
                   }))}
                 />
+                <Checkbox label={text.vault.withPassword} checked={guarded} onChange={setGuarded} />
+                {guarded && fresh.fields}
                 <div className="line">
                   <strong className="path">{fill(t.fileName, { name: project.name })}</strong>
-                  <Button variant="primary" busy={busy === "share"} onClick={share}>
+                  <Button variant="primary" busy={busy === "share"} disabled={guarded && !fresh.good} onClick={share}>
                     {t.create}
                   </Button>
                 </div>
@@ -178,6 +194,12 @@ export function Backup({ query }: { query: URLSearchParams }) {
           )}
         </div>
       </div>
+      {asksPassword && (
+        <BringVault
+          onClose={() => setAsksPassword(false)}
+          work={async (password) => setArrived(await library.bringProject(t.bring, t.originals, password))}
+        />
+      )}
       {restoring && (
         <Dialog
           open

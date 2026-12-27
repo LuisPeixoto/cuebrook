@@ -58,6 +58,7 @@ pub fn run() {
         .manage(automation::Automation::default())
         .manage(awake::Awake::default())
         .manage(editor::Sound::default())
+        .manage(editor::Asked::default())
         .register_asynchronous_uri_scheme_protocol("cuebrook", |context, ask, answer| {
             let app = context.app_handle().clone();
             // A picture of the light preview takes a moment to be made, and the window never waits for it.
@@ -81,6 +82,13 @@ pub fn run() {
             commands::bin_project,
             commands::unbin_project,
             commands::remove_project,
+            commands::protect_project,
+            commands::change_password,
+            commands::unprotect_project,
+            commands::close_project,
+            commands::open_project,
+            commands::remove_closed,
+            commands::close_protected,
             commands::create_folder,
             commands::rename_folder,
             commands::move_folder,

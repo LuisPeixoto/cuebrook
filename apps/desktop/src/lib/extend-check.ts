@@ -40,6 +40,48 @@ export async function extendAll(library: Library): Promise<string> {
   return `plugin=${plugin.id} on=${plugin.on} command=${command.installed} api=${api} watch=${watch.on} port=${port} password=${await library.readPassword()}`;
 }
 
+/** Writes in a field as a person does, by the label of it. */
+async function type(name: string, value: string) {
+  const input = await until(`the field "${name}"`, () =>
+    [...document.querySelectorAll("dialog[open] label")]
+      .find((one) => one.textContent?.trim() === name)
+      ?.parentElement?.querySelector("input"),
+  );
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** A project gets a password, closes, does not open with another one, and comes back with its text. */
+export async function vaultAll(library: Library): Promise<string> {
+  const { projects } = await library.read();
+  const project = projects.find((one) => one.name === "Discurso")!.id;
+  const media = (await library.readProject(project)).media[0].id;
+  const words = async () => {
+    const layer = await library.mainLayer(media);
+    return (await library.readLayer(layer!)).lines.map((line) => line.segment?.text).join(" ");
+  };
+  const before = await words();
+  location.hash = `#/project/${project}/settings`;
+  await check("Criptografar este projeto");
+  await type("Senha nova", "quatro palavras em ordem");
+  await type("A mesma senha, outra vez", "quatro palavras em ordem");
+  await press("Criptografar", "dialog[open]");
+  await press("Fechar agora");
+  await until("the closed one", () => document.querySelector("main .cb-panel .project-name"));
+  if ((await library.read()).projects.some((one) => one.id === project)) throw new Error("it is still in the list");
+  location.hash = `#/project/${project}`;
+  await press("Abrir com senha");
+  await type("Senha", "outra senha qualquer");
+  await press("Abrir com senha", "dialog[open]");
+  await until("the refusal", () => document.querySelector("dialog[open]")?.textContent?.includes("A senha não é esta"));
+  await type("Senha", "quatro palavras em ordem");
+  await press("Abrir com senha", "dialog[open]");
+  await until("the open project", () => !document.querySelector("dialog[open]"));
+  const after = await words();
+  if (!before || before !== after) throw new Error(`the text is not the same: ${after}`);
+  return `closed and opened, letters=${after.length}`;
+}
+
 /** Waits for what other programs bring, and says what came. */
 export async function waitAll(library: Library): Promise<string> {
   const from = performance.now();
