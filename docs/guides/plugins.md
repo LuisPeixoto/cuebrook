@@ -101,7 +101,7 @@ Open a pull request that adds it to [`plugins/index.json`](../../plugins/index.j
 
 ## Limits
 
-- 512 MB of memory, and a time without an answer after which it is stopped.
-- It runs in an interpreter, some thirty times slower than a program of the system. It is good for text and for filters, and not for a model: bring the model in `models`, and the engines of the
+- 512 MB of memory, and three minutes without an answer.
+- It runs in an interpreter, much slower than a program of the system. It is good for text and for filters, and not for a model: bring the model in `models`, and the engines of the
   app run it.
 - It has no window and no files of its own.
