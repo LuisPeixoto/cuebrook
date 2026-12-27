@@ -1,0 +1,6 @@
+Twemoji.Mozilla.ttf is version 0.7.0 of https://github.com/mozilla/twemoji-colr, as it was published.
+sha256 6d90152ee0d29e82fe2a87793af5aa4b7ad13e6538360889e141e81ed299ee8e
+
+The code of the font is under the Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Copyright 2016-2018, Mozilla Foundation.
+The drawings are from Twemoji (https://github.com/twitter/twemoji), copyright Twitter, Inc. and other contributors, under the
+Creative Commons Attribution 4.0 International licence (https://creativecommons.org/licenses/by/4.0/).
