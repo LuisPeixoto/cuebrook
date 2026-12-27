@@ -281,6 +281,8 @@ struct Line {
     done: u64,
     /// Frames ready to go in.
     ready: Vec<f32>,
+    /// What the models of speech did not hear yet, because another source is a little behind.
+    unheard: Vec<f32>,
     tried: Instant,
 }
 
@@ -301,6 +303,7 @@ impl Line {
             fine: track.fine,
             done: 0,
             ready: Vec::new(),
+            unheard: Vec::new(),
             tried: Instant::now(),
         })
     }
@@ -439,16 +442,20 @@ fn write(
             time += passed;
             let frames = u64::try_from(time.as_millis()).unwrap_or(u64::MAX) * u64::from(RECORDED) / 1_000;
             lines.iter_mut().for_each(|line| line.fit(frames));
-            if let Some(speech) = speech {
-                let _ = speech.send(together(&mut lines));
-            }
+        } else {
+            lines.iter_mut().for_each(|line| line.ready.clear());
+        }
+        if let Some(speech) = speech
+            && (writes || over)
+        {
+            let _ = speech.send(together(&mut lines, over));
+        }
+        if writes {
             failed = lines.iter_mut().any(|line| line.save().is_err());
             if synced.elapsed() > Duration::from_secs(1) {
                 synced = Instant::now();
                 failed |= lines.iter_mut().any(|line| line.sync().is_err());
             }
-        } else {
-            lines.iter_mut().for_each(|line| line.ready.clear());
         }
         let at = u64::try_from(time.as_millis()).unwrap_or(u64::MAX);
         tell(Beat { at, paused: paused || waiting, waiting, levels, lost, failed });
@@ -461,9 +468,9 @@ fn write(
     }
 }
 
-/// Every source in one sound for the models of speech. They come with some difference in how much each one has: what is missing is silence.
-fn together(lines: &mut [Line]) -> Speech {
-    let mut all: Vec<Vec<f32>> = Vec::new();
+/// Every source in one sound for the models of speech. The cards do not give at the same moment, so only what all of them already gave goes, and
+/// the rest waits for the next time: a tenth of a second is never counted twice. At the end, what is missing of one is silence.
+fn together(lines: &mut [Line], over: bool) -> Speech {
     for line in lines.iter_mut() {
         #[allow(clippy::cast_precision_loss, reason = "one or two channels")]
         let mono: Vec<_> = line
@@ -471,15 +478,20 @@ fn together(lines: &mut [Line]) -> Speech {
             .chunks_exact(line.channels)
             .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
             .collect();
-        let mut out = Vec::new();
-        line.speech.take(&mono, &mut out);
-        all.push(out);
+        line.speech.take(&mono, &mut line.unheard);
     }
-    let length = all.iter().map(Vec::len).max().unwrap_or(0);
-    let samples = (0..length).map(|at| whole(all.iter().filter_map(|one| one.get(at)).sum())).collect();
-    #[allow(clippy::cast_precision_loss, reason = "a tenth of a second")]
-    let loud =
-        all.iter().map(|one| one.iter().map(|value| value * value).sum::<f32>() / one.len().max(1) as f32).collect();
+    let lengths = lines.iter().map(|line| line.unheard.len());
+    let length = if over { lengths.max() } else { lengths.min() }.unwrap_or(0);
+    let samples = (0..length).map(|at| whole(lines.iter().filter_map(|line| line.unheard.get(at)).sum())).collect();
+    let loud = lines
+        .iter_mut()
+        .map(|line| {
+            let mine = line.unheard.drain(..length.min(line.unheard.len()));
+            #[allow(clippy::cast_precision_loss, reason = "a tenth of a second")]
+            let power = mine.map(|value| value * value).sum::<f32>() / length.max(1) as f32;
+            power
+        })
+        .collect();
     Speech { samples, loud }
 }
 
@@ -587,6 +599,7 @@ mod tests {
             fine: false,
             done: 0,
             ready: Vec::new(),
+            unheard: Vec::new(),
             tried: Instant::now(),
         }
     }
@@ -607,6 +620,21 @@ mod tests {
         assert_eq!(line.ready.len(), 2 * 12_000);
         line.save().unwrap();
         assert_eq!((line.done, samples(&dir.path().join("line")).len()), (60_000, 120_000));
+    }
+
+    #[test]
+    fn sources_that_come_one_after_the_other_are_still_heard_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lines = [line(1, dir.path()), line(1, dir.path())];
+        let mut heard = Vec::new();
+        // A tenth of a second of one, and then of the other, for two seconds: it is what two cards do, and it is one second of sound.
+        for at in 0..20 {
+            lines[at % 2].ready = vec![if at % 2 == 0 { 0.5 } else { 0.25 }; 4_800];
+            heard.extend(together(&mut lines, at == 19).samples);
+            lines.iter_mut().for_each(|line| line.ready.clear());
+        }
+        assert!(heard.len().abs_diff(16_000) < 100, "{}", heard.len());
+        assert!(heard[100..15_000].iter().all(|value| value.abs_diff(24_575) < 700), "both are in all of it");
     }
 
     /// In one test, because the file that takes the place of the devices is chosen for the whole process.
