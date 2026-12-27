@@ -120,6 +120,8 @@ pub struct SoundTrack {
     pub codec: SoundCodec,
     pub language: String,
     pub title: String,
+    /// It has a voice that a machine made, and the file says so.
+    pub synthetic: bool,
 }
 
 /// A track of subtitles that who watches turns on and off.
@@ -545,6 +547,10 @@ fn orders(ask: &Render, look: Option<&Look>, over: Option<&Over<'_>>, out: &Path
         add(&["-c:s", if ask.container == Container::Mp4 { "mov_text" } else { "copy" }]);
     }
     add(&["-map_metadata", "0", "-map_chapters", "0"]);
+    if ask.sound.iter().any(|track| track.synthetic) {
+        list.extend(crate::treat::made_by_a_machine());
+    }
+    let mut add = |items: &[&str]| list.extend(items.iter().map(OsString::from));
     match ask.container {
         Container::Mp4 => add(&["-movflags", "+faststart", "-f", "mp4"]),
         Container::Mkv => add(&["-f", "matroska"]),
@@ -678,6 +684,7 @@ mod tests {
                 codec,
                 language: "en".into(),
                 title: "Original".into(),
+                synthetic: false,
             });
             let ask = Render {
                 sound: sound.into(),
@@ -711,6 +718,7 @@ mod tests {
                 codec,
                 language: "und".into(),
                 title: String::new(),
+                synthetic: false,
             };
             let range = Some((Millis(500), Millis(1_500)));
             let ask = Render {

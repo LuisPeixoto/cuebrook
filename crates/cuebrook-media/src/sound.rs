@@ -311,6 +311,94 @@ pub fn cut(source: &Path, out: &Path, channels: usize, keep: &[(u64, u64)]) -> i
     to.into_inner().map_err(io::IntoInnerError::into_error)?.sync_all()
 }
 
+/// What goes in a dubbed sound. Every file is raw, at [`FULL`], with 32-bit floats: two channels, and one for the dubbing.
+pub struct Blend<'a> {
+    /// The voice of the original, or the whole original when nothing was separated.
+    pub original: &'a Path,
+    /// Music and everything else.
+    pub rest: Option<&'a Path>,
+    pub dub: &'a Path,
+    /// In decibels.
+    pub original_gain: f32,
+    pub rest_gain: f32,
+    pub dub_gain: f32,
+    /// The music goes down while the dubbing speaks.
+    pub duck: bool,
+    /// Where the dubbing speaks, in milliseconds and in order.
+    pub said: &'a [(u64, u64)],
+    /// Where the original voice stays as it was, because nobody took its place.
+    pub kept: &'a [(u64, u64)],
+}
+
+/// How long a volume takes to change, in samples: a fifth of a second.
+const SLOPE: f32 = FULL as f32 / 5.0;
+/// How much the music goes down.
+const DUCKED: f32 = -9.0;
+
+/// Whether each moment is inside of a stretch, with a slope at each side. It is asked in order, so it never looks back.
+struct Gate<'a> {
+    spans: &'a [(u64, u64)],
+    at: usize,
+    level: f32,
+}
+
+impl Gate<'_> {
+    fn next(&mut self, sample: u64) -> f32 {
+        let time = sample * 1_000 / u64::from(FULL);
+        while self.spans.get(self.at).is_some_and(|(_, to)| *to <= time) {
+            self.at += 1;
+        }
+        // It begins a little before, so the change is done when the first word comes.
+        let inside = self.spans.get(self.at).is_some_and(|(from, _)| *from <= time + 200);
+        let step = 1.0 / SLOPE;
+        self.level = (self.level + if inside { step } else { -step }).clamp(0.0, 1.0);
+        self.level
+    }
+}
+
+/// Puts the dubbing over the original. It is as long as the original, whatever the dubbing has.
+pub fn blend(how: &Blend<'_>, out: &Path) -> io::Result<()> {
+    let open = |path: &Path| File::open(path).map(|file| BufReader::with_capacity(1 << 20, file));
+    let (mut original, mut dub) = (open(how.original)?, open(how.dub)?);
+    let mut rest = how.rest.map(open).transpose()?;
+    let mut to = BufWriter::with_capacity(1 << 20, File::create(out)?);
+    let gain = |decibels: f32| 10_f32.powf(decibels / 20.0);
+    let (low, full, over) = (gain(how.original_gain), 1.0_f32, gain(how.dub_gain));
+    let (music, ducked) = (gain(how.rest_gain), gain(how.rest_gain + DUCKED));
+    let mut speaks = Gate { spans: how.said, at: 0, level: 0.0 };
+    let mut keeps = Gate { spans: how.kept, at: 0, level: 0.0 };
+    let mut sample = 0;
+    while let Some(voice) = frame::<2>(&mut original)? {
+        let music_now = match &mut rest {
+            Some(rest) => frame::<2>(rest)?.unwrap_or_default(),
+            None => [0.0; 2],
+        };
+        let said = frame::<1>(&mut dub)?.unwrap_or_default()[0] * over;
+        let (speaking, keeping) = (speaks.next(sample), keeps.next(sample));
+        let voice_gain = low + (full.max(low) - low) * keeping;
+        let music_gain = if how.duck { music + (ducked - music) * speaking } else { music };
+        for side in 0..2 {
+            to.write_all(&(voice[side] * voice_gain + music_now[side] * music_gain + said).to_le_bytes())?;
+        }
+        sample += 1;
+    }
+    to.into_inner().map_err(io::IntoInnerError::into_error)?.sync_all()
+}
+
+/// One moment of a raw sound. None is the end.
+fn frame<const SIDES: usize>(from: &mut impl Read) -> io::Result<Option<[f32; SIDES]>> {
+    let mut out = [0.0; SIDES];
+    for (at, value) in out.iter_mut().enumerate() {
+        let mut bytes = [0; 4];
+        match from.read_exact(&mut bytes) {
+            Ok(()) => *value = f32::from_le_bytes(bytes),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof && at == 0 => return Ok(None),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(Some(out))
+}
+
 /// The filters of the equaliser, for the bands that are not at zero.
 pub(crate) fn equalizer(bands: &[f32; 7]) -> Vec<String> {
     let all = cuebrook_core::treat::BANDS.iter().zip(bands);
@@ -391,6 +479,45 @@ mod tests {
         assert!(silences(&measure(&tone(300.0, 0.3, 2.0), 1, 4_096).levels).is_empty());
         assert_eq!(silences(&[FLOOR; 100]), [(0, 2_000)]);
         assert!(silences(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_dubbing_goes_over_and_the_rest_makes_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name);
+        let flat = |value: f32, count: usize| bytes(&vec![value; count]);
+        let second = FULL as usize;
+        std::fs::write(path("voice"), flat(0.1, second * 2 * 6)).unwrap();
+        std::fs::write(path("rest"), flat(0.2, second * 2 * 6)).unwrap();
+        // It ends before the original, and nothing breaks.
+        let mut dub = vec![0.0; second * 2];
+        dub.extend(vec![0.4; second]);
+        std::fs::write(path("dub"), bytes(&dub)).unwrap();
+        let (original, rest, dub) = (path("voice"), path("rest"), path("dub"));
+        let how = Blend {
+            original: &original,
+            rest: Some(&rest),
+            dub: &dub,
+            original_gain: -20.0,
+            rest_gain: 0.0,
+            dub_gain: 0.0,
+            duck: true,
+            said: &[(2_000, 3_000)],
+            kept: &[(4_500, 5_500)],
+        };
+        blend(&how, &path("out")).unwrap();
+        let made = std::fs::read(path("out")).unwrap();
+        assert_eq!(made.len(), second * 2 * 6 * 4, "it is as long as the original");
+        let at = |time: f64| f32::from_le_bytes(made[(time * 48_000.0) as usize * 8..][..4].try_into().unwrap());
+        let near =
+            |time: f64, value: f32| assert!((at(time) - value).abs() < 0.003, "{time}: {} and not {value}", at(time));
+        near(1.0, 0.01 + 0.2);
+        near(2.5, 0.01 + 0.2 * 0.3548 + 0.4);
+        near(3.8, 0.21);
+        near(5.0, 0.1 + 0.2);
+        near(5.9, 0.21);
+        blend(&Blend { rest: None, duck: false, ..how }, &path("out")).unwrap();
+        assert_eq!(std::fs::metadata(path("out")).unwrap().len(), made.len() as u64);
     }
 
     #[test]

@@ -18,6 +18,8 @@ pub enum TaskKind {
     Voices,
     /// Listening to what a sound is made of, treating it, or writing a part of it.
     Sound,
+    /// A voice for each line of a translation.
+    Dub,
 }
 
 /// A task to put in the queue. The layer it writes in is born with it.

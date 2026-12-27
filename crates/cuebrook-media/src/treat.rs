@@ -215,13 +215,16 @@ impl Tools {
         Ok(into)
     }
 
-    /// Writes a raw sound as a file for people. It only gets its name when it is whole. `rate` is the one at which it is read.
+    /// Writes a raw sound as a file for people. It only gets its name when it is whole. `rate` is the one at which it is read, and `synthetic` marks
+    /// what has a voice that a machine made.
+    #[allow(clippy::too_many_arguments, reason = "each one is a part of one order")]
     pub fn write_sound(
         &self,
         source: &Raw,
         rate: u32,
         filters: &[String],
         kind: SoundFile,
+        synthetic: bool,
         out: &Path,
         cancel: &AtomicBool,
     ) -> Result<()> {
@@ -236,6 +239,9 @@ impl Tools {
             SoundFile::Wav => arguments([&"-c:a", &"pcm_s16le", &"-rf64", &"auto", &"-f", &"wav"]),
             SoundFile::Mp3 => arguments([&"-c:a", &"libmp3lame", &"-b:a", &"192k", &"-f", &"mp3"]),
         });
+        if synthetic {
+            list.extend(made_by_a_machine());
+        }
         list.push(input(&fresh));
         let done = self.quiet(&list, cancel).and_then(|()| {
             File::options().write(true).open(&fresh)?.sync_all()?;
@@ -330,6 +336,16 @@ impl Tools {
     }
 }
 
+/// What every file with a synthetic voice says about itself, in words and with the term of the IPTC.
+pub(crate) fn made_by_a_machine() -> Vec<std::ffi::OsString> {
+    arguments([
+        &"-metadata",
+        &"comment=AI-generated voice. Digital source type: trainedAlgorithmicMedia. Made with Cuebrook.",
+        &"-metadata",
+        &"genre=Synthetic voice",
+    ])
+}
+
 fn read_raw(sound: &Raw, rate: u32) -> Vec<std::ffi::OsString> {
     arguments([
         &"-f",
@@ -381,7 +397,7 @@ mod tests {
         fn finish(&self, raw: &Raw, treatment: &Treatment, gain: f32) -> Vec<f32> {
             let (rate, filters) = last_filters(treatment, gain);
             let out = self.dir.path().join("ação final.flac");
-            self.tools.write_sound(raw, rate, &filters, SoundFile::Flac, &out, &GO).unwrap();
+            self.tools.write_sound(raw, rate, &filters, SoundFile::Flac, false, &out, &GO).unwrap();
             let back = self.dir.path().join("back");
             samples(&self.tools.to_raw(&out, 0, Raw::at(&back, FULL, raw.channels), &[], &GO).unwrap())
         }
