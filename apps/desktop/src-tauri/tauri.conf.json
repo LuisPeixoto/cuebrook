@@ -31,9 +31,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker", "binaries/cuebrook-writer"],
+    "externalBin": ["binaries/cuebrook-ffmpeg", "binaries/cuebrook-ffprobe", "binaries/cuebrook-worker", "binaries/cuebrook-writer", "binaries/cuebrook-voice"],
     "resources": { "binaries/FFMPEG-LICENCE.txt": "FFMPEG-LICENCE.txt", "binaries/WHISPER-LICENCE.txt": "WHISPER-LICENCE.txt",
       "binaries/voice.bin": "voice.bin", "binaries/LLAMA-LICENCE.txt": "LLAMA-LICENCE.txt",
+      "binaries/voice-segments.onnx": "voice-segments.onnx", "binaries/voice-clean.onnx": "voice-clean.onnx",
+      "binaries/voice-sounds.onnx": "voice-sounds.onnx", "binaries/voice-sounds.csv": "voice-sounds.csv",
+      "binaries/VOICE-LICENCES.txt": "VOICE-LICENCES.txt",
       "resources/address.wav": "address.wav",
       "../../../crates/cuebrook-draw/fonts/OFL.txt": "ARCHIVO-LICENCE.txt",
       "../../../crates/cuebrook-draw/fonts/TWEMOJI-LICENCE.txt": "TWEMOJI-LICENCE.txt" },

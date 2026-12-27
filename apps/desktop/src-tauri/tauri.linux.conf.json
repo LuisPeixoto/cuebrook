@@ -8,7 +8,8 @@
       "binaries/cuebrook-worker",
       "binaries/cuebrook-worker-vulkan",
       "binaries/cuebrook-writer",
-      "binaries/cuebrook-writer-vulkan"
+      "binaries/cuebrook-writer-vulkan",
+      "binaries/cuebrook-voice"
     ],
     "linux": {
       "deb": {
