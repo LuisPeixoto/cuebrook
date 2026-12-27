@@ -139,6 +139,30 @@ export function Kbd({ keys }: KbdProps) {
   );
 }
 
+export interface ShortcutFieldProps {
+  /** The action that the keys do. */ label: string;
+  keys: string[];
+  /** It is waiting for the new keys. */ recording?: boolean;
+  /** Said while it waits. */ prompt: string;
+  warn?: boolean;
+  onClick: () => void;
+}
+/** The keys of an action. A click makes it wait for other ones. */
+export function ShortcutField({ label, keys, recording, prompt, warn, onClick }: ShortcutFieldProps) {
+  return (
+    <button
+      type="button"
+      className={cx("cb-shortcut", recording && "is-recording", warn && "is-warning")}
+      aria-label={`${label}: ${recording ? prompt : keys.join(" ")}`}
+      aria-pressed={!!recording}
+      onClick={onClick}
+    >
+      {recording ? prompt : <Kbd keys={keys} />}
+      {warn && <Icon name="warn" size={16} />}
+    </button>
+  );
+}
+
 export interface ProgressProps {
   /** From 0 to 100. Without it, shows work with no known end. */ value?: number;
   label: string;

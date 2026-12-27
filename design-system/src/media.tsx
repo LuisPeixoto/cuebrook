@@ -196,8 +196,11 @@ export interface SegmentRowProps {
   translationLang?: string;
   /** The field that takes the place of the text while a person writes. */ editing?: ReactNode;
   /** Marks, notes and warnings under the text. */ extra?: ReactNode;
-  onSelect?: () => void;
-  onWord?: (start: Ms) => void;
+  /** Chosen together with others, for one action over all of them. */ picked?: boolean;
+  onSelect?: (event: MouseEvent) => void;
+  onWord?: (start: Ms, index: number) => void;
+  /** To write: two clicks on the text. */ onWrite?: () => void;
+  onMenu?: (at: { x: number; y: number }) => void;
 }
 export function SegmentRow({
   start,
@@ -212,16 +215,33 @@ export function SegmentRow({
   translationLang,
   editing,
   extra,
+  picked,
   onSelect,
   onWord,
+  onWrite,
+  onMenu,
 }: SegmentRowProps) {
   const text = useUiText();
   const now = selected && position !== undefined ? words.reduce((a, w, i) => (w.start <= position ? i : a), -1) : -1;
   return (
     <div
-      className={cx("cb-segment", translation !== undefined && "cb-segment--two", selected && "is-selected")}
+      className={cx(
+        "cb-segment",
+        translation !== undefined && "cb-segment--two",
+        selected && "is-selected",
+        picked && "is-picked",
+      )}
       aria-current={selected || undefined}
       onClick={onSelect}
+      onDoubleClick={onWrite}
+      onContextMenu={
+        onMenu &&
+        ((e) => {
+          if ((e.target as HTMLElement).closest("textarea")) return;
+          e.preventDefault();
+          onMenu({ x: e.clientX, y: e.clientY });
+        })
+      }
     >
       <time>{formatTime(start)}</time>
       <SpeakerName tone={tone}>{speaker}</SpeakerName>
@@ -236,7 +256,12 @@ export function SegmentRow({
                     type="button"
                     className={cx(i === now && "is-now", low && "is-uncertain")}
                     title={low ? text.uncertainWord : undefined}
-                    onClick={() => onWord?.(w.start)}
+                    onClick={(e) => {
+                      // With one of these keys the click chooses rows, as anywhere else in the row.
+                      if (!onWord || e.shiftKey || e.metaKey || e.ctrlKey) return;
+                      e.stopPropagation();
+                      onWord(w.start, i);
+                    }}
                   >
                     {w.text}
                   </button>{" "}
@@ -263,6 +288,71 @@ export function SegmentRow({
         {state === "approved" && <Icon name="lock" size={13} />}
         {text.review[state]}
       </span>
+    </div>
+  );
+}
+
+export interface RowHeadProps {
+  /** Time, speaker, text, the text beside when there is one, and state. */ labels: string[];
+}
+/** The names of the columns, over the rows of passages. */
+export function RowHead({ labels }: RowHeadProps) {
+  return (
+    <div className={cx("cb-segment", "cb-segment--head", labels.length === 5 && "cb-segment--two")}>
+      {labels.map((label) => (
+        <span key={label}>{label}</span>
+      ))}
+    </div>
+  );
+}
+
+export interface FoundRowProps {
+  start: Ms;
+  speaker?: string;
+  tone?: SpeakerTone;
+  /** The text, cut where the search is. */ pieces: { text: string; hit: boolean }[];
+  /** What would enter in the place of each one. */ replacement?: string;
+  checked?: boolean;
+  onCheck?: (on: boolean) => void;
+  /** Name of the box, read aloud. */ checkLabel?: string;
+  /** Where it is: the file and the project. */ place?: ReactNode;
+  actions?: ReactNode;
+}
+/** A passage that has what was searched, with what would leave and what would enter. */
+export function FoundRow(props: FoundRowProps) {
+  const { start, speaker, tone = 1, pieces, replacement, checked, onCheck, checkLabel, place, actions } = props;
+  return (
+    <div className="cb-found">
+      {onCheck && (
+        <label className="cb-found__check">
+          <input
+            type="checkbox"
+            checked={!!checked}
+            aria-label={checkLabel}
+            onChange={(e) => onCheck(e.target.checked)}
+          />
+          <span aria-hidden="true">
+            <Icon name="check" size={13} />
+          </span>
+        </label>
+      )}
+      <time>{formatTime(start)}</time>
+      {speaker !== undefined && <SpeakerName tone={tone}>{speaker}</SpeakerName>}
+      <div className="cb-found__text">
+        <p dir="auto">
+          {pieces.map((piece, i) =>
+            !piece.hit ? (
+              <span key={i}>{piece.text}</span>
+            ) : replacement ? (
+              <TextChange key={i} before={piece.text} after={replacement} />
+            ) : (
+              <mark key={i}>{piece.text}</mark>
+            ),
+          )}
+        </p>
+        {place}
+      </div>
+      {actions && <div className="cb-row">{actions}</div>}
     </div>
   );
 }

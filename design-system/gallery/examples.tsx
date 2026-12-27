@@ -915,6 +915,149 @@ export const examples: Example[] = [
     },
   ),
   e(
+    "RowHead",
+    "Speech and subtitles",
+    70,
+    "The names of the columns over the passages.",
+    ["Five names when the translation is beside the text, four when it is not."],
+    '<RowHead labels={["Tempo", "Falante", "Texto", "Estado"]} />',
+    () => <U.RowHead labels={["Tempo", "Falante", "Inglês, original", "Português do Brasil", "Estado"]} />,
+  ),
+  e(
+    "FoundRow",
+    "Speech and subtitles",
+    170,
+    "A passage that has what was searched.",
+    [
+      "What leaves is struck through and what enters is marked, before anything changes.",
+      "Without a replacement, the words that were found are only marked.",
+    ],
+    '<FoundRow start={ms} speaker="Tomás" tone={2} pieces={pieces} replacement="floodgate" />',
+    () => {
+      const [on, set] = useV(true);
+      const pieces = [
+        { text: "They closed the ", hit: false },
+        { text: "comporta", hit: true },
+        { text: " before sunrise.", hit: false },
+      ];
+      return (
+        <U.Panel>
+          <U.FoundRow
+            start={at(33.6)}
+            speaker="Tomás"
+            tone={2}
+            pieces={pieces}
+            replacement="floodgate"
+            checked={on}
+            onCheck={set}
+            checkLabel="Escolher trecho"
+            actions={<U.IconButton icon="play" label="Ouvir" />}
+          />
+          <U.FoundRow start={at(41)} pieces={pieces} place={<a href="#file">Entrevista 04</a>} />
+        </U.Panel>
+      );
+    },
+  ),
+  e(
+    "ContextMenu",
+    "Feedback",
+    240,
+    "The menu of the right button.",
+    ["Only repeats actions that have a button or a key too.", "The menu key opens it, and Esc closes it."],
+    '<ContextMenu at={at} label="Trecho" items={items} onPick={pick} onClose={close} />',
+    () => {
+      const [point, set] = useV<{ x: number; y: number } | null>(null);
+      return (
+        <>
+          <p onContextMenu={(event) => (event.preventDefault(), set({ x: event.clientX, y: event.clientY }))}>
+            Clique com o botão direito aqui.
+          </p>
+          <U.ContextMenu
+            at={point}
+            label="Trecho"
+            items={[
+              { id: "play", label: "Ouvir trecho", icon: "play" },
+              { id: "split", label: "Dividir", icon: "cut" },
+            ]}
+            onPick={() => {}}
+            onClose={() => set(null)}
+          />
+        </>
+      );
+    },
+  ),
+  e(
+    "SearchButton",
+    "Controls",
+    70,
+    "Opens the search over the whole app.",
+    ["One in the top bar.", "In a small window only the icon stays."],
+    '<SearchButton label="Pesquisar em tudo" keys="⌘K" onClick={open} />',
+    () => <U.SearchButton label="Pesquisar em tudo" keys="⌘K" onClick={() => {}} />,
+  ),
+  e(
+    "Palette",
+    "Feedback",
+    90,
+    "Searches everything and runs commands.",
+    ["The arrows choose, Enter opens and Esc closes.", "Each group has few lines. The rest is in a page of its own."],
+    "<Palette open={open} groups={groups} value={text} onChange={setText} onPick={run} />",
+    () => {
+      const [open, set] = useV(false);
+      const [text, write] = useV("comporta");
+      return (
+        <>
+          <U.Button onClick={() => set(true)}>Abrir</U.Button>
+          <U.Palette
+            open={open}
+            onClose={() => set(false)}
+            label="Pesquisar em tudo"
+            value={text}
+            onChange={write}
+            onPick={() => set(false)}
+            enter="Enter abre neste momento"
+            empty="Nada encontrado."
+            close="Esc para fechar"
+            groups={[
+              {
+                id: "said",
+                label: "No que foi dito",
+                items: [
+                  {
+                    id: "a",
+                    icon: "mic",
+                    title: "A comporta foi aberta duas vezes.",
+                    detail: "Entrevista 04, 00:14:39",
+                  },
+                ],
+              },
+            ]}
+          />
+        </>
+      );
+    },
+  ),
+  e(
+    "ShortcutField",
+    "Controls",
+    90,
+    "The keys of an action, and the way to change them.",
+    ["While it waits, Esc gives up.", "A conflict shows the warning and is explained in words nearby."],
+    '<ShortcutField label="Dividir" keys={["⌘", "B"]} prompt="Pressione as teclas" onClick={record} />',
+    () => {
+      const [on, set] = useV(false);
+      return (
+        <U.ShortcutField
+          label="Dividir"
+          keys={["⌘", "B"]}
+          recording={on}
+          prompt="Pressione as teclas"
+          onClick={() => set(!on)}
+        />
+      );
+    },
+  ),
+  e(
     "RowList",
     "Speech and subtitles",
     130,
