@@ -98,6 +98,8 @@ pub(crate) struct Queue {
     running: Running,
     closing: Arc<AtomicBool>,
     threads: Vec<JoinHandle<()>>,
+    /// How many threads of the processor each task may use.
+    share: Box<dyn Fn() -> usize + Send + Sync>,
 }
 
 type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
@@ -105,7 +107,8 @@ type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
 pub(crate) struct Runner {
     pub(crate) dir: PathBuf,
     pub(crate) store: Arc<Mutex<Store>>,
-    tools: Tools,
+    pub(crate) tools: Tools,
+    pub(crate) studio: Arc<Mutex<crate::video::Studio>>,
     pub(crate) engines: Arc<dyn Engines>,
     pub(crate) journal: Arc<Journal>,
     pub(crate) tell: Tell,
@@ -133,6 +136,7 @@ impl Queue {
                     dir: library.dir.clone(),
                     store: Arc::clone(&library.store),
                     tools: tools.clone(),
+                    studio: Arc::clone(&library.studio),
                     engines: Arc::clone(&engines),
                     journal: Arc::clone(&library.journal),
                     tell: Arc::clone(&library.tell),
@@ -151,7 +155,12 @@ impl Queue {
                 (wake, thread)
             })
             .unzip();
-        Self { wake, running, closing, threads }
+        let share = Box::new(move || engines.threads(threads_for(cores, engines.tasks(tasks))));
+        Self { wake, running, closing, threads, share }
+    }
+
+    pub(crate) fn threads(&self) -> usize {
+        (self.share)()
     }
 
     pub(crate) fn wake(&self) {
@@ -257,6 +266,7 @@ impl Runner {
             TaskKind::Transcribe => self.transcribe(task, cancel),
             TaskKind::Translate => self.translate(task, cancel),
             TaskKind::Rehear => self.rehear(task, cancel),
+            TaskKind::Render => self.render(task, cancel),
         }
     }
 

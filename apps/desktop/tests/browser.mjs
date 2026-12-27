@@ -49,6 +49,7 @@ export const pages = [
   `/media/00000000-0000-7000-8000-00000000aced/captions`,
   `/media/00000000-0000-7000-8000-00000000aced/style`,
   `/media/00000000-0000-7000-8000-00000000aced/check`,
+  `/media/00000000-0000-7000-8000-00000000aced/video`,
   "/library",
   "/library?q=river",
   "/backup",

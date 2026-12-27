@@ -8,6 +8,7 @@ mod self_check;
 mod settings;
 mod speech;
 mod text;
+mod video;
 
 use tauri::{AppHandle, DragDropEvent, Manager, Theme, WebviewWindow, WindowEvent};
 
@@ -176,6 +177,12 @@ pub fn run() {
             captions::read_fonts,
             captions::draw_caption,
             captions::draw_sample,
+            video::read_video,
+            video::choose_video_folder,
+            video::open_video_folder,
+            video::choose_sound,
+            video::render_video,
+            video::render_sample,
             speech::read_providers,
             speech::save_key,
             speech::remove_key,

@@ -6,6 +6,8 @@ export const groups = {
     playPause: "Ctrl+Space",
     back: "Mod+ArrowLeft",
     repeat: "Mod+R",
+    frameBack: "Mod+Shift+ArrowLeft",
+    frameForward: "Mod+Shift+ArrowRight",
     slower: "Mod+Shift+Comma",
     faster: "Mod+Shift+Period",
   },

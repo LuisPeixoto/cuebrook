@@ -54,6 +54,14 @@ pub enum Problem {
     NoText,
     /// The sound of the file is still being prepared.
     SoundNotReady,
+    /// Nothing in this computer writes this codec.
+    NoEncoder,
+    /// A file with neither picture nor sound was asked.
+    NothingToMake,
+    /// Nobody said where the files go.
+    NoFolder,
+    /// A file that was chosen for its sound, and has none.
+    NoSound,
     /// A person locked it.
     Locked,
     /// A file that the user chose and has no subtitle that can be read.
@@ -128,6 +136,7 @@ impl From<MediaError> for Problem {
             MediaError::Io(error) => error.into(),
             MediaError::TimedOut => Self::Unexpected("media: too long".into()),
             MediaError::TooMuchOutput => Self::Unexpected("media: too much output".into()),
+            MediaError::Encoder => Self::NoEncoder,
             MediaError::Failed(_) => Self::Unexpected("media: failed".into()),
         }
     }

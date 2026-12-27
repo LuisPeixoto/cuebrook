@@ -169,7 +169,7 @@ impl Library {
             _ => HashSet::new(),
         };
         drop(store);
-        let (shown, ..) = self.shown(id, export.beside)?;
+        let (shown, ..) = crate::captions::shown(&self.store, id, export.beside)?;
         let picked = |(one, source): (SegmentId, Option<SegmentId>)| {
             only.is_empty()
                 || only.contains(&one)

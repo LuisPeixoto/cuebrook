@@ -996,3 +996,26 @@ body {
   color: var(--text);
   text-decoration: none;
 }
+
+/* Video */
+.tracks {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tracks legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+.ready-film {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  background: var(--stage);
+}

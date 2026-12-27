@@ -26,6 +26,7 @@ import { Export } from "./views/media/Export.tsx";
 import { Find } from "./views/media/Find.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
+import { Video } from "./views/media/Video.tsx";
 import { TranscriptEditor, TranslationEditor } from "./views/media/Editor.tsx";
 import { Languages } from "./views/media/Languages.tsx";
 import { NewTranslation } from "./views/media/NewTranslation.tsx";
@@ -170,6 +171,7 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "media" && route.step === "check" && (
         <CaptionCheck key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "video" && <Video key={route.media} media={route.media} />}
       {route.page === "library" && <LibraryPage query={route.query} />}
       {route.page === "backup" && <Backup query={route.query} />}
       {route.page === "notices" && <Notices settings={settings} onChange={onChange} />}
@@ -406,6 +408,7 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
         tab("translation"),
         tab("languages"),
         tab("captions"),
+        ...(media.probe.video ? [tab("video")] : []),
         tab("export"),
       ]}
     >

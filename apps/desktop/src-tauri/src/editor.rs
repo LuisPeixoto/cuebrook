@@ -151,7 +151,7 @@ pub fn other_languages(shelf: Desk, layer: LayerId) -> Result<Vec<(SegmentId, St
     shelf.get()?.other_languages(layer)
 }
 
-fn folder<R: Runtime>(app: &AppHandle<R>, title: &str) -> Option<PathBuf> {
+pub(crate) fn folder<R: Runtime>(app: &AppHandle<R>, title: &str) -> Option<PathBuf> {
     match crate::self_check::chosen_files() {
         Some(files) => files.first().and_then(|file| file.parent()).map(|dir| dir.join("chosen")),
         None => app.dialog().file().set_title(title).blocking_pick_folder().and_then(|path| path.into_path().ok()),
@@ -173,7 +173,11 @@ pub fn export_batch<R: Runtime>(
     show: bool,
 ) -> Result<Option<usize>> {
     let Some(folder) = folder(&app, title) else { return Ok(None) };
-    let count = shelf.get()?.export_batch(&batch, &folder)?;
+    std::fs::create_dir_all(&folder)?;
+    let library = shelf.get()?;
+    let count = library.export_batch(&batch, &folder)?;
+    // What takes longer, such as sound and video, goes to the same place.
+    library.set_video_folder(folder.clone());
     if show {
         crate::commands::show(&folder)?;
     }

@@ -7,4 +7,4 @@ mod folder;
 pub use catalogue::{Model, ModelKind, catalogue};
 pub use cuebrook_network::Network;
 pub use error::{ModelError, Result};
-pub use folder::{Folder, Installed, State, family_of};
+pub use folder::{Folder, Installed, State, family_of, free_space};

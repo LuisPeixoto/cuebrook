@@ -252,13 +252,13 @@ fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
 
 /// Reads how far FFmpeg is, from the lines it writes about itself.
 #[derive(Default)]
-struct Progress {
+pub(crate) struct Progress {
     rest: Vec<u8>,
     last: u64,
 }
 
 impl Progress {
-    fn take(&mut self, piece: &[u8], progress: &mut impl FnMut(Millis)) {
+    pub(crate) fn take(&mut self, piece: &[u8], progress: &mut impl FnMut(Millis)) {
         self.rest.extend_from_slice(piece);
         while let Some(at) = self.rest.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = self.rest.drain(..=at).collect();

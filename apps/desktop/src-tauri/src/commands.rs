@@ -7,8 +7,10 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use cuebrook_core::{Folder, FolderId, Media, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
-use cuebrook_library::{Event, Health, ImportView, Journal, Library, Line, Note, Pick, Problem, ProjectView, Result};
+use cuebrook_core::{Folder, FolderId, MediaId, Millis, Name, ProjectId, Tag, TagColor, TagId, TrackId};
+use cuebrook_library::{
+    Event, Health, ImportView, Journal, Library, Line, MediaView, Note, Pick, Problem, ProjectView, Result,
+};
 use cuebrook_media::Tools;
 use cuebrook_storage::{NewProject, ProjectEdit, ProjectSummary, Store};
 use serde::Serialize;
@@ -272,8 +274,8 @@ pub fn accept_import(shelf: Desk, project: ProjectId, picks: Vec<Pick>) -> Resul
 
 /// A file alone, for the pages that are about it and not about its project.
 #[tauri::command(async)]
-pub fn read_media(shelf: Desk, id: MediaId) -> Result<Media> {
-    Ok(shelf.get()?.store().one_media(id)?.media)
+pub fn read_media(shelf: Desk, id: MediaId) -> Result<MediaView> {
+    shelf.get()?.media_view(id)
 }
 
 #[tauri::command(async)]

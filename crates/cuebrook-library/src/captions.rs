@@ -192,7 +192,7 @@ fn follow(
 }
 
 /// The layer of subtitles of a text, when there is one.
-fn captions_of(store: &Store, text: &Layer) -> Result<Option<Layer>> {
+pub(crate) fn captions_of(store: &Store, text: &Layer) -> Result<Option<Layer>> {
     let layers = store.layers(text.media)?;
     Ok(layers.into_iter().find(|one| one.kind == LayerKind::Subtitles && one.source == Some(text.id)))
 }
@@ -238,6 +238,48 @@ pub(crate) fn make(held: &Mutex<Store>, text: LayerId, style: Option<&Style>) ->
     keep(&mut store, layer, &options)?;
     drop(store);
     Ok(layer)
+}
+
+/// The subtitles ready to be drawn, with the ones of another language under them when it is asked.
+pub(crate) fn shown(held: &Mutex<Store>, id: LayerId, beside: Option<LayerId>) -> Result<(Vec<Shown>, Style, String)> {
+    let store = lock(held);
+    let layer = store.layer(id)?;
+    let options = options(&store, &layer)?;
+    let speakers: HashMap<SpeakerId, _> = store.speakers(layer.media)?.into_iter().map(|one| (one.id, one)).collect();
+    let cues = store.segments(id)?;
+    let other = match beside {
+        Some(beside) => {
+            let text = store.layer(beside)?;
+            // Its own subtitles when it has them, because their lines are already good.
+            let from = captions_of(&store, &text)?.map_or(beside, |one| one.id);
+            (store.segments(from)?, text.language)
+        }
+        None => (Vec::new(), String::new()),
+    };
+    drop(store);
+    let shown = cues
+        .iter()
+        .map(|one| {
+            let speaker = one.speaker.and_then(|id| speakers.get(&id));
+            // What was said during most of this one goes under it. Each language is cut in its own places.
+            let under: Vec<_> = other
+                .0
+                .iter()
+                .filter(|two| (one.from..one.to).contains(&two.from.midpoint(two.to)))
+                .map(|two| two.text.replace('\n', " "))
+                .collect();
+            Shown {
+                from: one.from,
+                to: one.to,
+                text: one.text.clone(),
+                words: one.words.iter().map(|word| (word.text.trim().to_owned(), word.from, word.to)).collect(),
+                speaker: speaker.map(|one| one.name.clone()).unwrap_or_default(),
+                tone: speaker.map(|one| one.tone),
+                beside: (!under.is_empty()).then(|| wrap(&under.join(" "), &Rules::of(&other.1), &other.1)),
+            }
+        })
+        .collect();
+    Ok((shown, options.style, layer.language))
 }
 
 impl Library {
@@ -509,49 +551,6 @@ impl Library {
         of.map_or_else(|| Ok(Style::default()), |of| Ok(options(&store, &of)?.style))
     }
 
-    /// The subtitles ready to be drawn, with the ones of another language under them when it is asked.
-    pub(crate) fn shown(&self, id: LayerId, beside: Option<LayerId>) -> Result<(Vec<Shown>, Style, String)> {
-        let store = self.store();
-        let layer = store.layer(id)?;
-        let options = options(&store, &layer)?;
-        let speakers: HashMap<SpeakerId, _> =
-            store.speakers(layer.media)?.into_iter().map(|one| (one.id, one)).collect();
-        let cues = store.segments(id)?;
-        let other = match beside {
-            Some(beside) => {
-                let text = store.layer(beside)?;
-                // Its own subtitles when it has them, because their lines are already good.
-                let from = captions_of(&store, &text)?.map_or(beside, |one| one.id);
-                (store.segments(from)?, text.language)
-            }
-            None => (Vec::new(), String::new()),
-        };
-        drop(store);
-        let shown = cues
-            .iter()
-            .map(|one| {
-                let speaker = one.speaker.and_then(|id| speakers.get(&id));
-                // What was said during most of this one goes under it. Each language is cut in its own places.
-                let under: Vec<_> = other
-                    .0
-                    .iter()
-                    .filter(|two| (one.from..one.to).contains(&two.from.midpoint(two.to)))
-                    .map(|two| two.text.replace('\n', " "))
-                    .collect();
-                Shown {
-                    from: one.from,
-                    to: one.to,
-                    text: one.text.clone(),
-                    words: one.words.iter().map(|word| (word.text.trim().to_owned(), word.from, word.to)).collect(),
-                    speaker: speaker.map(|one| one.name.clone()).unwrap_or_default(),
-                    tone: speaker.map(|one| one.tone),
-                    beside: (!under.is_empty()).then(|| wrap(&under.join(" "), &Rules::of(&other.1), &other.1)),
-                }
-            })
-            .collect();
-        Ok((shown, options.style, layer.language))
-    }
-
     /// What is on screen at a moment, drawn as the final video has it. The style can be one that was not saved yet.
     pub fn draw_caption(
         &self,
@@ -566,7 +565,7 @@ impl Library {
         let key = (id, beside, version, self.moves.load(std::sync::atomic::Ordering::Relaxed));
         let mut stage = lock(&self.stage);
         if stage.as_ref().is_none_or(|stage| stage.key != key) {
-            let (cues, saved, language) = self.shown(id, beside)?;
+            let (cues, saved, language) = shown(&self.store, id, beside)?;
             let drawer = match stage.take() {
                 Some(old) if old.language == language => old.drawer,
                 _ => Drawer::new(&language, true),

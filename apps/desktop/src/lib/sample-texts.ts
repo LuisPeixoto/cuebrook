@@ -320,6 +320,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     overlaps: true,
   };
   let accepted: string[] = [];
+  let videoFolder: string | null = null;
   const captionsOf = (text: Layer) => `captions ${text.id}`;
   const cueWarnings = (cues: Segment[]): Warning[] =>
     cues
@@ -863,6 +864,35 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       return cue && cue.to > at ? paint(cue.text, look ?? style, width, height) : null;
     },
     drawSample: async (text, _language, look, _at, width, height) => paint(text, look, width, height),
+    readVideo: async (key) => {
+      const picture = media(key)?.probe.video;
+      return {
+        codec: "h264",
+        width: picture?.width ?? 1920,
+        height: picture?.height ?? 1080,
+        rate: [25, 1],
+        bitRate: 24_000_000,
+        hdr: false,
+        copiesMp4: true,
+        encoders: [
+          { codec: "h264", name: "VideoToolbox", hardware: true },
+          { codec: "hevc", name: "VideoToolbox", hardware: true },
+          { codec: "av1", name: "SVT-AV1", hardware: false },
+        ],
+        folder: videoFolder,
+        free: 212_000_000_000,
+        extras: [],
+      };
+    },
+    async chooseVideoFolder() {
+      videoFolder = "/Volumes/Edicao/Rio/Entregas";
+      return true;
+    },
+    openVideoFolder: async () => {},
+    chooseSound: async () => true,
+    renderVideo: async (ask) => (ask.how === "burned" ? ask.languages : [ask]).map(() => id()),
+    renderSample: async () => ({ pace: 180, bitRate: 18_000_000 }),
+    sampleAddress: () => null,
     filmAddress: () => null,
     frameAddress: () => null,
   } satisfies Partial<Library>;

@@ -9,6 +9,11 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 
 ### Added
 
+- Finished videos: subtitles drawn in the picture, bilingual, or in tracks that are turned on and off, one file for each language in a single task.
+- The encoder of the video card is used when there is one: VideoToolbox, Media Foundation, NVENC or VAAPI. AV1 is written on every computer.
+- When only tracks change, the picture is copied with no loss. Audio tracks can be kept, replaced and added.
+- A finished piece of six seconds to watch first, that also says the size and the time of the whole.
+- MP3 and WAV of the original audio, and AV1 videos are read.
 - Subtitles made from any text, cut by meaning, by pauses and by reading speed, that follow the text when it changes.
 - A subtitle editor with the video, a check of quality with a fix for each problem, and styles with outline, shadow, background, word highlight and entrances.
 - The preview of a subtitle is drawn by the same code as the final video, in Arabic, Chinese, Hindi or any other writing.

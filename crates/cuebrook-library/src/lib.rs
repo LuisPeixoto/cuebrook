@@ -22,6 +22,7 @@ mod subtitles;
 mod text;
 mod transcript;
 mod translation;
+mod video;
 mod worker;
 
 use std::fs::{self, File};
@@ -55,6 +56,7 @@ pub use subtitles::{Kept, OpenedView};
 pub use text::Change;
 pub use transcript::{Doubt, Heard, TaskView, Transcript};
 pub use translation::{Ask as TranslateAsk, LayerView, Line as TranslatedLine, TextView, Translation};
+pub use video::{ExtraView, How, Quality, RenderAsk, Said, Sample, SoundAsk, VideoView};
 
 /// What the interface is told while it does something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,6 +106,7 @@ pub struct Library {
     /// The letters of the computer, found the first time a document needs them.
     pages: std::sync::LazyLock<Mutex<cuebrook_documents::Pages>>,
     reel: film::Reel,
+    studio: Arc<Mutex<video::Studio>>,
     /// What the preview of the subtitles draws, and the one of the styles.
     stage: Mutex<Option<captions::Stage>>,
     samples: Mutex<Option<(String, cuebrook_draw::Drawer)>>,
@@ -157,6 +160,7 @@ impl Library {
             tray: subtitles::Tray::default(),
             pages: std::sync::LazyLock::new(Mutex::default),
             reel: film::Reel::default(),
+            studio: Arc::default(),
             stage: Mutex::default(),
             samples: Mutex::default(),
             moves,

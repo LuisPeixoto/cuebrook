@@ -296,6 +296,116 @@ fn words_are_aligned_with_the_sound_and_the_text_stays() {
     assert_eq!(library.undo_text(layer, false).unwrap().as_deref(), Some("align"));
 }
 
+fn wait_for(library: &Library, id: TaskId) -> Task {
+    wait("the file", 120, || {
+        let task = library.store().tasks().unwrap().into_iter().find(|task| task.id == id).unwrap();
+        matches!(task.state, TaskState::Done | TaskState::Failed).then_some(task)
+    })
+}
+
+/// The promise of the product: a video goes in, and finished videos come out.
+#[test]
+fn a_video_leaves_with_subtitles_drawn_in_tracks_and_without_its_sound() {
+    let (home, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, &here("crates/cuebrook-media/tests/fixtures/clip.mp4"));
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let text = until(&library, task, TaskState::Done).layer.unwrap();
+    let view = library.video_view(one).unwrap();
+    assert!(view.copies_mp4 && view.encoders.iter().any(|one| one.codec == cuebrook_media::Codec::Av1), "{view:?}");
+    let stream = library.store().one_media(one).unwrap().media.probe.audio[0].stream;
+    let ask = |how: &str, more: serde_json::Value| {
+        let mut ask = serde_json::json!({
+            "media": one, "container": "mp4", "how": how, "hardware": false, "name": format!("{{media}}_{how}_{{language}}"),
+            "languages": [{ "text": text, "title": "English" }],
+            "sound": [{ "stream": stream, "language": "en", "title": "Original" }],
+        });
+        ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        serde_json::from_value::<cuebrook_library::RenderAsk>(ask).unwrap()
+    };
+    assert_eq!(library.render(&ask("soft", serde_json::json!({}))).unwrap_err(), Problem::NoFolder);
+    library.set_video_folder(out.path().to_owned());
+    let none = serde_json::json!({});
+    let small = serde_json::json!({ "codec": "av1", "height": 360, "quality": "low" });
+    for ask in [ask("soft", none.clone()), ask("burned", small), ask("soft", serde_json::json!({ "container": "mkv" }))]
+    {
+        let id = library.render(&ask).unwrap()[0];
+        let task = wait_for(&library, id);
+        assert_eq!((task.state, task.problem), (TaskState::Done, None), "{ask:?}");
+    }
+    let sound = serde_json::json!({ "container": "mp3", "how": "none", "languages": [] });
+    let id = library.render(&ask("none", sound)).unwrap()[0];
+    assert_eq!(wait_for(&library, id).state, TaskState::Done);
+    let mut made: Vec<_> =
+        fs::read_dir(out.path()).unwrap().map(|one| one.unwrap().file_name().into_string().unwrap()).collect();
+    made.sort();
+    assert_eq!(made, ["clip_burned_en.mp4", "clip_none.mp3", "clip_soft.mkv", "clip_soft.mp4"]);
+    // Again: what is there is never written over.
+    let id = library.render(&ask("soft", none)).unwrap()[0];
+    assert_eq!(wait_for(&library, id).state, TaskState::Done);
+    assert!(out.path().join("clip_soft 2.mp4").is_file());
+    let sample =
+        library.render_sample(&ask("burned", serde_json::json!({ "codec": "av1", "height": 360 })), 0).unwrap();
+    assert!(sample.bit_rate > 10_000 && library.sample_file().is_file(), "{sample:?}");
+    // A shared project does not say where the files of a person go.
+    let project = library.store().one_media(one).unwrap().media.project;
+    let pack = serde_json::to_string(&library.store().pack(project).unwrap()).unwrap();
+    assert!(!pack.contains(out.path().to_str().unwrap()));
+}
+
+/// A piece from the middle, in every codec that this computer writes, of a format that no window plays.
+#[test]
+fn a_piece_can_be_watched_before_whatever_the_format() {
+    let home = tempfile::tempdir().unwrap();
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, &here("apps/desktop/scripts/fixtures/address.avi"));
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let text = until(&library, task, TaskState::Done).layer.unwrap();
+    let stream = library.store().one_media(one).unwrap().media.probe.audio[0].stream;
+    for codec in library.video_view(one).unwrap().encoders.iter().map(|one| one.codec) {
+        let ask: cuebrook_library::RenderAsk = serde_json::from_value(serde_json::json!({
+            "media": one, "container": "mp4", "how": "burned", "hardware": true, "codec": codec, "name": "x",
+            "languages": [{ "text": text, "title": "English" }],
+            "sound": [{ "stream": stream, "language": "en", "title": "Áudio original" }],
+        }))
+        .unwrap();
+        library.render_sample(&ask, 990).unwrap_or_else(|problem| panic!("{codec:?}: {problem}"));
+    }
+}
+
+/// Two hours, in one go, with a subtitle for each second. The file comes from outside: it is too large to be kept.
+#[test]
+#[ignore = "needs a long video in CUEBROOK_TEST_VIDEO"]
+fn a_long_video_ends_with_its_subtitles_in_their_place() {
+    let (home, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (_, library) = counting(&home, 1);
+    let one = media(&library, Path::new(&std::env::var("CUEBROOK_TEST_VIDEO").unwrap()));
+    wait("the preparation", 600, || {
+        (library.store().one_media(one).unwrap().media.preparation == Preparation::Done).then_some(())
+    });
+    let task = library.transcribe(&[one], &options(), 0).unwrap()[0];
+    let text = wait("the text", 600, || {
+        let task = library.store().tasks().unwrap().into_iter().find(|one| one.id == task).unwrap();
+        (task.state == TaskState::Done).then_some(task.layer.unwrap())
+    });
+    library.set_video_folder(out.path().to_owned());
+    let ask = serde_json::from_value(serde_json::json!({
+        "media": one, "container": "mp4", "how": "burned", "hardware": true, "codec": "hevc", "quality": "low", "name": "long",
+        "languages": [{ "text": text, "title": "English" }], "sound": [],
+    }));
+    let start = Instant::now();
+    let id = library.render(&ask.unwrap()).unwrap()[0];
+    let task = wait("the video", 3_000, || {
+        let task = library.store().tasks().unwrap().into_iter().find(|task| task.id == id).unwrap();
+        matches!(task.state, TaskState::Done | TaskState::Failed).then_some(task)
+    });
+    assert_eq!((task.state, task.problem), (TaskState::Done, None));
+    let made = out.path().join("long.mp4");
+    println!("{} s of work, {} MB", start.elapsed().as_secs(), fs::metadata(&made).unwrap().len() >> 20);
+    let copy = std::env::var("CUEBROOK_TEST_VIDEO").unwrap() + ".out.mp4";
+    fs::rename(&made, copy).unwrap();
+}
+
 #[test]
 fn a_stretch_is_heard_again_and_only_it_changes() {
     let (home, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

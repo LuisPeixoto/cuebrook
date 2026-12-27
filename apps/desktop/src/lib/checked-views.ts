@@ -55,6 +55,7 @@ export const pages = [
   `/media/${sampleMedia}/captions`,
   `/media/${sampleMedia}/style`,
   `/media/${sampleMedia}/check`,
+  `/media/${sampleMedia}/video`,
   "/library?q=river",
   "/library",
   "/backup",

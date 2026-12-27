@@ -187,10 +187,19 @@ function Editor(props: {
     void change({ what: "mark", ids: [cue.id], reviewed: true, locked: true });
     move(1);
   };
+  /** One picture back or forward, with the sound stopped. */
+  const step = (by: number) => {
+    const rate = file.probe.video?.frameRate;
+    const length = rate ? (1000 * rate[1]) / rate[0] : 40;
+    if (sound.now().playing) sound.pause();
+    sound.seek((Math.round(sound.now().at / length) + by) * length + 1);
+  };
   useShortcuts(useKeys(), {
     playPause: () => sound.toggle(),
     back: () => sound.seek(sound.now().at - 2_000),
     repeat: () => cue && sound.play(cue.from, cue.to),
+    frameBack: () => step(-1),
+    frameForward: () => step(1),
     next: () => move(1),
     previous: () => move(-1),
     approve,
@@ -333,7 +342,19 @@ function Editor(props: {
             overlay={{ layer: layer.id, version: `${view.undo} ${view.redo} ${JSON.stringify(view.style)}` }}
           />
           <div className="line">
-            <Moment sound={sound} file={file} />
+            <span className="cb-row">
+              <IconButton
+                icon="chevron-left"
+                label={`${text.shortcuts.actions.frameBack}, ${keyNames("frameBack")}`}
+                onClick={() => step(-1)}
+              />
+              <IconButton
+                icon="chevron-right"
+                label={`${text.shortcuts.actions.frameForward}, ${keyNames("frameForward")}`}
+                onClick={() => step(1)}
+              />
+              <Moment sound={sound} file={file} />
+            </span>
             <Segmented
               label={t.size}
               value={size}

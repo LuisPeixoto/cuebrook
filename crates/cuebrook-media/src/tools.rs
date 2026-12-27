@@ -20,6 +20,8 @@ pub enum MediaError {
     /// More output than any real file gives.
     TooMuchOutput,
     DiskFull,
+    /// The encoder did not accept the work. Another one still can.
+    Encoder,
     /// FFmpeg gave up. The text is for the log; it can have the path of the file, so it is never written there as it is.
     Failed(String),
     Io(io::Error),
@@ -33,6 +35,7 @@ impl fmt::Display for MediaError {
             Self::TimedOut => f.write_str("it took too long"),
             Self::TooMuchOutput => f.write_str("it answered too much"),
             Self::DiskFull => f.write_str("the disk is full"),
+            Self::Encoder => f.write_str("the encoder refused"),
             Self::Failed(why) => write!(f, "the file could not be read: {why}"),
             Self::Io(error) => error.fmt(f),
         }
@@ -50,10 +53,29 @@ impl From<io::Error> for MediaError {
     }
 }
 
+impl From<ProcessError> for MediaError {
+    fn from(error: ProcessError) -> Self {
+        match error {
+            // FFmpeg only says this in words, and on every system with the same ones.
+            ProcessError::Failed(why) if why.contains("No space left on device") => Self::DiskFull,
+            ProcessError::Failed(why) if why.contains("pen encoder") || why.contains("opening encoder") => {
+                Self::Encoder
+            }
+            ProcessError::Failed(why) => Self::Failed(why),
+            ProcessError::Cancelled => Self::Cancelled,
+            ProcessError::TimedOut => Self::TimedOut,
+            ProcessError::TooMuchOutput => Self::TooMuchOutput,
+            ProcessError::Io(error) => error.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Tools {
     pub(crate) ffmpeg: PathBuf,
     pub(crate) ffprobe: PathBuf,
+    /// The one that reaches the cards of Intel and AMD on Linux, when it is there.
+    pub(crate) vaapi: Option<PathBuf>,
 }
 
 impl Tools {
@@ -69,7 +91,11 @@ impl Tools {
             let path = dir.join(format!("{name}{after}{}", std::env::consts::EXE_SUFFIX));
             if path.is_file() { Ok(path) } else { Err(MediaError::ToolsMissing) }
         };
-        Ok(Self { ffmpeg: find("cuebrook-ffmpeg")?, ffprobe: find("cuebrook-ffprobe")? })
+        Ok(Self {
+            ffmpeg: find("cuebrook-ffmpeg")?,
+            ffprobe: find("cuebrook-ffprobe")?,
+            vaapi: find("cuebrook-ffmpeg-vaapi").ok(),
+        })
     }
 
     /// Runs a program and hands over its output piece by piece, so a long file never sits whole in memory.
@@ -80,15 +106,7 @@ impl Tools {
         cancel: &AtomicBool,
         take: impl FnMut(&[u8]),
     ) -> Result<()> {
-        cuebrook_process::stream(program, arguments, limits, cancel, take).map_err(|error| match error {
-            // FFmpeg only says this in words, and on every system with the same ones.
-            ProcessError::Failed(why) if why.contains("No space left on device") => MediaError::DiskFull,
-            ProcessError::Failed(why) => MediaError::Failed(why),
-            ProcessError::Cancelled => MediaError::Cancelled,
-            ProcessError::TimedOut => MediaError::TimedOut,
-            ProcessError::TooMuchOutput => MediaError::TooMuchOutput,
-            ProcessError::Io(error) => error.into(),
-        })
+        cuebrook_process::stream(program, arguments, limits, cancel, take).map_err(Into::into)
     }
 
     pub(crate) fn read(program: &Path, arguments: &[OsString], limits: Limits, cancel: &AtomicBool) -> Result<Vec<u8>> {

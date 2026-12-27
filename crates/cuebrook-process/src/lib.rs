@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,10 +63,35 @@ pub fn stream(
     arguments: &[OsString],
     limits: Limits,
     cancel: &AtomicBool,
-    mut take: impl FnMut(&[u8]),
+    take: impl FnMut(&[u8]),
+) -> Result<()> {
+    run(program, arguments, limits, cancel, None::<fn(&mut dyn Write) -> io::Result<()>>, take)
+}
+
+/// The same, for a program that is also given something to read. `feed` writes until it has no more, and a program that leaves before that is
+/// not a failure of who writes.
+pub fn pump(
+    program: &Path,
+    arguments: &[OsString],
+    limits: Limits,
+    cancel: &AtomicBool,
+    feed: impl FnOnce(&mut dyn Write) -> io::Result<()> + Send,
+    take: impl FnMut(&[u8]),
+) -> Result<()> {
+    run(program, arguments, limits, cancel, Some(feed), take)
+}
+
+fn run(
+    program: &Path,
+    arguments: &[OsString],
+    limits: Limits,
+    cancel: &AtomicBool,
+    feed: Option<impl FnOnce(&mut dyn Write) -> io::Result<()> + Send>,
+    take: impl FnMut(&[u8]),
 ) -> Result<()> {
     let mut command = Command::new(program);
-    command.args(arguments).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let input = if feed.is_some() { Stdio::piped() } else { Stdio::null() };
+    command.args(arguments).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
         // Without this a black window would blink at every file.
@@ -74,7 +99,23 @@ pub fn stream(
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = Running(command.spawn()?);
+    let child = Running(command.spawn()?);
+    let Some(feed) = feed else { return listen(child, limits, cancel, take) };
+    thread::scope(|scope| {
+        let mut child = child;
+        let mut input = child.0.stdin.take().expect("it was asked for");
+        let writer = scope.spawn(move || feed(&mut input));
+        // The program is over when this returns, whatever happened, so who writes finds a closed pipe and leaves.
+        let answer = listen(child, limits, cancel, take);
+        let written = writer.join().unwrap_or_else(|_| Err(io::Error::other("the feeder stopped")));
+        match (answer, written) {
+            (Ok(()), Err(error)) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
+            (answer, _) => answer,
+        }
+    })
+}
+
+fn listen(mut child: Running, limits: Limits, cancel: &AtomicBool, mut take: impl FnMut(&[u8])) -> Result<()> {
     let mut output = child.0.stdout.take().expect("it was asked for");
     let messages = child.0.stderr.take().expect("it was asked for");
     let kept = Arc::new(Mutex::new(Vec::new()));
@@ -210,6 +251,24 @@ mod tests {
         let (answer, _, took) = shell("echo why >&2; sleep 15 & exit 3");
         assert!(matches!(&answer, Err(ProcessError::Failed(why)) if why == "why"), "{answer:?}");
         assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    #[test]
+    fn a_program_reads_what_it_is_given_and_can_leave_before_the_end() {
+        let limits = Limits { time: Duration::from_secs(20), output: 1 << 20 };
+        let feed = |to: &mut dyn Write| (0..2_000).try_for_each(|_| to.write_all(&[b'a'; 1_000]));
+        for (script, wanted) in [("wc -c | tr -d ' '", "2000000\n"), ("head -c 5", "aaaaa")] {
+            let mut out = Vec::new();
+            let arguments = ["-c", script].map(OsString::from);
+            let never = AtomicBool::new(false);
+            pump(Path::new("/bin/sh"), &arguments, limits, &never, feed, |piece| out.extend(piece)).unwrap();
+            assert_eq!(String::from_utf8(out).unwrap(), wanted);
+        }
+        // Stopping it stops who writes too.
+        let arguments = ["-c", "sleep 30"].map(OsString::from);
+        let (start, now) = (Instant::now(), AtomicBool::new(true));
+        let answer = pump(Path::new("/bin/sh"), &arguments, limits, &now, feed, |_| {});
+        assert!(matches!(answer, Err(ProcessError::Cancelled)) && start.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
