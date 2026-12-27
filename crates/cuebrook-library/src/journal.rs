@@ -84,6 +84,10 @@ pub enum Note {
         took: u64,
     },
     BackedUp,
+    Rendered {
+        seconds: u64,
+        took: u64,
+    },
     /// A card transcribed the sample: whether it was right, and the milliseconds of each one.
     CardTried {
         right: bool,
@@ -136,6 +140,7 @@ impl Note {
             Self::ModelArrived { .. } | Self::ModelNotArrived { .. } => Module::Models,
             Self::CardTried { .. } | Self::CardFell => Module::Models,
             Self::Translated { .. }
+            | Self::Rendered { .. }
             | Self::Transcribed { .. }
             | Self::NotTranscribed { .. }
             | Self::TasksRecovered { .. } => Module::Tasks,

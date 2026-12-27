@@ -12,6 +12,8 @@ pub enum TaskKind {
     Translate,
     /// Some passages of a transcript again, with another model.
     Rehear,
+    /// A file of video or of sound.
+    Render,
 }
 
 /// A task to put in the queue. The layer it writes in is born with it.

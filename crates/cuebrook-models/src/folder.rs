@@ -276,6 +276,11 @@ fn wait(time: Duration, cancel: &AtomicBool) -> Result<()> {
     Ok(())
 }
 
+/// What is free in the disk of a folder. None when the system does not say.
+pub fn free_space(folder: &std::path::Path) -> Option<u64> {
+    fs4::available_space(folder).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader};

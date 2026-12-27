@@ -105,7 +105,8 @@ type Running = Arc<Mutex<HashMap<TaskId, (MediaId, Arc<AtomicBool>)>>>;
 pub(crate) struct Runner {
     pub(crate) dir: PathBuf,
     pub(crate) store: Arc<Mutex<Store>>,
-    tools: Tools,
+    pub(crate) tools: Tools,
+    pub(crate) studio: Arc<Mutex<crate::video::Studio>>,
     pub(crate) engines: Arc<dyn Engines>,
     pub(crate) journal: Arc<Journal>,
     pub(crate) tell: Tell,
@@ -133,6 +134,7 @@ impl Queue {
                     dir: library.dir.clone(),
                     store: Arc::clone(&library.store),
                     tools: tools.clone(),
+                    studio: Arc::clone(&library.studio),
                     engines: Arc::clone(&engines),
                     journal: Arc::clone(&library.journal),
                     tell: Arc::clone(&library.tell),
@@ -257,6 +259,7 @@ impl Runner {
             TaskKind::Transcribe => self.transcribe(task, cancel),
             TaskKind::Translate => self.translate(task, cancel),
             TaskKind::Rehear => self.rehear(task, cancel),
+            TaskKind::Render => self.render(task, cancel),
         }
     }
 

@@ -198,6 +198,18 @@ fn now(cue: &Shown, style: &Style, at: u64) -> Option<Now> {
     Some(Now { came: came.min(1.0), ..now })
 }
 
+/// What is seen of a subtitle at a moment, as a number: while it is the same, so is the drawing. Zero is nothing.
+pub fn state(cue: &Shown, style: &Style, at: u64) -> u64 {
+    let style = style.safe();
+    let Some(now) = now(cue, &style, at) else { return 0 };
+    let marked = now.marked.map_or(0, |range| range.start as u64 + 1);
+    let spoken =
+        if style.mode == Mode::Word { cue.words.iter().rposition(|(_, from, _)| *from <= at).unwrap_or(0) } else { 0 };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a part of one")]
+    let came = (now.came * 1_000.0) as u64;
+    1 + came + marked * 2_000 + spoken as u64 * 2_000_000_000
+}
+
 fn solid(color: Color, opacity: f32) -> Paint<'static> {
     let mut paint = Paint { anti_alias: true, ..Paint::default() };
     let [red, green, blue] = color.0;

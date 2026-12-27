@@ -252,6 +252,26 @@ impl Tools {
         })
     }
 
+    /// The place of the first sound in a file.
+    pub fn first_sound(&self, source: &Path, cancel: &AtomicBool) -> Result<u32> {
+        let list = arguments([
+            &"-v",
+            &"error",
+            &"-select_streams",
+            &"a:0",
+            &"-show_entries",
+            &"stream=index",
+            &"-of",
+            &"csv=p=0",
+            &input(source),
+        ]);
+        let limits = Limits { time: Duration::from_secs(60), output: 1 << 16 };
+        let bytes = Self::read(&self.ffprobe, &list, limits, cancel)?;
+        let text = String::from_utf8_lossy(&bytes);
+        let first = text.lines().next().and_then(|line| line.trim().trim_end_matches(',').parse().ok());
+        first.ok_or_else(|| MediaError::Failed("no sound".into()))
+    }
+
     /// The encoders that work here. Each one writes a few pictures, because having the name of one says nothing about the computer.
     pub fn encoders(&self, cancel: &AtomicBool) -> Vec<Encoder> {
         let mut found: Vec<Encoder> = Vec::new();
