@@ -250,8 +250,11 @@ pub fn start_queue<R: Runtime>(
     models: Arc<Models>,
     journal: &Arc<Journal>,
 ) {
-    let motors =
-        Arc::new(Motors { local: engines(app, Arc::clone(&models), journal), providers: providers_of(app, &models) });
+    let motors = Arc::new(Motors {
+        local: engines(app, Arc::clone(&models), journal),
+        providers: providers_of(app, &models),
+        extensions: crate::plugins::extensions_of(app, &models),
+    });
     match library.start_queue(motors, MOST_TASKS) {
         Ok(()) | Err(Problem::ToolsMissing) => {}
         Err(problem) => eprintln!("The queue did not start: {problem}"),
@@ -285,15 +288,18 @@ fn acceleration_of<R: Runtime>(
     acceleration
 }
 
+/// In a check, another name: it never touches the keys of the person who runs it.
+pub fn vault() -> Vault {
+    if crate::self_check::task().is_some() { Vault::named("Cuebrook check") } else { Vault::default() }
+}
+
 /// As the models, the same for the whole life of the app. Both go out by the same door.
 fn providers_of<R: Runtime>(app: &AppHandle<R>, models: &Arc<Models>) -> Arc<Providers> {
     if let Some(providers) = app.try_state::<Arc<Providers>>() {
         return Arc::clone(&providers);
     }
     let dir = settings::data_dir().unwrap_or_else(std::env::temp_dir);
-    // In a check, another name: it never touches the keys of the person who runs it.
-    let vault = if crate::self_check::task().is_some() { Vault::named("Cuebrook check") } else { Vault::default() };
-    let providers = Arc::new(Providers::new(&dir, models.network(), vault));
+    let providers = Arc::new(Providers::new(&dir, models.network(), vault()));
     app.manage(Arc::clone(&providers));
     providers
 }
