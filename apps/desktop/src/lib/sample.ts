@@ -542,7 +542,7 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     readPicture: async () => null,
     readCover: async () => null,
     readHealth: async () => ({
-      version: "0.2.0",
+      version: "1.0.0",
       system: "macos",
       processor: "x86_64",
       libraryVersion: 1,
@@ -563,10 +563,10 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
       { at: start - 6 * MINUTE, level: "warning", module: "media", note: "not-prepared", code: "file-missing" },
       { at: start - 7 * MINUTE, level: "info", module: "import", note: "imported", files: 4 },
       { at: start - 9 * MINUTE, level: "warning", module: "app", note: "closed-by-force" },
-      { at: start - 9 * MINUTE, level: "info", module: "app", note: "opened", version: "0.2.0" },
+      { at: start - 9 * MINUTE, level: "info", module: "app", note: "opened", version: "1.0.0" },
     ],
     checkLibrary: async () => 0,
-    readReport: async () => "Cuebrook 0.2.0\nmacos x86_64\n",
+    readReport: async () => "Cuebrook 1.0.0\nmacos x86_64\n",
     saveReport: async () => true,
     openFolder: async () => {},
     measureModel: async (key) => {

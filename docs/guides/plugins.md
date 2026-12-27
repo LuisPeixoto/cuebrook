@@ -2,6 +2,8 @@
 
 A plugin adds a format, an engine, a language or a model. It runs in a box: it does not see your files, your projects, your keys or the internet, and only gets what you give to it.
 
+![The page of plugins, with what one of them asks for](../images/plugins-dark.webp)
+
 ## Use one
 
 1. *Plugins, Install from a file*, and choose a `.cueplugin`. Or *Discover*, and *Get the list*: it is kept in this repository, and your computer only asks for it when you press the button.

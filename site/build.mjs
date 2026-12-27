@@ -147,7 +147,7 @@ ${Object.entries(texts)
   .join("\n")}
 <meta property="og:title" content="${t.title}">
 <meta property="og:description" content="${t.description}">
-<meta property="og:image" content="${ADDRESS}/transcript-light.webp">
+<meta property="og:image" content="${ADDRESS}/editor-light.webp">
 <link rel="icon" href="${up}icon.png">
 <link rel="stylesheet" href="${up}kit/src/tokens.css">
 <link rel="stylesheet" href="${up}kit/src/styles.css">
@@ -183,7 +183,7 @@ ${panel(t.kind, `<h3>${t.essential[0]}</h3><p>${t.essential[1]}</p><h3>${t.full[
 ${panel(t.included, `<p>${t.includedBody}</p><dl>${t.facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join("")}</dl>`)}
 </div>
 <h2 class="what">${t.what}</h2>
-<img class="shot" src="${up}transcript-light.webp" width="1440" height="900" alt="" loading="lazy">
+<img class="shot" src="${up}editor-light.webp" width="1440" height="900" alt="" loading="lazy">
 <div class="thirds">
 ${t.points.map(([title, body]) => panel(title, `<p>${body}</p>`)).join("\n")}
 </div>
@@ -201,7 +201,7 @@ for (const name of ["src/tokens.css", "src/styles.css", "fonts"])
   cpSync(join(root, "design-system", name), join(out, "kit", name), { recursive: true });
 cpSync(join(here, "site.css"), join(out, "site.css"));
 cpSync(join(root, "design/brand/app-icon.png"), join(out, "icon.png"));
-cpSync(join(root, "docs/images/transcript-light.webp"), join(out, "transcript-light.webp"));
+cpSync(join(root, "docs/images/editor-light.webp"), join(out, "editor-light.webp"));
 writeFileSync(
   join(out, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.values(
