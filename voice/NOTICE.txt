@@ -1,0 +1,20 @@
+cuebrook-voice is made with the work of these people. The full texts of the licences are at the end of this file.
+
+sherpa-onnx 2.0.4, by the k2-fsa project                          Apache-2.0  https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime 1.28.2, by Microsoft                                 MIT         https://github.com/microsoft/onnxruntime
+kaldi-native-fbank, kaldi-decoder, kaldifst, OpenFst              Apache-2.0  https://github.com/csukuangfj
+KISS FFT, by Mark Borgerding                                      BSD-3-Clause  https://github.com/mborgerding/kissfft
+sentencepiece, by Google                                          Apache-2.0  https://github.com/google/sentencepiece
+utf8proc, by the Julia project and Public Software Group          MIT         https://github.com/JuliaStrings/utf8proc
+
+Models that come with the app:
+
+pyannote segmentation 3.0, (c) 2022 CNRS                          MIT         https://huggingface.co/pyannote/segmentation-3.0
+DPDFNet 2, 48 kHz, by Ceva                                        Apache-2.0  https://huggingface.co/Ceva-IP/DPDFNet
+CED tiny, by Xiaomi (weights)                                     Apache-2.0  https://huggingface.co/mispeech/ced-tiny
+
+Models that are downloaded only when a person asks:
+
+TitaNet small, by NVIDIA                                          Apache-2.0  https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/titanet_small
+Spleeter, two stems, by Deezer                                    MIT         https://github.com/deezer/spleeter
+
