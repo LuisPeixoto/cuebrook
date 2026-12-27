@@ -239,6 +239,12 @@ export function sampleLibrary(empty: boolean, trouble: string | null = null, lon
     model("hy-mt3-7b", "Hy-MT3 7B", 5.15, 6, { kind: "translation", licence: "Apache-2.0" }),
     model("madlad400-3b", "MADLAD-400 3B", 1.86, 2, { kind: "translation", licence: "Apache-2.0" }),
     model("gemma-4-e4b", "Gemma 4 E4B", 4.59, 5, { kind: "language", licence: "Apache-2.0" }),
+    model("titanet-small", "TitaNet small", 0.04, 4, {
+      kind: "voices",
+      licence: "Apache-2.0",
+      ...(empty ? {} : { state: "installed" as const }),
+    }),
+    model("spleeter-2", "Spleeter, two stems", 0.039, 3, { kind: "sound" }),
   ];
   const provider = (id: string, name: string, model: string, price: number | null, more: Partial<Provider> = {}) => ({
     id,

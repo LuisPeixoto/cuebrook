@@ -181,6 +181,7 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     });
     return key;
   };
+  let remembered = 0;
   let speakers: Speaker[] = empty
     ? []
     : [
@@ -674,6 +675,30 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
       if (last) tell({ kind: "sound", ...last, playing: false });
     },
     readSpeakers: async (key) => (key === sampleMedia ? speakers : []),
+    async readVoices(key) {
+      const list = key === sampleMedia ? (texts.get(sampleText) ?? []).filter((one) => one.speaker) : [];
+      const turns = list.map((one) => ({ from: one.from, to: one.to, speaker: one.speaker! }));
+      const [first, second] = [turns[2], turns.find((one) => one.speaker !== turns[2]?.speaker)];
+      const together =
+        first && second
+          ? [
+              {
+                from: first.to - 600,
+                to: first.to,
+                first: first.speaker,
+                second: second.speaker,
+                interruption: true,
+              },
+            ]
+          : [];
+      const changes = turns.filter((one, at) => at > 0 && turns[at - 1].speaker !== one.speaker).length;
+      return { turns, together, changes, remembered, ready: true };
+    },
+    findSpeakers: async () => changed(id()),
+    async forgetVoices() {
+      remembered = 0;
+      return changed(undefined);
+    },
     async newSpeaker(_key, name) {
       const one: Speaker = { id: id(), name, role: "guest", tone: (speakers.length % 6) + 1 };
       speakers = [...speakers, one];

@@ -70,7 +70,12 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
       id: "languages",
       label: t.languages,
       width: 10,
-      render: (model) => (model.languages ? t.onlyEnglish : t.allLanguages),
+      render: (model) =>
+        model.kind === "voices" || model.kind === "sound"
+          ? t.anyLanguage
+          : model.languages
+            ? t.onlyEnglish
+            : t.allLanguages,
     },
     {
       id: "memory",
@@ -120,7 +125,8 @@ export function Models({ settings, onChange }: { settings: Settings; onChange: (
       return <Button onClick={() => run(() => library.stopDownload(model.id))}>{t.pause}</Button>;
     if (model.state === "installed") {
       const items: MenuItem[] = [
-        ...(model.id === chosen ? [] : [{ id: "use", label: t.use }]),
+        // The others are chosen where they are used.
+        ...(model.id === chosen || model.kind !== "speech" ? [] : [{ id: "use", label: t.use }]),
         { id: "verify", label: t.verify },
         { id: "remove", label: t.remove, danger: true },
       ];

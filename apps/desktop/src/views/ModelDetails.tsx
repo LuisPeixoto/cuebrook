@@ -90,10 +90,14 @@ export function ModelDetails(props: { id: string; settings: Settings; onChange: 
               <Button variant="danger" icon="trash" onClick={() => setRemoving(true)}>
                 {text.models.remove}
               </Button>
-              {!isDefault && <Button onClick={() => onChange({ model: id })}>{text.models.use}</Button>}
-              <Button variant="primary" href={hrefOf({ page: "transcribe" }, { model: id })}>
-                {t.transcribe}
-              </Button>
+              {!isDefault && model.kind === "speech" && (
+                <Button onClick={() => onChange({ model: id })}>{text.models.use}</Button>
+              )}
+              {model.kind === "speech" && (
+                <Button variant="primary" href={hrefOf({ page: "transcribe" }, { model: id })}>
+                  {t.transcribe}
+                </Button>
+              )}
             </>
           ) : (
             model.state !== "changed" &&

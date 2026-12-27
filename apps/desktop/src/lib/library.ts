@@ -136,7 +136,7 @@ export interface Model {
   arriving: number | null;
   problem: Problem | null;
   fits: boolean;
-  kind: "speech" | "translation" | "language";
+  kind: "speech" | "translation" | "language" | "voices" | "sound";
   family: string;
 }
 export interface ModelsView {
@@ -152,7 +152,7 @@ export interface ModelsView {
 export type TaskState = "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
 export interface Task {
   id: string;
-  kind: "transcribe" | "translate" | "rehear" | "render";
+  kind: "transcribe" | "translate" | "rehear" | "render" | "voices";
   layer: string | null;
   follows: string | null;
   spent: number;
@@ -340,12 +340,26 @@ export interface OpenedSubtitles {
   skipped: number;
   language: string | null;
 }
-export type Role = "interviewer" | "interviewee" | "host" | "narrator" | "guest";
+export type Role = "interviewer" | "interviewee" | "host" | "narrator" | "guest" | "participant";
 export interface Speaker {
   id: string;
   name: string;
   role: Role;
   /** From one, in the colours of the kit. */ tone: number;
+}
+/** How to look for the people of a recording. */
+export interface VoicesAsk {
+  /** Null counts them. */ people: number | null;
+  /** What to call someone without a name. A number comes after it. */ name: string;
+  roles: boolean;
+  /** Keeps the voices, to know them in the other files of the project. */ remember: boolean;
+}
+export interface VoicesView {
+  /** Who speaks when, as it was heard. */ turns: { from: number; to: number; speaker: string }[];
+  together: { from: number; to: number; first: string; second: string; interruption: boolean }[];
+  changes: number;
+  /** Voices of this project that are kept. */ remembered: number;
+  /** The model that tells voices apart is here. */ ready: boolean;
 }
 export interface Query {
   text: string;
@@ -563,6 +577,7 @@ export interface TranscribeOptions {
   prompt: string;
   beam: number;
   /** Makes the subtitles too, in this look. */ captions?: Style | null;
+  /** Finds who speaks too. */ voices?: VoicesAsk | null;
 }
 export interface ProjectEdit {
   name: string;
@@ -702,6 +717,9 @@ export interface Library {
   saveSpeaker(media: string, speaker: Speaker): Promise<void>;
   /** What one said becomes of the other, and the first one leaves. */
   mergeSpeakers(media: string, from: string, into: string): Promise<void>;
+  readVoices(media: string): Promise<VoicesView>;
+  findSpeakers(layer: string, ask: VoicesAsk): Promise<string>;
+  forgetVoices(project: string): Promise<void>;
   findText(where: Where, query: Query): Promise<Match[]>;
   findFiles(text: string): Promise<NamedFile[]>;
   /** Says how many passages changed. */
@@ -881,6 +899,9 @@ const core: Omit<Library, "listen"> = {
   newSpeaker: (media, name) => invoke("new_speaker", { media, name }),
   saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
   mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
+  readVoices: (media) => invoke("read_voices", { media }),
+  findSpeakers: (layer, ask) => invoke("find_speakers", { layer, ask }),
+  forgetVoices: (project) => invoke("forget_voices", { project }),
   findText: (where, query) => invoke("find_text", { place: where, query }),
   findFiles: (text) => invoke("find_files", { text }),
   replaceText: (query, text, segments) => invoke("replace_text", { query, with: text, segments }),
