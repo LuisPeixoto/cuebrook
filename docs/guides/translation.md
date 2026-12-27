@@ -2,6 +2,8 @@
 
 A translation is another text beside the transcript. Each passage keeps the time of the original, and the original never changes.
 
+![A translation beside its original](../images/translation-light.webp)
+
 ## Translating
 
 Open a file of a project, go to *Translation* and choose *New translation*:

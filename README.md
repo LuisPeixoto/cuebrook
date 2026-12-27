@@ -12,11 +12,14 @@ no key, and takes a recording from import to the finished video without another 
 
 > **Version 1.0 is being prepared.** What is below is in the source code. The last release, 0.2, keeps projects and imports files, and does not transcribe.
 
-## What works today
+## What it does
 
-| A transcript | A transcription running |
+| The editor | Subtitles |
 |---|---|
-| ![A finished transcript, with marks on two passages](docs/images/transcript-light.webp) | ![A transcription at 64%, in the dark theme](docs/images/transcribing-dark.webp) |
+| ![A transcript with speakers, states and a waveform](docs/images/editor-light.webp) | ![The subtitle editor, in the dark theme](docs/images/subtitles-dark.webp) |
+| ![A summary where each sentence has its moment](docs/images/analysis-light.webp) | ![A live session, with its translation](docs/images/live-dark.webp) |
+
+The pictures are of the interface, with an example library.
 
 - **Eight Whisper models** on your own computer, or a model of your own. The first run suggests one and shows that it works.
 - **A time and a confidence for each word**, and a mark on what the model was unsure of. The text is what it heard, with no correction.

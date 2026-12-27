@@ -1036,7 +1036,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-api"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1045,7 +1045,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-audio"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cpal",
  "serde",
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-cli"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "cuebrook-core",
@@ -1072,7 +1072,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-core"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1081,7 +1081,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-desktop"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "cuebrook-api",
@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-documents"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cosmic-text",
  "cuebrook-draw",
@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-draw"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cosmic-text",
  "cuebrook-subtitles",
@@ -1129,7 +1129,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-engine"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-core",
  "cuebrook-process",
@@ -1140,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-language"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-core",
  "cuebrook-engine",
@@ -1152,7 +1152,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-library"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-media"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-core",
  "cuebrook-process",
@@ -1197,7 +1197,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-models"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-network",
  "fs4",
@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-network"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "rustls",
  "serde",
@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-plugins"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1234,11 +1234,11 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-process"
-version = "0.2.0"
+version = "1.0.0"
 
 [[package]]
 name = "cuebrook-providers"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "cuebrook-core",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-seal"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1263,7 +1263,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-storage"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-core",
  "rusqlite",
@@ -1275,7 +1275,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-subtitles"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "chardetng",
  "cuebrook-core",
@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "cuebrook-voice"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "cuebrook-process",
  "serde",

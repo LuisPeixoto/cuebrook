@@ -5,6 +5,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0]
+
 Speech becomes text, and text becomes any language, on your own computer, with no account and no key.
 
 ### Added
@@ -127,6 +129,7 @@ The design system. The app opens and changes its appearance; it does not transcr
 - The oldest versions of each system were not tried: Windows 10, macOS 13 and Linux distributions other than Ubuntu 22.04.
 - Nobody who uses a screen reader every day has tried it yet.
 
-[Unreleased]: https://github.com/LuisPeixoto/cuebrook/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/cuebrook/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/LuisPeixoto/cuebrook/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/LuisPeixoto/cuebrook/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LuisPeixoto/cuebrook/releases/tag/v0.1.0
