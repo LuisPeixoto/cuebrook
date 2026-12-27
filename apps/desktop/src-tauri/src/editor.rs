@@ -7,8 +7,8 @@ use cuebrook_audio::{Player, Spot};
 use cuebrook_core::find::Query;
 use cuebrook_core::{LayerId, MediaId, ProjectId, SegmentId, Speaker, SpeakerId, TaskId};
 use cuebrook_library::{
-    Arrived, BackupPlan, BackupView, Batch, Contents, Difference, Library, Match, Named, Note, Options, Place, Problem,
-    Sizes,
+    Arrived, BackupPlan, BackupView, Batch, Comparison, Contents, Difference, Library, Match, Named, Note, Options,
+    Place, Problem, Sizes,
 };
 use cuebrook_storage::Edit;
 use serde::Serialize;
@@ -108,6 +108,21 @@ pub fn save_speaker(shelf: Desk, media: MediaId, speaker: Speaker) -> Result<()>
 #[tauri::command(async)]
 pub fn merge_speakers(shelf: Desk, media: MediaId, from: SpeakerId, into: SpeakerId) -> Result<()> {
     shelf.get()?.merge_speakers(media, from, into)
+}
+
+#[tauri::command(async)]
+pub fn compare_transcripts(shelf: Desk, media: MediaId, layers: Vec<LayerId>) -> Result<Comparison> {
+    shelf.get()?.compare_transcripts(media, &layers)
+}
+
+#[tauri::command(async)]
+pub fn settle_transcripts(
+    shelf: Desk,
+    media: MediaId,
+    layers: Vec<LayerId>,
+    choices: Vec<(usize, usize)>,
+) -> Result<usize> {
+    shelf.get()?.settle_transcripts(media, &layers, &choices)
 }
 
 #[tauri::command(async)]

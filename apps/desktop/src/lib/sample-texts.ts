@@ -1,4 +1,5 @@
 import type {
+  Dispute,
   Backups,
   Batch,
   Change,
@@ -589,6 +590,10 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
     readLayers: async (key) =>
       layers
         .filter((one) => one.media === key)
+        // Only the page that compares them needs more than one transcript.
+        .flatMap((one) =>
+          one.kind === "transcript" && location.hash.includes("/results") ? [one, { ...one, chosen: false }] : [one],
+        )
         .map((one) => {
           const lines = linesOf(one);
           return {
@@ -836,6 +841,46 @@ export function sampleTexts({ empty, long, start, id, tell, changed, find, media
         const high = Math.round(20 + 90 * Math.abs(Math.sin(at / 9) * Math.sin(at / 31)));
         return [-high, high];
       }),
+    async compareTranscripts() {
+      const said: [number, string, string[], number | null, Dispute["matter"]][] = [
+        [872, "not", ["wait", "weight", "wait"], 0, "other"],
+        [879, "was", ["sluiced", "slowest", "sluiced"], 0, "other"],
+        [894, "since", ["eighty-seven", "1987", "87"], null, "number"],
+        [1267, "the", ["floodgate", "flood gates", "fluggate"], null, "other"],
+        [1350, "said", ["Lúcia Prado", "Lucia Prato", "Luzia Pardo"], null, "name"],
+        [2747, "", ["", "Thank you. Thank you.", ""], 0, "other"],
+      ];
+      const one = (layer: string, model: string, service: string | null, took: number, sure: number | null) => ({
+        layer,
+        model,
+        service,
+        language: "en",
+        chosen: layer === "1",
+        took: took * 1000,
+        sure,
+        alone: said.length - 2,
+        names: 2,
+      });
+      return {
+        results: [
+          one("1", "whisper-large-v3-turbo", null, 838, 0.93),
+          one("2", "whisper-base", null, 281, 0.9),
+          one("3", "nova-3", "deepgram", 72, null),
+        ],
+        disputes: said.map(([at, before, words, most, matter]) => ({
+          from: at * 1000,
+          to: at * 1000 + 900,
+          before,
+          said: words,
+          most,
+          matter,
+        })),
+        names: 3,
+      };
+    },
+    async settleTranscripts(_media, _layers, choices) {
+      return changed(choices.length);
+    },
     async readVoices(key) {
       const list = key === sampleMedia ? (texts.get(sampleText) ?? []).filter((one) => one.speaker) : [];
       const turns = list.map((one) => ({ from: one.from, to: one.to, speaker: one.speaker! }));

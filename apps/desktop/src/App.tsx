@@ -41,6 +41,7 @@ import { Closing, Live } from "./views/Live.tsx";
 import { LiveEnd } from "./views/LiveEnd.tsx";
 import { Record } from "./views/Record.tsx";
 import { Audio } from "./views/media/Audio.tsx";
+import { Results } from "./views/media/Results.tsx";
 import { Speakers } from "./views/media/Speakers.tsx";
 import { Compare } from "./views/media/Compare.tsx";
 import { Video } from "./views/media/Video.tsx";
@@ -176,6 +177,7 @@ function Page(props: { route: Route; settings: Settings; onChange: (part: Partia
       {route.page === "media" && route.step === "compare" && (
         <Compare key={route.media} media={route.media} query={route.query} />
       )}
+      {route.page === "media" && route.step === "results" && <Results key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "audio" && <Audio key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "speakers" && <Speakers key={route.media} media={route.media} />}
       {route.page === "media" && route.step === "find" && (
@@ -438,9 +440,14 @@ function Steps({ media, step }: { media: Media & { project: string }; step: Step
     <StepTabs
       label={text.steps.label}
       active={
-        { compare: "translation", find: "transcript", changes: "transcript", style: "captions", check: "captions" }[
-          step as string
-        ] ?? step
+        {
+          compare: "translation",
+          results: "transcript",
+          find: "transcript",
+          changes: "transcript",
+          style: "captions",
+          check: "captions",
+        }[step as string] ?? step
       }
       tabs={[
         {

@@ -53,6 +53,7 @@ export const pages = [
   "/subtitles?empty=1",
   `/media/${sampleMedia}/audio`,
   `/media/${sampleMedia}/transcript`,
+  `/media/${sampleMedia}/results`,
   `/media/${sampleMedia}/translation`,
   `/media/${sampleMedia}/speakers`,
   `/media/${sampleMedia}/find?q=the`,

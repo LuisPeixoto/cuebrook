@@ -86,6 +86,8 @@ function Form(props: {
   const [then, setThen] = useState<string[]>([]);
   const [captions, setCaptions] = useState(false);
   const [voices, setVoices] = useState(false);
+  const [many, setMany] = useState(false);
+  const [tongues, setTongues] = useState<string[]>([]);
   const [people, setPeople] = useState("");
   const { settings } = useSettings();
   const looks = useRead((library) => library.readStyles(), "styles", "library").value;
@@ -142,6 +144,7 @@ function Form(props: {
       prompt: prompt.trim(),
       beam,
       captions: captions ? (styles?.find((one) => one.id === settings.captionStyle) ?? styles?.[0])?.style : null,
+      many: many && !service ? tongues : null,
       voices:
         voices && ears
           ? { people: people ? Number(people) : null, name: text.speakers.unnamed, roles: true, remember: false }
@@ -285,13 +288,33 @@ function Form(props: {
             <Select
               label={t.spoken}
               hint={t.detectHint}
-              value={language}
+              value={many && !outside ? "" : language}
+              disabled={many && !outside}
               onChange={(event) => setLanguage(event.target.value)}
               options={[
                 { value: "", label: t.detect },
                 ...spoken.map((code) => ({ value: code, label: words.language(code) })),
               ]}
             />
+            <Checkbox
+              label={t.many}
+              hint={outside ? t.manyOutside : t.manyHint}
+              checked={many && !outside}
+              disabled={outside}
+              onChange={setMany}
+            />
+            {many && !outside && (
+              <div className="languages" role="group" aria-label={t.manyWhich}>
+                {["pt", "en", "es", "fr", "de", "it", "ru", "uk", "ar", "zh"].map((code) => (
+                  <Checkbox
+                    key={code}
+                    label={words.language(code)}
+                    checked={tongues.includes(code)}
+                    onChange={(on) => setTongues(on ? [...tongues, code] : tongues.filter((one) => one !== code))}
+                  />
+                ))}
+              </div>
+            )}
             <Checkbox label={t.voices} hint={t.voicesHint} checked={voices} onChange={setVoices} />
             {voices && !ears && <VoicesModel />}
             {voices && ears && (

@@ -14,6 +14,7 @@ export type Section = (typeof sections)[number];
 export const steps = [
   "audio",
   "transcript",
+  "results",
   "speakers",
   "translation",
   "languages",

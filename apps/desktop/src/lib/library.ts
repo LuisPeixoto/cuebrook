@@ -258,6 +258,7 @@ export interface Segment {
   favorite: boolean;
   note: string;
   origin: "machine" | "person" | "imported";
+  /** Only when it is not the one of the whole text. */ language?: string | null;
 }
 export interface Layer {
   id: string;
@@ -518,6 +519,32 @@ export interface Difference {
   before: string | null;
   after: string | null;
 }
+/** One of the transcripts that are compared. */
+export interface ResultView {
+  layer: string;
+  service: string | null;
+  model: string;
+  language: string;
+  chosen: boolean;
+  /** How long the work took. */ took: number | null;
+  /** The mean of its words, from 0 to 1. */ sure: number | null;
+  /** Places where it says something else than most. */ alone: number;
+  /** Names of the glossary that are in it. */ names: number;
+}
+/** A place where the transcripts do not say the same. */
+export interface Dispute {
+  from: number;
+  to: number;
+  before: string;
+  /** What each one says. Empty is nothing. */ said: string[];
+  /** The first one that says what most say. */ most: number | null;
+  matter: "name" | "number" | "other";
+}
+export interface Comparison {
+  results: ResultView[];
+  disputes: Dispute[];
+  names: number;
+}
 export type FileFormat = SubtitleFormat | "docx" | "pdf" | "xlsx";
 export type VideoCodec = "h264" | "hevc" | "av1";
 export type Container = "mp4" | "mkv" | "mp3" | "wav";
@@ -694,6 +721,7 @@ export interface TranscribeOptions {
   beam: number;
   /** Makes the subtitles too, in this look. */ captions?: Style | null;
   /** Finds who speaks too. */ voices?: VoicesAsk | null;
+  /** The file has more than one language: these, or any when there are none. */ many?: string[] | null;
 }
 export interface ProjectEdit {
   name: string;
@@ -837,6 +865,9 @@ export interface Library {
   saveSpeaker(media: string, speaker: Speaker): Promise<void>;
   /** What one said becomes of the other, and the first one leaves. */
   mergeSpeakers(media: string, from: string, into: string): Promise<void>;
+  /** The choices go to the first one. */ compareTranscripts(media: string, layers: string[]): Promise<Comparison>;
+  /** Each choice is the number of the place and the one of the result. Says how many passages changed. */
+  settleTranscripts(media: string, layers: string[], choices: [number, number][]): Promise<number>;
   readVoices(media: string): Promise<VoicesView>;
   readDevices(): Promise<SoundDevice[]>;
   /** Listens without keeping anything. With none, it stops. */ trySources(sources: Wanted[]): Promise<void>;
@@ -1059,6 +1090,8 @@ const core: Omit<Library, "listen"> = {
   newSpeaker: (media, name) => invoke("new_speaker", { media, name }),
   saveSpeaker: (media, speaker) => invoke("save_speaker", { media, speaker }),
   mergeSpeakers: (media, from, into) => invoke("merge_speakers", { media, from, into }),
+  compareTranscripts: (media, layers) => invoke("compare_transcripts", { media, layers }),
+  settleTranscripts: (media, layers, choices) => invoke("settle_transcripts", { media, layers, choices }),
   readVoices: (media) => invoke("read_voices", { media }),
   readDevices: () => invoke("read_devices"),
   trySources: (sources) => invoke("try_sources", { sources }),

@@ -1,4 +1,5 @@
 import {
+  Chip,
   Button,
   Checkbox,
   ContextMenu,
@@ -416,6 +417,11 @@ function Editor({
           <span className="quiet text-small">
             {fill(e.reviewed, { percent: words.number(all.length ? Math.floor((reviewed * 100) / all.length) : 0) })}
           </span>
+          {!isTranslation && (
+            <Button icon="book" href={hrefOf({ page: "media", media, step: "results" })}>
+              {text.results.compare}
+            </Button>
+          )}
           <Button icon="clock" href={hrefOf({ page: "media", media, step: "changes" }, { layer: layer.id })}>
             {e.history}
           </Button>
@@ -541,7 +547,8 @@ function Editor({
                       segment={from}
                       speaker={speaker?.name.split(" ")[0] ?? ""}
                       tone={speaker?.tone ?? 1}
-                      lang={view.source?.language ?? view.layer.language}
+                      lang={from.language ?? view.source?.language ?? view.layer.language}
+                      extra={from.language ? <Chip>{words.language(from.language)}</Chip> : undefined}
                       translationLang={view.layer.language}
                       state={stateOf(one)}
                       selected={line === one}

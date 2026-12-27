@@ -177,6 +177,8 @@ pub fn run() {
             voices::read_voices,
             voices::find_speakers,
             voices::forget_voices,
+            editor::compare_transcripts,
+            editor::settle_transcripts,
             editor::find_text,
             editor::find_files,
             editor::replace_text,
