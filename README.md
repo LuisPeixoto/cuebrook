@@ -10,7 +10,8 @@
 Cuebrook is a desktop studio for transcription, translation, subtitles, video, live text and dubbing. It works offline with free models, asks for no account and
 no key, and takes a recording from import to the finished video without another program.
 
-> **Version 1.0 is being prepared.** What is below is in the source code. The last release, 0.2, keeps projects and imports files, and does not transcribe.
+> **Version 1.0 is out**, for Windows, macOS and Linux. The installers are not signed yet, and this version does not update itself: see the
+> [known limits](CHANGELOG.md#known-limits).
 
 ## What it does
 
