@@ -105,7 +105,7 @@ jobs:
         run: tools/pack-components.sh ${{ matrix.target }} components
       - id: model
         name: The smallest model, to transcribe with the installed app
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ggml-tiny.bin
           key: ggml-tiny-be07e048
