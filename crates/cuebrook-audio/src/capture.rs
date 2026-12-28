@@ -162,7 +162,8 @@ struct Inlet {
 }
 
 struct Control {
-    paused: AtomicBool,
+    /// When it was asked to pause and to go on, until who writes sees it. A slow disk makes that much later.
+    pauses: Mutex<Vec<(Instant, bool)>>,
     over: AtomicBool,
     gains: Vec<AtomicI32>,
 }
@@ -193,7 +194,7 @@ impl Recorder {
         }
         let made = tracks(order);
         let control = Arc::new(Control {
-            paused: AtomicBool::new(false),
+            pauses: Mutex::default(),
             over: AtomicBool::new(false),
             gains: order.sources.iter().map(|source| AtomicI32::new(source.gain)).collect(),
         });
@@ -225,7 +226,7 @@ impl Recorder {
     }
 
     pub fn pause(&self, paused: bool) {
-        self.control.paused.store(paused, Ordering::Relaxed);
+        self.control.pauses.lock().unwrap_or_else(PoisonError::into_inner).push((Instant::now(), paused));
     }
 
     /// In decibels, for one source.
@@ -361,6 +362,16 @@ impl Line {
         }
     }
 
+    /// Leaves only what came in these stretches, that are counted back from now.
+    fn keep(&mut self, stretches: &[(Duration, Duration)]) {
+        let frames = self.ready.len() / self.channels;
+        let place = |back: Duration| {
+            let back = back.as_millis() * u128::from(RECORDED) / 1_000;
+            frames.saturating_sub(usize::try_from(back).unwrap_or(usize::MAX)) * self.channels
+        };
+        self.ready = stretches.iter().flat_map(|(from, to)| &self.ready[place(*from)..place(*to)]).copied().collect();
+    }
+
     fn save(&mut self) -> io::Result<()> {
         self.done += (self.ready.len() / self.channels) as u64;
         let Some(file) = &mut self.file else {
@@ -403,6 +414,30 @@ fn whole(value: f32) -> i16 {
 /// Below this, in decibels, nobody speaks.
 const QUIET: f32 = -48.0;
 
+/// When it recorded between two moments, counted back from the second, and whether it is paused at the end.
+fn running(
+    last: Instant,
+    now: Instant,
+    mut paused: bool,
+    changes: Vec<(Instant, bool)>,
+) -> (Vec<(Duration, Duration)>, bool) {
+    let (mut stretches, mut from) = (Vec::new(), last);
+    for (at, asked) in changes {
+        let at = at.clamp(last, now);
+        if asked && !paused {
+            stretches.push((now - from, now - at));
+        }
+        if !asked && paused {
+            from = at;
+        }
+        paused = asked;
+    }
+    if !paused {
+        stretches.push((now - from, Duration::ZERO));
+    }
+    (stretches, paused)
+}
+
 fn write(
     mut lines: Vec<Line>,
     order: &Order,
@@ -415,13 +450,18 @@ fn write(
     let mut time = Duration::ZERO;
     let mut still = Duration::ZERO;
     let mut synced = Instant::now();
+    let mut paused = false;
     loop {
         let over = control.over.load(Ordering::Relaxed);
         if !over {
             thread::sleep(BEAT);
         }
-        let (now, paused) = (Instant::now(), control.paused.load(Ordering::Relaxed));
+        let changes = std::mem::take(&mut *control.pauses.lock().unwrap_or_else(PoisonError::into_inner));
+        let now = Instant::now();
         let passed = now - last;
+        let whole = !paused && changes.is_empty();
+        let stretches;
+        (stretches, paused) = running(last, now, paused, changes);
         last = now;
         let mut lost = Vec::new();
         for (at, line) in lines.iter_mut().enumerate() {
@@ -436,10 +476,14 @@ fn write(
         let loudest = levels.iter().flatten().copied().fold(-100.0, f32::max);
         still = if loudest > QUIET || paused { Duration::ZERO } else { still + passed };
         let waiting = order.pause_after.is_some_and(|most| still.as_millis() >= u128::from(most));
-        let writes = !paused && !waiting;
+        let writes = !stretches.is_empty() && !waiting;
         let mut failed = false;
         if writes {
-            time += passed;
+            // Late sound is still sound, so a time without pauses is taken as it came.
+            if !whole {
+                lines.iter_mut().for_each(|line| line.keep(&stretches));
+            }
+            time += stretches.iter().map(|(from, to)| *from - *to).sum::<Duration>();
             let frames = u64::try_from(time.as_millis()).unwrap_or(u64::MAX) * u64::from(RECORDED) / 1_000;
             lines.iter_mut().for_each(|line| line.fit(frames));
         } else {
@@ -623,6 +667,40 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_is_where_it_was_asked_for() {
+        let now = Instant::now();
+        let ms = Duration::from_millis;
+        let back = |millis| now - ms(millis);
+        let last = back(400);
+        let stretch = |from, to| (ms(from), ms(to));
+        for (was, changes, stretches, is) in [
+            (false, vec![], vec![stretch(400, 0)], false),
+            (true, vec![], vec![], true),
+            (false, vec![(back(100), true)], vec![stretch(400, 100)], true),
+            (true, vec![(back(100), false)], vec![stretch(100, 0)], false),
+            (false, vec![(back(300), true), (back(100), false)], vec![stretch(400, 300), stretch(100, 0)], false),
+            (true, vec![(back(300), false), (back(100), true)], vec![stretch(300, 100)], true),
+            // Asked twice, and asked before it began.
+            (false, vec![(back(300), true), (back(200), true)], vec![stretch(400, 300)], true),
+            (true, vec![(back(300), false), (back(200), false)], vec![stretch(300, 0)], false),
+            (true, vec![(back(900), false)], vec![stretch(400, 0)], false),
+        ] {
+            assert_eq!(running(last, now, was, changes.clone()), (stretches, is), "{was} {changes:?}");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut line = line(2, dir.path());
+        line.ready = (0..2 * 19_200_u16).map(|at| f32::from(at / 2)).collect();
+        line.keep(&[stretch(400, 300), stretch(100, 0)]);
+        assert_eq!(line.ready.len(), 2 * 9_600);
+        assert_eq!(
+            (line.ready[0], line.ready[9_599], line.ready[9_600], line.ready[19_199]),
+            (0.0, 4_799.0, 14_400.0, 19_199.0)
+        );
+        line.keep(&[]);
+        assert!(line.ready.is_empty());
+    }
+
+    #[test]
     fn sources_that_come_one_after_the_other_are_still_heard_together() {
         let dir = tempfile::tempdir().unwrap();
         let mut lines = [line(1, dir.path()), line(1, dir.path())];
@@ -671,7 +749,7 @@ mod tests {
         recorder.set_gain(0, -6);
         thread::sleep(Duration::from_millis(500));
         let length = recorder.stop();
-        assert!((1_700..2_500).contains(&length), "the pause does not count: {length}");
+        assert!((1_900..2_500).contains(&length), "the pause does not count: {length}");
         let [one, other] = [0, 1].map(|at| samples(&dir.path().join(&made[at].file)));
         for track in [&one, &other] {
             assert!((track.len() as u64 / 48).abs_diff(length) <= LOOSE + 100, "{} and {length}", track.len() / 48);
@@ -689,5 +767,29 @@ mod tests {
         assert!(voice > computer + 15.0 && computer > -100.0, "{voice} and {computer}");
         let all: usize = heard.iter().map(|piece: Speech| piece.samples.len()).sum();
         assert!((all as u64 / 16).abs_diff(length) < 300, "{all}");
+
+        // A disk that takes long: the pause is where the person asked for it, and nothing that was said before it is lost.
+        let slow =
+            Recorder::start(Some(dir.path()), &order, |_| thread::sleep(Duration::from_millis(350)), None).unwrap();
+        let start = Instant::now();
+        let mut ran = Duration::ZERO;
+        for (runs, pauses) in [(900, 450), (650, 200)] {
+            let from = Instant::now();
+            thread::sleep(Duration::from_millis(runs));
+            slow.pause(true);
+            ran += from.elapsed();
+            thread::sleep(Duration::from_millis(pauses));
+            slow.pause(false);
+        }
+        let from = Instant::now();
+        thread::sleep(Duration::from_millis(100));
+        let asked = ran + from.elapsed();
+        let length = Duration::from_millis(slow.stop());
+        let most = ran + from.elapsed();
+        assert!(
+            length + Duration::from_millis(40) >= asked && length <= most + Duration::from_millis(40),
+            "{length:?} is not between {asked:?} and {most:?}, in {:?}",
+            start.elapsed()
+        );
     }
 }
