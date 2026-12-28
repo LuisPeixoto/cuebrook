@@ -5,7 +5,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.0]
+## [1.0.0] - 2026-12-28
 
 Speech becomes text, and text becomes any language, on your own computer, with no account and no key.
 
@@ -15,7 +15,7 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 - `cuebrook` in a terminal: transcribe, translate, tell who speaks, export, convert subtitles and bring models.
 - A folder where every new file is transcribed, and a local API with a password, both off by default.
 - Projects that only open with a password, that close by themselves, and shared files with a password. The format is the one of age.
-- Signed updates of the app and, apart from it, of its components. The library is copied before.
+- The page of updates, ready for signed versions of the app and of its components. This version was made before there was a key to sign with, so it does not update itself, and says so.
 - A full installation for computers without internet, with the models already in a folder.
 - Uninstalling from inside the app, with the choice of what stays.
 - The full text of every licence that ships, in the app.
@@ -77,6 +77,8 @@ Speech becomes text, and text becomes any language, on your own computer, with n
 ### Known limits
 
 - The installers have no certificate, so the system asks before the first opening.
+- This version does not update itself: the next one has to be downloaded and installed over it. The library stays.
+- The `.AppImage` shows the light preview in the place of the video. The `.deb` and `.rpm` packages play it.
 - Nobody from outside has reviewed the security of plugins, of the local API, of the updates and of the projects with a password.
 - The review and the analysis were measured with short texts made for the tests. The offices of the ready glossary come from Wikidata and were not checked one by one.
 - Recording was tried with a file in the place of the microphone, and not yet with real devices on every system.
